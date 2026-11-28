@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "app": "Ultimate SoulCodex",
+  "slug": "ultimate-soulcodex",
+  "os": "windows",
+  "html_bytes": 4080,
+  "icon_bundled": true,
+  "splash_bundled": true,
+  "health": {
+    "app": "Ultimate SoulCodex",
+    "ok": true,
+    "real_bundle": true,
+    "spa_dir": "C:\\Users\\hareb\\Desktop\\Bobbys-Apps\\Ultimate-SoulCodex\\dist\\public"
+  },
+  "verified_at": "2026-11-28T21:03:12.378605+00:00"
+}

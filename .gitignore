@@ -69,3 +69,14 @@ gha-creds-*.json
 # Firebase client config is supplied by CI secrets, never committed
 android/app/google-services.json
 ios/App/App/GoogleService-Info.plist
+
+# Desktop packaging & local build artifacts (hygiene guard)
+.venv-desktop/
+dist_windows/
+desktop_suite/.pyi_work/
+desktop_suite/.pyi_spec/
+__pycache__/
+*.pyc
+*.pyo
+*.exe
+*.app/
