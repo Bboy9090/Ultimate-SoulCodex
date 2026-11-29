@@ -31,6 +31,7 @@ export interface ClarityReadingModel {
   coreContradiction?: string;
   visiblePattern: string;
   protectiveFunction: string;
+  protectiveFunctionAvailable?: boolean;
   gift: string;
   cost: string;
   relationshipImpact: string;
@@ -372,16 +373,8 @@ export function buildClarityReadingModel(
       .map((entry) => String(entry.id ?? ""))
       .filter(Boolean),
   );
-  const governedProtectiveLayer =
-    depth.protectiveFunction &&
-    typeof depth.protectiveFunction === "object" &&
-    (
-      typeof depth.protectiveFunction.claimKind === "string" ||
-      Array.isArray(depth.protectiveFunction.evidenceIds)
-    );
   const protectiveBehavioralSupport =
-    !governedProtectiveLayer ||
-    depth.protectiveFunction?.claimKind === "observed" ||
+    ["observed", "inferred", "derived"].includes(depth.protectiveFunction?.claimKind) &&
     protectiveEvidenceIds.some((id: string) => behavioralEvidenceIds.has(id));
 
   const planetaryReadings = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto"].flatMap((body) => {
@@ -557,6 +550,7 @@ export function buildClarityReadingModel(
       numerologyTension(expression, soulUrge),
     ),
     ...progressive,
+    protectiveFunctionAvailable: protectiveBehavioralSupport && progressive.protectiveFunction !== FALLBACKS.protectiveFunction,
     groundedAction: interpretationDepth
       ? firstSupportedText(
           sectionText(depth.groundedAction),
