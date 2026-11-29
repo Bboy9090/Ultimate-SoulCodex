@@ -58,12 +58,14 @@ function DepthChapterCard({
   index,
   fit,
   onFit,
+  feedbackSaved,
 }: {
   chapter: DepthChapter;
   depth: ReadingDepth;
   index: number;
   fit?: ReadingFit;
   onFit: (fit: ReadingFit) => void;
+  feedbackSaved: boolean;
 }) {
   const Icon = chapterIcons[index] ?? Sparkles;
   const showStandard = depth !== "quick";
@@ -159,7 +161,7 @@ function DepthChapterCard({
               </button>
             ))}
           </div>
-          {fit && <p className="mt-3 text-sm leading-6 text-[var(--sc-stone)]">Saved on this device. Your response corrects the interpretation; it does not rewrite your birth data or pretend the app knows more than you do.</p>}
+          {fit && <p className="mt-3 text-sm leading-6 text-[var(--sc-stone)]">{feedbackSaved ? "Saved on this device." : "Applied for this session only; device storage could not be updated."} Your response qualifies the interpretation; it does not rewrite your birth data.</p>}
         </section>
         )}
       </div>
@@ -180,6 +182,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
       return {};
     }
   });
+  const [feedbackSaved, setFeedbackSaved] = useState(true);
   const chapters = useMemo(() => buildDepthChapters(model, fits), [model, fits]);
 
   const changeDepth = (nextDepth: ReadingDepth) => {
@@ -192,8 +195,9 @@ export default function ClarityReadingExperience({ profileId, profileName, model
     setFits(next);
     try {
       window.localStorage.setItem(`soulcodex:reading-fit:${profileId}`, JSON.stringify(next));
+      setFeedbackSaved(true);
     } catch {
-      // The reading remains usable when storage is unavailable.
+      setFeedbackSaved(false);
     }
   };
 
@@ -207,7 +211,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
       <header className="mb-8 max-w-4xl">
         <p className="sc-eyebrow mb-3">{offline ? "Offline human-depth reading" : "Human-depth reading"}</p>
         <h1 id="clarity-reading-title" className="sc-display sc-display-gradient mb-5 text-4xl sm:text-6xl lg:text-7xl">{profileName}, let&apos;s follow the pattern into real life.</h1>
-        <p className="max-w-3xl text-lg leading-8 text-[var(--sc-stone)]">{model.summary}</p>
+        <p className="max-w-3xl text-lg leading-8 text-[var(--sc-stone)]">{model.diamondBrief ?? model.summary}</p>
       </header>
 
       <section aria-labelledby="core-synthesis-title" className="sc-panel sc-panel-gold relative mb-6 overflow-hidden p-6 sm:p-9">
@@ -218,7 +222,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
         />
         <div className="relative mb-4 flex items-center gap-3 text-[var(--sc-gold-bright)]"><Sparkles aria-hidden="true" className="h-5 w-5" /><span className="text-[11px] font-bold uppercase tracking-[0.18em]">Core synthesis</span></div>
         <h2 id="core-synthesis-title" className="relative mb-4 font-serif text-3xl font-medium text-[var(--sc-ivory)] sm:text-5xl">{model.title}</h2>
-        <p className="relative max-w-3xl text-base leading-8 text-[var(--sc-stone)]">One pattern. One tension worth noticing. One action you can test in real life.</p>
+        <p className="relative max-w-3xl text-base leading-8 text-[var(--sc-stone)]">{model.groundedAction}</p>
         {model.coreContradiction && (
           <div className="relative mt-6 rounded-2xl border border-[rgba(154,116,220,.2)] bg-[rgba(154,116,220,.06)] p-4 sm:p-5" aria-label="Cross-system tension">
             <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[#d6c8f5]">Cross-system tension</p>
@@ -275,6 +279,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
             depth={effectiveDepth}
             index={index}
             fit={fits[chapter.id]}
+            feedbackSaved={feedbackSaved}
             onFit={(fit) => recordFit(chapter.id, fit)}
           />
         ))}
