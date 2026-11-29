@@ -12,7 +12,7 @@ let package = Package(
             targets: ["CapApp-SPM"])
     ],
     dependencies: [
-        .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", exact: "8.6.0"),
+        .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", exact: "8.6.3"),
         .package(url: "https://github.com/ionic-team/capacitor-contacts.git", exact: "1.0.1"),
         .package(url: "https://github.com/ionic-team/capacitor-keyboard.git", exact: "8.0.3"),
         .package(name: "CapacitorSplashScreen", path: "../Vendor/CapacitorSplashScreen"),
