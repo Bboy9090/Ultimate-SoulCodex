@@ -20,6 +20,12 @@ type OfflineCacheRecord = {
 };
 
 let lastVerifiedPlus: OfflineCacheRecord | null = null;
+let sessionGeneration = 0;
+let pendingSessionChanges = 0;
+export function entitlementSessionGeneration(): number { return sessionGeneration; }
+export function entitlementSessionIsCurrent(generation: number): boolean { return generation === sessionGeneration && pendingSessionChanges === 0; }
+export function beginEntitlementSessionChange(): void { pendingSessionChanges++; sessionGeneration++; clearOfflineEntitlementCache(); }
+export function endEntitlementSessionChange(): void { pendingSessionChanges = Math.max(0, pendingSessionChanges - 1); sessionGeneration++; clearOfflineEntitlementCache(); }
 
 function monotonicNow(): number {
   if (typeof performance !== "undefined" && typeof performance.now === "function") {
@@ -29,7 +35,7 @@ function monotonicNow(): number {
 }
 
 export function rememberVerifiedPlus(access: CachedProductAccess): void {
-  if (access.tier !== "plus" || !access.verified) {
+  if (pendingSessionChanges > 0 || access.tier !== "plus" || !access.verified) {
     lastVerifiedPlus = null;
     return;
   }
@@ -45,7 +51,7 @@ export function clearOfflineEntitlementCache(): void {
 }
 
 export function readBoundedOfflinePlus(nowMonotonicMs = monotonicNow()): CachedProductAccess | null {
-  if (!lastVerifiedPlus) return null;
+  if (pendingSessionChanges > 0 || !lastVerifiedPlus) return null;
   const age = nowMonotonicMs - lastVerifiedPlus.cachedAtMonotonicMs;
   if (!Number.isFinite(age) || age < 0 || age > OFFLINE_ENTITLEMENT_CACHE_TTL_MS) {
     lastVerifiedPlus = null;
