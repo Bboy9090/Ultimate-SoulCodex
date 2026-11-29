@@ -260,6 +260,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
       </section>
 
       {Boolean(model.planetaryReadings?.length) && <details className="sc-panel mb-6 p-4"><summary className="cursor-pointer min-h-11 font-semibold">Explore your planets and houses</summary><section className="mt-4 grid gap-4 sm:grid-cols-2" aria-label="Your planetary placement readings">
+        <p className="sm:col-span-2 text-sm leading-6 text-[var(--sc-stone)]">Read shared sign and house themes together, then explore how each planet expresses a different function. These are symbolic reflections, not measured personality traits.</p>
         {model.concentrations?.map(group => <article key={group.label} className="sc-panel p-4"><h2 className="font-semibold">{group.label}</h2><p className="mt-2 text-sm leading-6">{group.explanation}</p></article>)}
         {model.planetaryReadings?.map((reading) => <article key={reading.key} className="sc-panel p-5">
           <p className="sc-eyebrow">{reading.evidence}</p><h2 className="mt-3 font-serif text-2xl">{reading.title}</h2>
