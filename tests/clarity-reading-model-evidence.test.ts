@@ -220,3 +220,38 @@ test("qualified Human Design reading surface is limited to the currently sold co
     assert.equal(model.signals.some((signal) => signal.id === id), false, id);
   }
 });
+
+import { buildDepthChapters } from "../client/src/lib/depthEngine";
+
+test("missing or symbolic-only protection does not produce a chapter or influence later feedback", () => {
+  for (const protectiveFunction of [
+    undefined,
+    "Unreceipted private motive",
+    { claimKind: "observed", summary: "Unreceipted private motive" },
+    { claimKind: "inferred", evidenceIds: ["astro"], summary: "Unreceipted private motive" },
+    { claimKind: "unavailable", evidenceIds: ["behavior"], summary: "Unreceipted private motive" },
+  ]) {
+    const model = buildClarityReadingModel({ birthDate: "1990-09-17", depthInterpretation: {
+      protectiveFunction, evidence: [{ id: "astro", system: "astrology" }, { id: "behavior", system: "user-stated" }],
+    } });
+    assert.equal(model.protectiveFunctionAvailable, false);
+    const chapters = buildDepthChapters(model);
+    assert.equal(chapters.length, 4);
+    assert.equal(chapters.some(row => row.id === "protective-function"), false);
+    assert.deepEqual(buildDepthChapters(model, { "protective-function": "not-really" }), chapters);
+    assert.doesNotMatch(JSON.stringify(chapters), /Unreceipted private motive|No protective function is established/);
+  }
+});
+
+test("behavior-linked protection retains its chapter without leaking into Free", () => {
+  const profile = { birthDate: "1990-09-17", depthInterpretation: {
+    protectiveFunction: { claimKind: "inferred", evidenceIds: ["behavior"], summary: "Pausing may help preserve time to decide." },
+    evidence: [{ id: "behavior", system: "user-stated" }],
+  } };
+  const model = buildClarityReadingModel(profile);
+  assert.equal(model.protectiveFunctionAvailable, true);
+  assert.equal(buildDepthChapters(model).find(row => row.id === "protective-function")?.observation, "Pausing may help preserve time to decide.");
+  const free = buildClarityReadingModel(profile, { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false });
+  assert.equal(free.protectiveFunctionAvailable, false);
+  assert.doesNotMatch(JSON.stringify(buildDepthChapters(free)), /Pausing may help preserve time to decide/);
+});
