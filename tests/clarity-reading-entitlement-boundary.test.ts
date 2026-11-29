@@ -29,6 +29,22 @@ const cachedPlusProfile = {
   },
 };
 
+test("root and nested planet envelopes produce matching Free identity and evidence", () => {
+  const evidence = { source: "test reference ephemeris", engine: "test@1", calculatedAt: "2026-11-28T12:00:00Z" };
+  const sun = { sign: "Virgo", verificationStatus: "verified", evidence };
+  const moon = { sign: "Cancer", verificationStatus: "verified", evidence };
+  const access = { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false };
+  const root = buildClarityReadingModel({ verifiedAstrologyData: { sun, moon } }, access);
+  const nested = buildClarityReadingModel({ verifiedAstrologyData: { planets: { sun, moon } } }, access);
+  assert.equal(nested.title, root.title);
+  assert.equal(nested.summary, root.summary);
+  assert.deepEqual(nested.signals, root.signals);
+  assert.deepEqual(nested.planetaryReadings, root.planetaryReadings);
+  const untrusted = buildClarityReadingModel({ verifiedAstrologyData: { planets: { sun: { sign: "Virgo" } } } }, access);
+  assert.equal(untrusted.signals.some(signal => signal.id === "sun"), false);
+  assert.doesNotMatch(untrusted.title, /Virgo/);
+});
+
 test("Free clarity model ignores cached Plus prose and paid name numerology", () => {
   const model = buildClarityReadingModel(cachedPlusProfile, {
     fullNameNumerology: false,
