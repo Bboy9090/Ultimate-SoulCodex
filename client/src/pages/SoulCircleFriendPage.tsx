@@ -188,7 +188,7 @@ export default function SoulCircleFriendPage() {
                   <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]">{comparison.result.guideSummary.streetTranslation}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <span className="sc-trust-chip">Evidence: {comparison.result.friendshipCoverage.matched}/4 friendship placements on both charts</span>
-                    {comparison.result.friendshipScore !== null ? <span className="sc-trust-chip">Friendship resonance {comparison.result.friendshipScore}/100</span> : null}
+                    <span className="sc-trust-chip">Symbolic comparison, not a relationship rating</span>
                   </div>
                   <div className="mt-4 grid gap-3 md:grid-cols-2">
                     {visiblePerspectives.map((item) => (
@@ -196,6 +196,9 @@ export default function SoulCircleFriendPage() {
                         <h3 className="font-serif text-xl text-[var(--sc-ivory)]">{item.label}</h3>
                         <p className="mt-2 text-sm leading-6 text-[var(--sc-ivory-soft)]">{item.youExperienceThem}</p>
                         <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]">{item.theyExperienceYou}</p>
+                        <p className="mt-3 text-sm leading-6"><strong>Potential strength: </strong>{item.strength}</p>
+                        <p className="mt-2 text-sm leading-6"><strong>Possible friction: </strong>{item.watchPoint}</p>
+                        <p className="mt-2 text-sm leading-6"><strong>Try together: </strong>{item.repair}</p>
                       </article>
                     ))}
                   </div>
