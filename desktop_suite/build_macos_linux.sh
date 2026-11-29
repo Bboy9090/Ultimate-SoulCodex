@@ -72,7 +72,7 @@ if [[ "$OS_NAME" == "Darwin" ]]; then
   pyinstaller --noconfirm --clean --windowed \
     --name "$APP_NAME" \
     --osx-bundle-identifier "com.bobbyblanco.${APP_SLUG}" \
-    "${ICON_ARGS[@]}" \
+    ${ICON_ARGS[@]+"${ICON_ARGS[@]}"} \
     --distpath "$REPO_DIR/dist_macos" \
     --workpath "$SCRIPT_DIR/.build_macos" \
     --specpath "$SCRIPT_DIR/.spec_macos" \
@@ -80,7 +80,7 @@ if [[ "$OS_NAME" == "Darwin" ]]; then
     --add-data "$SCRIPT_DIR/app_meta.json:." \
     --add-data "$SCRIPT_DIR/ui:ui" \
     --add-data "$REPO_DIR/assets/windows:assets" \
-    "${EXTRA_ARGS[@]}" \
+    ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} \
     "${HIDDEN_ARGS[@]}" \
     "$SCRIPT_DIR/launcher.py"
 
@@ -103,7 +103,7 @@ else
     --add-data "$SCRIPT_DIR/app_meta.json:." \
     --add-data "$SCRIPT_DIR/ui:ui" \
     --add-data "$REPO_DIR/assets/windows:assets" \
-    "${EXTRA_ARGS[@]}" \
+    ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} \
     "${HIDDEN_ARGS[@]}" \
     "$SCRIPT_DIR/launcher.py"
 

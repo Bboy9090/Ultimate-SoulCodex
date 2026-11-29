@@ -1,11 +1,95 @@
 """Ultimate SoulCodex — Production SPA + Real Offline Birthplace Coordinate/IANA Timezone Resolver."""
 from __future__ import annotations
 
+import math
 import mimetypes
 import re
 from pathlib import Path
 from flask import Flask, jsonify, request, send_from_directory
 import platform_exclusive
+
+ATLAS_SIGNS: tuple[str, ...] = (
+    "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
+    "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces",
+)
+CONNECTION_PLACEMENT_KEYS: tuple[str, ...] = (
+    "sun", "moon", "rising", "mercury", "venus", "mars", "jupiter", "saturn",
+)
+SOUL_CIRCLE_ASPECT_TABLE: tuple[tuple[str, float, float], ...] = (
+    ("conjunction", 0.0, 8.0),
+    ("sextile", 60.0, 5.0),
+    ("square", 90.0, 6.0),
+    ("trine", 120.0, 6.0),
+    ("opposition", 180.0, 8.0),
+)
+
+
+def _sanitize_verified_placements(raw_rows: object) -> tuple[list[dict], int]:
+    if not isinstance(raw_rows, list):
+        return [], 0
+    by_key: dict[str, dict] = {}
+    excluded = 0
+    for row in raw_rows:
+        if not isinstance(row, dict):
+            excluded += 1
+            continue
+        key = row.get("key")
+        sign = row.get("sign")
+        deg = row.get("degree")
+        verified = row.get("verified") is True
+        if (
+            verified
+            and key in CONNECTION_PLACEMENT_KEYS
+            and sign in ATLAS_SIGNS
+            and isinstance(deg, (int, float))
+            and not isinstance(deg, bool)
+            and math.isfinite(deg)
+            and 0.0 <= float(deg) < 30.0
+        ):
+            if key not in by_key:
+                by_key[key] = {"key": key, "sign": sign, "degree": float(deg), "verified": True}
+        else:
+            excluded += 1
+    ordered = [by_key[k] for k in CONNECTION_PLACEMENT_KEYS if k in by_key]
+    return ordered, excluded
+
+
+def compare_verified_soul_circle_aspects(raw_a: object, raw_b: object) -> dict:
+    """Verified cross-chart Soul Circle aspect comparison (mirrors client/src/lib/soulCircleAspects.ts).
+
+    Only caller-supplied, verified ecliptic longitudes are compared; zero invented coordinates or verdicts.
+    """
+    a, excl_a = _sanitize_verified_placements(raw_a)
+    b, excl_b = _sanitize_verified_placements(raw_b)
+    aspects: list[dict] = []
+    for first in a:
+        lon_a = ATLAS_SIGNS.index(first["sign"]) * 30.0 + first["degree"]
+        for second in b:
+            lon_b = ATLAS_SIGNS.index(second["sign"]) * 30.0 + second["degree"]
+            delta = abs(lon_a - lon_b) % 360.0
+            sep = min(delta, 360.0 - delta)
+            for name, angle, allowed_orb in SOUL_CIRCLE_ASPECT_TABLE:
+                orb = abs(sep - angle)
+                if orb <= allowed_orb + 1e-9:
+                    aspects.append({
+                        "a": first["key"],
+                        "b": second["key"],
+                        "aspect": name,
+                        "separation": round(sep, 2),
+                        "orb": round(orb, 2),
+                        "allowedOrb": allowed_orb,
+                    })
+                    break
+    return {
+        "ok": True,
+        "aspects": aspects,
+        "verifiedA": len(a),
+        "verifiedB": len(b),
+        "comparedPairs": len(a) * len(b),
+        "excludedA": excl_a,
+        "excludedB": excl_b,
+        "notice": "Symbolic geometric comparison of verified ecliptic longitudes only; no invented coordinates or outcome verdicts.",
+    }
 
 mimetypes.add_type("application/javascript", ".js")
 mimetypes.add_type("application/javascript", ".mjs")
@@ -179,7 +263,27 @@ def start_server(port: int, bundle_root: Path, meta: dict):
 
     @app.route("/api/health")
     def health():
-        return jsonify({"ok": True, "app": meta["title"], "spa_dir": str(spa_dir), "real_bundle": (spa_dir / "index.html").exists()})
+        return jsonify({
+            "ok": True,
+            "app": meta["title"],
+            "spa_dir": str(spa_dir),
+            "real_bundle": (spa_dir / "index.html").exists(),
+            "soul_circle_aspects": "v1",
+        })
+
+    @app.route("/api/soul-circle/spec")
+    def api_soul_circle_spec():
+        return jsonify({
+            "ok": True,
+            "signs": list(ATLAS_SIGNS),
+            "placementKeys": list(CONNECTION_PLACEMENT_KEYS),
+            "aspects": [{"name": n, "angle": a, "allowedOrb": o} for n, a, o in SOUL_CIRCLE_ASPECT_TABLE],
+        })
+
+    @app.route("/api/soul-circle/aspects", methods=["POST"])
+    def api_soul_circle_aspects():
+        body = request.get_json(force=True, silent=True) or {}
+        return jsonify(compare_verified_soul_circle_aspects(body.get("chartA"), body.get("chartB")))
 
     @app.route("/api/platform")
     def plat():
