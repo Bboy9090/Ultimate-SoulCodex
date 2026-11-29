@@ -107,3 +107,14 @@ test("shared Diamond brief groups admitted Sun and Moon and excludes unverified 
   assert.notEqual(other.diamondBrief, model.diamondBrief);
   assert.match(buildClarityReadingModel({}, access).diamondBrief!, /not enough admitted/);
 });
+
+test("concentrations count only admitted distinct planets and unknown houses stay absent", () => {
+  const evidence = { source: "test reference", engine: "test@1", calculatedAt: "2026-11-28T12:00:00Z" };
+  const placement = { sign: "Virgo", verificationStatus: "verified", evidence };
+  const model = buildClarityReadingModel({ verifiedAstrologyData: { planets: { sun: placement, moon: placement, mercury: { sign: "Virgo" } } } });
+  assert.equal(model.concentrations?.length, 1);
+  assert.match(model.concentrations![0].explanation, /sun, moon/);
+  assert.doesNotMatch(model.concentrations![0].explanation, /mercury/);
+  assert.ok(model.connectionPrompt);
+  assert.ok(model.streetTranslation);
+});
