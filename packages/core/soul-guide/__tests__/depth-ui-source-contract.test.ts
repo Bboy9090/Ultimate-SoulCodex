@@ -66,3 +66,17 @@ test("DepthSoulGuide source contract", async (suite) => {
     assert.ok(source.includes("model.missingData"));
   });
 });
+
+test("DepthSoulGuide metrics describe coverage rather than personal accuracy", () => {
+  const source = componentSource();
+  assert.ok(source.includes("<span>Input records</span>"));
+  assert.ok(source.includes("<span>Reading coverage</span>"));
+  assert.ok(source.includes("{supportedPrimaryCount}/{model.primary.length}"));
+  assert.ok(source.includes("<span>Reflection question</span>"));
+  assert.ok(source.includes("symbolic prompt, not a confirmed conflict"));
+  assert.ok(source.includes("<span>Practical exercise</span>"));
+  assert.ok(source.includes("<span>Missing inputs</span>"));
+  assert.ok(source.includes("not personality accuracy or relationship outcomes"));
+  assert.doesNotMatch(source, /<span>(Signal|Pattern|Choice)<\/span>/);
+  assert.doesNotMatch(source, /"Mapped" : "Open"|"Ready" : "Open"/);
+});

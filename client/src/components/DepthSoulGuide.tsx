@@ -256,34 +256,34 @@ export default function DepthSoulGuide({
 
       <div className="depth-guide-principle">
         <IconInfo size={15} aria-hidden="true" />
-        <p>{lensCopy.principle}</p>
+        <p>{lensCopy.principle} These counts describe reading coverage and input records, not personality accuracy or relationship outcomes.</p>
       </div>
 
       <div className="depth-guide-facet-rail" aria-label="Diamond synthesis status">
         <div className="depth-guide-facet">
-          <span>Signal</span>
+          <span>Input records</span>
           <strong>{model.evidence.totalEvidence}</strong>
           <small>evidence items</small>
         </div>
         <div className="depth-guide-facet">
-          <span>Pattern</span>
-          <strong>{supportedPrimaryCount}/3</strong>
-          <small>core layers supported</small>
+          <span>Reading coverage</span>
+          <strong>{supportedPrimaryCount}/{model.primary.length}</strong>
+          <small>core sections available</small>
         </div>
         <div className="depth-guide-facet">
-          <span>Tension</span>
-          <strong>{contradictionAvailable ? "Mapped" : "Open"}</strong>
-          <small>{contradictionAvailable ? "supported contradiction" : "not enough support yet"}</small>
+          <span>Reflection question</span>
+          <strong>{contradictionAvailable ? "Available" : "Unavailable"}</strong>
+          <small>{contradictionAvailable ? "symbolic prompt, not a confirmed conflict" : "not enough input support"}</small>
         </div>
         <div className="depth-guide-facet">
-          <span>Choice</span>
-          <strong>{actionAvailable ? "Ready" : "Open"}</strong>
+          <span>Practical exercise</span>
+          <strong>{actionAvailable ? "Available" : "Unavailable"}</strong>
           <small>{actionAvailable ? "grounded action available" : "needs more support"}</small>
         </div>
         <div className="depth-guide-facet">
-          <span>Unknown</span>
+          <span>Missing inputs</span>
           <strong>{model.missingData.length}</strong>
-          <small>items withheld</small>
+          <small>recorded gaps</small>
         </div>
       </div>
 
@@ -318,7 +318,7 @@ export default function DepthSoulGuide({
                 </div>
               </div>
               <p className="depth-guide-layer-summary">
-                Free keeps your Core Pattern, Main Contradiction, What To Do With It, confidence, evidence, and missing-data receipts.
+                Free keeps your Core Pattern, A Tension To Explore, What To Do With It, confidence, evidence, and missing-data receipts.
               </p>
               <p className="depth-guide-layer-explanation">
                 Soul Codex+ expands the same evidence into deeper relationship impact, shadow patterns, decision impact, repeated tensions, and cross-layer explanation. Plus adds depth; it does not buy certainty and it never unlocks guessed data.

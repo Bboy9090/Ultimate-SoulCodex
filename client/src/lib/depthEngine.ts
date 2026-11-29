@@ -201,13 +201,14 @@ function tensionReference(model: ClarityReadingModel): string {
 function buildChapterSeeds(model: ClarityReadingModel): ChapterSeed[] {
   const thread = createSignalThreads(model);
   const visible = inline(model.visiblePattern);
-  const protection = inline(model.protectiveFunction);
+  const protectionAvailable = model.protectiveFunctionAvailable !== false;
+  const protection = protectionAvailable ? inline(model.protectiveFunction) : "";
   const gift = inline(model.gift);
   const cost = inline(model.cost);
 
   // Chapters are built in reading order so each signal is cited where it first matters.
   const visibleSignals = thread(["sun", "moon", "rising", "expression"]);
-  const protectionSignals = thread(["soul-urge", "hd-authority", "moon"]);
+  const protectionSignals = protectionAvailable ? thread(["soul-urge", "hd-authority", "moon"]) : "";
   const giftSignals = thread(["expression", "hd-type", "hd-strategy", "life-path"]);
   const costSignals = thread(["expression", "soul-urge", "hd-authority"]);
   const relationshipSignals = thread(["moon", "placement-venus", "placement-mars", "soul-urge", "hd-authority"]);
@@ -252,7 +253,7 @@ function buildChapterSeeds(model: ClarityReadingModel): ChapterSeed[] {
       eyebrow: "What may become skill",
       title: "The developed gift",
       observation: model.gift,
-      translation: `This capacity is most useful when it can be separated from the automatic pattern that may accompany it. Compare the gift with the protective function — ${protection} — and keep the capability without requiring the same defense or overuse every time. ${giftSignals}`,
+      translation: `This capacity is most useful when it can be separated from the automatic pattern that may accompany it. ${protectionAvailable ? `Compare the gift with the protective function — ${protection} — and keep the capability without requiring the same defense or overuse every time.` : "Test the capability on its own merits without assuming a hidden motive."} ${giftSignals}`,
       strength: `Treat the stated gift as a capability to test in behavior. A developed gift should produce something observable: a cleaner decision, a clearer conversation, more useful work, a stronger boundary, or another result you can name afterward.`,
       cost: `The Diamond Way check is whether the gift is still creating value once the stated cost begins to rise. Being capable of doing more is not the same as more being required.`,
       misunderstanding: `People may respond to the visible pattern and miss the developed capacity beneath it. That gap is worth noticing without assuming that either perspective is automatically the correct one.`,
@@ -286,7 +287,7 @@ function buildChapterSeeds(model: ClarityReadingModel): ChapterSeed[] {
       eyebrow: "How the pattern meets another person",
       title: "Relationship dynamics",
       observation: model.relationshipImpact,
-      translation: `Relationship interpretation should describe an exchange, not assign destiny or compatibility from one person's symbols. Bring the visible pattern — ${visible} — and the protective function — ${protection} — into the same frame, then ask what another person can actually observe, respond to, or misunderstand. ${relationshipSignals}`,
+      translation: `Relationship interpretation should describe an exchange, not assign destiny or compatibility from one person's symbols. ${protectionAvailable ? `Bring the visible pattern — ${visible} — and the protective function — ${protection} — into the same frame` : `Start with the visible pattern — ${visible} — without assuming a hidden motive`}, then ask what another person can actually observe, respond to, or misunderstand. ${relationshipSignals}`,
       strength: `In connection, the developed gift matters most when it improves mutual understanding or action without erasing another person's agency, needs, or version of events.`,
       cost: `In a relationship, the stated cost deserves attention when one person repeatedly has to absorb, translate, compensate for, or guess around the pattern while the underlying need remains unspoken.`,
       misunderstanding: `The visible pattern may be interpreted differently by another person. Instead of choosing whose interpretation wins, compare both accounts with the actual sequence of events and what each person was trying to protect or request.`,
@@ -305,7 +306,7 @@ export function buildDepthChapters(
   model: ClarityReadingModel,
   fits: ReadingFitMap = {},
 ): DepthChapter[] {
-  const seeds = buildChapterSeeds(model);
+  const seeds = buildChapterSeeds(model).filter((seed) => seed.id !== "protective-function" || model.protectiveFunctionAvailable !== false);
 
   return seeds.map((seed, index) => {
     const chapterActions: Record<string, string> = {

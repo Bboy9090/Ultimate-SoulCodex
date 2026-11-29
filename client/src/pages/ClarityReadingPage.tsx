@@ -61,6 +61,7 @@ export default function ClarityReadingPage() {
     <div className="sc-app-shell">
       <Navigation />
       <ClarityReadingExperience
+        key={String(profile.id)}
         profileId={String(profile.id)}
         profileName={profile.name}
         model={model}

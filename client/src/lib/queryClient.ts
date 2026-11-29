@@ -2,6 +2,7 @@ import { QueryClient, QueryFunction } from "@tanstack/react-query";
 import { resolveApiUrlWithBase } from "./api-url";
 import { Capacitor, registerPlugin, type HttpOptions, type HttpResponse } from "@capacitor/core";
 import { createSessionFetch } from "./native-session-fetch";
+import { beginEntitlementSessionChange, endEntitlementSessionChange } from "./offlineEntitlementCache";
 
 const configuredApiBase = import.meta.env?.VITE_API_URL || "";
 const nativeSessionHTTP = registerPlugin<{ request(options: HttpOptions): Promise<HttpResponse> }>("SoulCodexSessionHTTP");
@@ -17,10 +18,23 @@ export function resolveApiUrl(url: string): string {
 }
 
 export async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
-  return sessionFetch(resolveApiUrl(url), {
-    ...init,
-    credentials: init.credentials ?? "include",
-  });
+  const resolved = resolveApiUrl(url);
+  const path = new URL(resolved, "https://local.invalid").pathname;
+  const method = (init.method ?? "GET").toUpperCase();
+  const changesSession = (method === "POST" && /^\/api\/auth\/(apple|google|login|signup|logout)$/.test(path)) ||
+    (method === "DELETE" && path === "/api/auth/account");
+  if (!changesSession) return sessionFetch(resolved, { ...init, credentials: init.credentials ?? "include" });
+  beginEntitlementSessionChange();
+  try {
+    await queryClient.cancelQueries({ queryKey: ["/api/access"] });
+    queryClient.removeQueries({ queryKey: ["/api/access"] });
+    return await sessionFetch(resolved, { ...init, credentials: init.credentials ?? "include" });
+  } finally {
+    endEntitlementSessionChange();
+    await queryClient.cancelQueries({ queryKey: ["/api/access"] });
+    queryClient.removeQueries({ queryKey: ["/api/access"] });
+    void queryClient.invalidateQueries({ queryKey: ["/api/access"] });
+  }
 }
 
 const MAX_PUBLIC_ERROR_MESSAGE_LENGTH = 240;

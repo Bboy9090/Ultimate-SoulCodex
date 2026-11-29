@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   __setOfflineCacheForTest,
+  beginEntitlementSessionChange,
+  endEntitlementSessionChange,
+  entitlementSessionGeneration,
+  entitlementSessionIsCurrent,
+  rememberVerifiedPlus,
   clearOfflineEntitlementCache,
   OFFLINE_ENTITLEMENT_CACHE_TTL_MS,
   readBoundedOfflinePlus,
@@ -38,4 +43,19 @@ test("clear removes cached Plus immediately", () => {
   __setOfflineCacheForTest(plus, 1_000);
   clearOfflineEntitlementCache();
   assert.equal(readBoundedOfflinePlus(1_001), null);
+});
+
+test("session transitions invalidate stale entitlement responses and suppress cache writes", () => {
+  __setOfflineCacheForTest(plus, 1000);
+  const old = entitlementSessionGeneration();
+  beginEntitlementSessionChange();
+  try {
+    assert.equal(entitlementSessionIsCurrent(old), false);
+    assert.equal(readBoundedOfflinePlus(1001), null);
+    rememberVerifiedPlus(plus);
+    assert.equal(readBoundedOfflinePlus(), null);
+  } finally { endEntitlementSessionChange(); }
+  assert.equal(entitlementSessionIsCurrent(old), false);
+  assert.equal(entitlementSessionIsCurrent(entitlementSessionGeneration()), true);
+  assert.equal(readBoundedOfflinePlus(), null);
 });
