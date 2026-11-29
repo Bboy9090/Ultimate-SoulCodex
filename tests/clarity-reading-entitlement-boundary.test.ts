@@ -118,3 +118,25 @@ test("concentrations count only admitted distinct planets and unknown houses sta
   assert.ok(model.connectionPrompt);
   assert.ok(model.streetTranslation);
 });
+
+
+test("cross-system bridges require admitted astrology and deterministic date evidence", () => {
+  const evidence = { source: "test reference", engine: "test@1", calculatedAt: "2026-11-28T12:00:00Z" };
+  const sun = { sign: "Virgo", verificationStatus: "verified", evidence };
+  const access = { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false };
+  const combined = buildClarityReadingModel({ birthDate: "1990-09-17", verifiedAstrologyData: { sun } }, access);
+  assert.match(combined.diamondBrief!, /Sun in Virgo and Life Path 9/);
+  assert.match(combined.diamondBrief!, /making help useful rather than limitless/);
+  assert.match(combined.groundedAction, /ask whether it is wanted/);
+  for (const input of [
+    { birthDate: "1990-09-17", verifiedAstrologyData: { sun: { sign: "Virgo" } } },
+    { verifiedAstrologyData: { sun }, numerologyData: { lifePath: 9 } },
+    { birthDate: "1990-09-18", verifiedAstrologyData: { sun } },
+  ]) {
+    const model = buildClarityReadingModel(input, access);
+    assert.doesNotMatch(model.diamondBrief!, /making help useful rather than limitless/);
+  }
+  const competing = buildClarityReadingModel({ birthDate: "1990-09-22", verifiedAstrologyData: { sun: { ...sun, sign: "Taurus" } } }, access);
+  assert.match(competing.diamondBrief!, /Stability and freedom suggest competing priorities/);
+  assert.match(competing.groundedAction, /reversible change/);
+});
