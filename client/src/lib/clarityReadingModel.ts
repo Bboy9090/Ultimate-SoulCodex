@@ -1,5 +1,5 @@
 import { chartPlacementReading, type ChartPlacementReading } from "./chartPlacementReading";
-import { ATLAS_SIGNS, atlasSignMeaning, type AtlasSign } from "./astrologyAtlas";
+import { ATLAS_SIGNS, ATLAS_HOUSES, atlasSignMeaning, type AtlasSign } from "./astrologyAtlas";
 import { calcExpression, calcLifePath, calcSoulUrge, hasCompleteMinuteRangeEvidence } from "@soulcodex/core";
 import { hasVerifiedHumanDesignTrust } from "./humanDesignTrust";
 import { getSynthesisPlacement } from "./placementVerification";
@@ -40,6 +40,9 @@ export interface ClarityReadingModel {
   limitations: string[];
   planetaryReadings?: ChartPlacementReading[];
   diamondBrief?: string;
+  concentrations?: { label: string; explanation: string }[];
+  streetTranslation?: string;
+  connectionPrompt?: string;
 }
 
 export type ClarityReadingAccess = {
@@ -574,11 +577,38 @@ export function buildClarityReadingModel(
   const primaryStyle = sunStyle ?? moonStyle ?? risingStyle;
   if (primaryStyle) briefParts.push(`A possible strength is ${primaryStyle.gift}; the tradeoff is that ${primaryStyle.tension}.`);
   else if (lifePathTheme) briefParts.push(`Watch for ${lifePathTheme.risk} while pursuing what matters to you.`);
+  const hdType = signals.find(row => row.id === "hd-type")?.value;
+  const hdPrompts: Record<string, string> = {
+    Reflector: "compare how your decisions feel across different settings and over time",
+    Generator: "notice which commitments remain engaging after the initial enthusiasm",
+    "Manifesting Generator": "test whether changing course improves the result or simply adds unfinished work",
+    Manifestor: "consider how informing others before acting changes coordination",
+    Projector: "notice where your guidance is welcomed rather than assuming it is needed",
+  };
+  const hdPrompt = hdType && Object.hasOwn(hdPrompts, hdType) ? hdPrompts[hdType] : undefined;
+  if (hdPrompt) briefParts.push(`The Human Design ${hdType} framework adds a decision-making experiment: ${hdPrompt}. Treat it as a reflection, not a rule that overrides facts or urgent needs.`);
+  const concentrations: { label: string; explanation: string }[] = [];
+  for (const sign of ATLAS_SIGNS) {
+    const group = planetaryReadings.filter(row => row.sign === sign);
+    if (group.length < 2) continue;
+    concentrations.push({ label: `${sign} concentration`, explanation: `${group.map(row => row.key).join(", ")} share the symbolic style of ${atlasSignMeaning(sign).approach}. Their planetary roles remain distinct; this count is not a strength score or a degree-based stellium claim.` });
+  }
+  for (let house = 1; house <= 12; house++) {
+    const group = planetaryReadings.filter(row => row.house === house);
+    if (group.length < 2) continue;
+    concentrations.push({ label: `House ${house} concentration`, explanation: `${group.map(row => row.key).join(", ")} share a symbolic life area: ${ATLAS_HOUSES[house - 1].domain}.` });
+  }
+  const connectionStyle = styleFor(planetaryReadings.find(row => row.key === "venus")?.sign) ?? moonStyle;
+  const connectionPrompt = connectionStyle ? `In close relationships, try expressing a need through ${connectionStyle.approach}. Ask whether the other person experiences that as helpful; the chart cannot tell you their answer.` : lifePathTheme ? `Discuss how ${lifePathTheme.drive} fits alongside each person's own needs and limits.` : undefined;
+  const streetTranslation = primaryStyle ? `Keep the useful part: ${primaryStyle.gift}. In practice, ${primaryStyle.practice}.` : lifePathTheme ? `Put ${lifePathTheme.drive} into one action you can finish, rather than treating a number as an obligation.` : undefined;
   const diamondBrief = briefParts.length ? briefParts.join(" ") : "There is not enough admitted chart or date evidence for a personal symbolic synthesis yet.";
   return {
     title,
     summary,
     diamondBrief,
+    concentrations,
+    streetTranslation,
+    connectionPrompt,
     coreContradiction: firstSupportedText(
       sectionText(depth.coreContradiction),
       numerologyTension(expression, soulUrge),
