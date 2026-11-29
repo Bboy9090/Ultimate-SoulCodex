@@ -96,8 +96,10 @@ test("Offline Codex runtime", async (suite) => {
       "offline.numerology.expression",
       "offline.numerology.soul-urge",
     ]);
-    assert.match(profile.depthInterpretation.coreContradiction.summary, /Expression 1 Independence/);
-    assert.match(profile.depthInterpretation.coreContradiction.summary, /Soul Urge 6 Responsibility/);
+    assert.match(profile.depthInterpretation.coreContradiction.explanation, /Expression 1 Independence/);
+    assert.match(profile.depthInterpretation.coreContradiction.explanation, /Soul Urge 6 Responsibility/);
+    assert.match(profile.depthInterpretation.coreContradiction.summary, /clear agreement/);
+    assert.notEqual(profile.depthInterpretation.coreContradiction.confidence, "high");
     assert.equal(profile.depthInterpretation.coreContradiction.claimKind, "inferred");
   });
 

@@ -10,6 +10,7 @@ import {
 import { SOUL_CODEX_PRODUCTION_SYSTEM_REGISTRY } from "@shared/system-registry";
 import { humanDesignChannelLabel, humanDesignDefinedChannels, normalizeHumanDesignCenters } from "./humanDesignDisplay";
 import { getSynthesisPlacement, getVerifiedPlacement } from "./placementVerification";
+import { hasGovernedMidheaven } from "./governedMidheaven";
 import { hasVerifiedHumanDesignTrust } from "./profileVerificationReconciliation";
 import { humanDesignAvailability } from "./humanDesignAvailability";
 
@@ -201,7 +202,7 @@ function verifiedSupportingPoint(
 ): boolean {
   if (!point || !validSign(point.sign)) return false;
   if (key === "rising") return Boolean(getSynthesisPlacement(point));
-  if (key === "midheaven") return governedEvidence(point, "ASTRO-EQUAL-HOUSE-v1");
+  if (key === "midheaven") return hasGovernedMidheaven(point);
   if (key === "northNode" || key === "southNode") {
     return governedEvidence(point, "ASTRO-MEAN-NODE-v1") &&
       point.mode === "mean" &&

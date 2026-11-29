@@ -288,3 +288,21 @@ test("unsupported verified signs fail closed instead of inheriting Virgo languag
     archetypeData: local.archetypeData,
   });
 });
+
+test("Midheaven narrative requires the same governed receipt as system coverage", () => {
+  for (const midheaven of [
+    { verificationStatus: "verified", sign: "Leo" },
+    { verificationStatus: "verified", sign: "Leo", policyId: "wrong-policy", evidenceArtifactId: "receipt" },
+    { verificationStatus: "verified", sign: "Leo", policyId: "ASTRO-EQUAL-HOUSE-v1", evidenceArtifactId: " " },
+  ]) {
+    const supplied = { ...chart("first"), midheaven };
+    const result = synthesizeVerifiedFoundationProfile(local, supplied);
+    assert.equal(result.depthInterpretation.evidence.some(row => row.field === "midheaven" || row.field === "chartGeometrySignature"), false);
+    assert.doesNotMatch(result.biography, /Midheaven Leo|Leo Midheaven|Leo MC/);
+    assert.equal(supplied.midheaven.sign, "Leo", "narrative projection preserves source input");
+  }
+  const valid = { ...chart("first"), midheaven: { verificationStatus: "verified", sign: "Leo", policyId: "ASTRO-EQUAL-HOUSE-v1", evidenceArtifactId: "test-mc-receipt" } };
+  const result = synthesizeVerifiedFoundationProfile(local, valid);
+  assert.ok(result.depthInterpretation.evidence.some(row => row.field === "midheaven"));
+  assert.match(result.biography, /Midheaven Leo/);
+});
