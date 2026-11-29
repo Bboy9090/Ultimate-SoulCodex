@@ -3,6 +3,8 @@ import { verifiedProductTier, type SoulCodexTier } from "@shared/product-access"
 import { apiFetch } from "../lib/queryClient";
 import {
   clearOfflineEntitlementCache,
+  entitlementSessionGeneration,
+  entitlementSessionIsCurrent,
   readBoundedOfflinePlus,
   rememberVerifiedPlus,
 } from "../lib/offlineEntitlementCache";
@@ -32,13 +34,17 @@ const FREE_ACCESS: ProductAccessResponse = {
 };
 
 async function loadProductAccess(): Promise<ProductAccessResponse> {
+  const generation = entitlementSessionGeneration();
+  if (!entitlementSessionIsCurrent(generation)) return FREE_ACCESS;
   let response: Response;
   try {
     response = await apiFetch("/api/access", { method: "GET" });
   } catch {
+    if (!entitlementSessionIsCurrent(generation)) return FREE_ACCESS;
     return readBoundedOfflinePlus() ?? FREE_ACCESS;
   }
 
+  if (!entitlementSessionIsCurrent(generation)) return FREE_ACCESS;
   if (!response.ok) {
     // Only transient service failures may use the bounded offline grace period.
     if (response.status >= 500 && response.status <= 599) return readBoundedOfflinePlus() ?? FREE_ACCESS;
@@ -46,6 +52,7 @@ async function loadProductAccess(): Promise<ProductAccessResponse> {
     return FREE_ACCESS;
   }
   const payload = await response.json().catch(() => null);
+  if (!entitlementSessionIsCurrent(generation)) return FREE_ACCESS;
   if (!payload || (payload.tier !== "free" && payload.tier !== "plus")) {
     clearOfflineEntitlementCache();
     return FREE_ACCESS;
