@@ -1,4 +1,5 @@
 import { chartPlacementReading, type ChartPlacementReading } from "./chartPlacementReading";
+import { ATLAS_SIGNS, atlasSignMeaning, type AtlasSign } from "./astrologyAtlas";
 import { calcExpression, calcLifePath, calcSoulUrge, hasCompleteMinuteRangeEvidence } from "@soulcodex/core";
 import { hasVerifiedHumanDesignTrust } from "./humanDesignTrust";
 import { getSynthesisPlacement } from "./placementVerification";
@@ -38,6 +39,7 @@ export interface ClarityReadingModel {
   signals: ClaritySignal[];
   limitations: string[];
   planetaryReadings?: ChartPlacementReading[];
+  diamondBrief?: string;
 }
 
 export type ClarityReadingAccess = {
@@ -549,9 +551,34 @@ export function buildClarityReadingModel(
     limitations.unshift("No independently verified or full-range-stable astronomical signal is available in this reading model.");
   }
 
+  // Build a concise shared reflection from admitted signals only, never cached prose.
+  const sunSignal = signals.find(row => row.id === "sun");
+  const moonSignal = signals.find(row => row.id === "moon");
+  const risingSignal = signals.find(row => row.id === "rising");
+  const styleFor = (value: string | undefined) => value && ATLAS_SIGNS.includes(value as AtlasSign)
+    ? atlasSignMeaning(value as AtlasSign) : undefined;
+  const sunStyle = styleFor(sunSignal?.value);
+  const moonStyle = styleFor(moonSignal?.value);
+  const risingStyle = styleFor(risingSignal?.value);
+  const briefParts: string[] = [];
+  if (sunStyle && moonStyle && sunSignal?.value === moonSignal?.value) {
+    briefParts.push(`Your identity and emotional life share a symbolic emphasis on ${sunStyle.approach}. The useful question is how to apply that approach without letting it become your only response.`);
+  } else {
+    if (sunStyle) briefParts.push(`Your identity symbolism emphasizes ${sunStyle.approach}.`);
+    if (moonStyle) briefParts.push(`For emotional needs, consider ${moonStyle.approach} alongside the way you make choices.`);
+  }
+  if (risingStyle) briefParts.push(`When entering unfamiliar situations, explore the role of ${risingStyle.approach}.`);
+  if (lifePathTheme) briefParts.push(sunStyle || moonStyle || risingStyle
+    ? `Life Path ${lifePath} adds the question of how to put these tendencies to work through ${lifePathTheme.drive}.`
+    : `Life Path ${lifePath} offers a reflection on ${lifePathTheme.drive}.`);
+  const primaryStyle = sunStyle ?? moonStyle ?? risingStyle;
+  if (primaryStyle) briefParts.push(`A possible strength is ${primaryStyle.gift}; the tradeoff is that ${primaryStyle.tension}.`);
+  else if (lifePathTheme) briefParts.push(`Watch for ${lifePathTheme.risk} while pursuing what matters to you.`);
+  const diamondBrief = briefParts.length ? briefParts.join(" ") : "There is not enough admitted chart or date evidence for a personal symbolic synthesis yet.";
   return {
     title,
     summary,
+    diamondBrief,
     coreContradiction: firstSupportedText(
       sectionText(depth.coreContradiction),
       numerologyTension(expression, soulUrge),
