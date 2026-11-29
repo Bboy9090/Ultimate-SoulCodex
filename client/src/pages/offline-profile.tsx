@@ -11,6 +11,7 @@ import { getSynthesisAstrologySign, getVerifiedAstrologySign, hasVerifiedFullNat
 import { shouldOfferVerification, verificationOutcome, type VerificationAttempt } from "@/lib/profileVerificationUi";
 import { apiFetch, publicApiErrorMessage } from "@/lib/queryClient";
 import { buildUltimateCodexSynthesis } from "@/lib/ultimateCodexSynthesis";
+import { buildClarityReadingModel } from "@/lib/clarityReadingModel";
 import { humanDesignAvailability } from "@/lib/humanDesignAvailability";
 import { useProductAccess } from "@/hooks/useProductAccess";
 import { tierAllowsCapability } from "@shared/product-access";
@@ -185,12 +186,13 @@ export default function OfflineProfilePage() {
   const needsOnlineVerification = profileNeedsOnlineVerification(reconciledProfile);
   const canRequestOnlineEvidence = Boolean(reconciledProfile.timezone?.trim());
   const readingHref = `/reading/${profile.id}`;
-  const freeGuidance = ultimateCodex.integrationMoves[0] ?? "Choose one supported pattern and test it against one real event today.";
+  const freeReading = buildClarityReadingModel(reconciledProfile, { fullNameNumerology: false, humanDesignCore: canSeeHumanDesignCore, interpretationDepth: false });
+  const freeGuidance = freeReading.groundedAction;
   const visibleDailyGuidance = canSeeInterpretationDepth ? profile.dailyGuidance : freeGuidance;
   const dailyGuidance = splitDailyGuidance(visibleDailyGuidance);
   const visibleBiography = canSeeInterpretationDepth
     ? profile.biography
-    : ultimateCodex.identitySignature;
+    : freeReading.diamondBrief ?? freeReading.summary;
   const identityTitle =
     ultimateCodex.derivedArchetype ??
     (ultimateCodex.coverage !== "insufficient"
@@ -528,7 +530,7 @@ export default function OfflineProfilePage() {
           <section className="sc-panel sc-panel-gold p-5 sm:p-6" data-testid="free-offline-diamond-clarity">
             <p className="sc-eyebrow">Diamond clarity · Free</p>
             <h2 className="mt-2 font-serif text-2xl font-medium text-[var(--sc-ivory)]">Your supported core pattern</h2>
-            <p className="mt-3 text-sm leading-7 text-[var(--sc-ivory-soft)]">{ultimateCodex.identitySignature}</p>
+            <p className="mt-3 text-sm leading-7 text-[var(--sc-ivory-soft)]">{freeReading.diamondBrief ?? freeReading.summary}</p>
             <p className="mt-3 text-sm leading-7 text-[var(--sc-stone)]">{freeGuidance}</p>
             <Link href={readingHref} className="sc-button-primary mt-5 inline-flex">Open the full Free reading</Link>
           </section>
