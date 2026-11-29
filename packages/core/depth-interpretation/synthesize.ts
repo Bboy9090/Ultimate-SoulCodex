@@ -35,6 +35,7 @@ const DEFAULT_INFERENCE_LIMITATIONS = [
 
 interface ContradictionRule {
   title: string;
+  reflection: string;
   left: readonly DepthTensionAxis[];
   right: readonly DepthTensionAxis[];
 }
@@ -42,26 +43,31 @@ interface ContradictionRule {
 const CONTRADICTION_RULES: readonly ContradictionRule[] = [
   {
     title: "Independence and connection",
+    reflection: "Making your own choices and keeping dependable connections may ask for different things. Where could you make a clear agreement without giving up your say?",
     left: ["independence"],
     right: ["consistency", "partnership", "recognition"],
   },
   {
     title: "Speed and analysis",
+    reflection: "Acting quickly and checking the details may pull at different times. Which missing fact would change your choice, and what small step can safely happen now?",
     left: ["speed"],
     right: ["analysis"],
   },
   {
     title: "Structure and sensitivity",
+    reflection: "A reliable plan and room for changing feelings may need different responses. What can stay consistent while the way you respond remains flexible?",
     left: ["structure"],
     right: ["sensitivity"],
   },
   {
     title: "Harmony and directness",
+    reflection: "Keeping the peace and saying what you mean may compete in a difficult conversation. What honest request could you make without attacking or hiding the issue?",
     left: ["harmony"],
     right: ["directness"],
   },
   {
     title: "Freedom and stability",
+    reflection: "Room to explore and something dependable to return to may both matter. Which commitment would give you a base while leaving space to change course?",
     left: ["freedom"],
     right: ["stability"],
   },
@@ -218,12 +224,12 @@ function contradictionLayer(
 
     return {
       title: rule.title,
-      summary: `The supplied profile supports both ${left.label} and ${right.label}.`,
+      summary: rule.reflection,
       explanation:
-        "These signals can coexist even when they appear to pull in different directions. The rule identifies a supported tension, not a hidden cause or biography.",
+        `This reflection combines ${left.label} with ${right.label}. It is a symbolic question to test against experience, not evidence of an actual inner conflict.`,
       claimKind: "inferred",
       evidenceIds: unique(evidence.map((item) => item.id)),
-      confidence: conservativeConfidence(evidence),
+      confidence: conservativeConfidence(evidence) === "low" ? "low" : "moderate",
       limitations: [
         "This rule detects coexistence between supplied signals; it does not establish why the tension developed.",
         "Lived experience may show that one side is stronger, situational, or no longer active.",

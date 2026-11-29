@@ -29,7 +29,7 @@ const PRIMARY_HEADINGS: Record<
   string
 > = {
   claritySummary: "Your Core Pattern",
-  coreContradiction: "The Main Contradiction",
+  coreContradiction: "A Tension To Explore",
   action: "What To Do With It",
 };
 
@@ -39,21 +39,21 @@ const SUPPORT_CONFIG: Record<
 > = {
   high: {
     label: "High source support",
-    shortLabel: "High support",
+    shortLabel: "High source support",
     color: "#e6bf77",
     background: "rgba(212, 168, 95, 0.12)",
     border: "rgba(212, 168, 95, 0.38)",
   },
   moderate: {
     label: "Moderate source support",
-    shortLabel: "Moderate support",
+    shortLabel: "Moderate source support",
     color: "#c8beff",
     background: "rgba(168, 145, 255, 0.12)",
     border: "rgba(168, 145, 255, 0.35)",
   },
   low: {
     label: "Low source support",
-    shortLabel: "Low support",
+    shortLabel: "Low source support",
     color: "#aaa4b8",
     background: "rgba(255, 255, 255, 0.04)",
     border: "rgba(255, 255, 255, 0.14)",
