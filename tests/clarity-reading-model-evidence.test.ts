@@ -255,3 +255,24 @@ test("behavior-linked protection retains its chapter without leaking into Free",
   assert.equal(free.protectiveFunctionAvailable, false);
   assert.doesNotMatch(JSON.stringify(buildDepthChapters(free)), /Pausing may help preserve time to decide/);
 });
+
+
+test("admitted Human Design authority and profile change the shared brief without leaking unqualified fields", () => {
+  const hd = { status: "verified", type: "Reflector", strategy: "Wait a lunar cycle", authority: "Lunar Authority", profile: "2/5", ...hdTrust };
+  const model = buildClarityReadingModel({ humanDesignData: hd });
+  assert.match(model.diamondBrief!, /different days and environments/);
+  assert.match(model.diamondBrief!, /2\/5 profile/);
+  assert.match(model.diamondBrief!, /private practice.*clarifying expectations/);
+  const other = buildClarityReadingModel({ humanDesignData: { ...hd, profile: "1/3" } });
+  assert.notEqual(other.diamondBrief, model.diamondBrief);
+  assert.match(other.diamondBrief!, /investigation.*reversible experiments/);
+  const generator = buildClarityReadingModel({ humanDesignData: { ...hd, type: "Generator", strategy: "Respond", authority: "Sacral Authority", profile: "4/6" } });
+  assert.match(generator.diamondBrief!, /capacity to follow through/);
+  assert.doesNotMatch(generator.diamondBrief!, /different days and environments/);
+  for (const rejected of [{ ...hd, verificationReceiptId: undefined }, { ...hd, authority: "Sacral Authority" }]) {
+    const result = buildClarityReadingModel({ humanDesignData: rejected });
+    assert.doesNotMatch(result.diamondBrief!, /2\/5|different days and environments|Reflector/);
+  }
+  const restricted = buildClarityReadingModel({ humanDesignData: hd }, { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false });
+  assert.doesNotMatch(restricted.diamondBrief!, /2\/5|different days and environments|Reflector/);
+});
