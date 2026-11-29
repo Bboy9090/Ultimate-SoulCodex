@@ -39,10 +39,16 @@ async function loadProductAccess(): Promise<ProductAccessResponse> {
     return readBoundedOfflinePlus() ?? FREE_ACCESS;
   }
 
-  if (!response.ok) return readBoundedOfflinePlus() ?? FREE_ACCESS;
+  if (!response.ok) {
+    // Only transient service failures may use the bounded offline grace period.
+    if (response.status >= 500 && response.status <= 599) return readBoundedOfflinePlus() ?? FREE_ACCESS;
+    clearOfflineEntitlementCache();
+    return FREE_ACCESS;
+  }
   const payload = await response.json().catch(() => null);
   if (!payload || (payload.tier !== "free" && payload.tier !== "plus")) {
-    return readBoundedOfflinePlus() ?? FREE_ACCESS;
+    clearOfflineEntitlementCache();
+    return FREE_ACCESS;
   }
 
   const source =
@@ -57,7 +63,7 @@ async function loadProductAccess(): Promise<ProductAccessResponse> {
   const access: ProductAccessResponse = {
     tier: payload.tier,
     source,
-    verified: Boolean(payload.verified),
+    verified: payload.verified === true,
     plan: payload.plan === "annual" ? "annual" : payload.plan === "monthly" ? "monthly" : null,
     status: typeof payload.status === "string" ? payload.status : null,
     expiresAt: typeof payload.expiresAt === "string" ? payload.expiresAt : null,
