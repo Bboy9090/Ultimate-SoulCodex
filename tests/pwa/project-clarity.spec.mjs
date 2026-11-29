@@ -163,8 +163,8 @@ test("People birthday edits preserve the form and saved contact across reload", 
     await expect(page.getByText("This section did not open cleanly.", { exact: true })).toHaveCount(0);
     await expect(page.getByLabel("Name or nickname", { exact: true })).toHaveValue("Disposable Birthday QA");
   }
-  await expect(page.getByLabel("Sign", { exact: true })).toHaveValue("");
-  await expect(page.getByLabel("House", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Friend chart sign", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Friend chart house", { exact: true })).toHaveValue("");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Disposable Birthday QA", { exact: true })).toBeVisible();
   await page.reload({ waitUntil: "domcontentloaded" });
