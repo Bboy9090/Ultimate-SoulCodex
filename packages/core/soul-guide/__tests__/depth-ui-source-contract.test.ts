@@ -52,7 +52,8 @@ test("DepthSoulGuide source contract", async (suite) => {
     const source = componentSource();
 
     assert.ok(source.includes("Your Core Pattern"));
-    assert.ok(source.includes("The Main Contradiction"));
+    assert.ok(source.includes("A Tension To Explore"));
+    assert.equal(source.includes('coreContradiction: "The Main Contradiction"'), false);
     assert.ok(source.includes("What To Do With It"));
   });
 

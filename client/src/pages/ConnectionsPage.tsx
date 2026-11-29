@@ -36,8 +36,8 @@ export default function ConnectionsPage() {
   const [birthDate, setBirthDate] = useState("");
   const [sunSign, setSunSign] = useState<AtlasSign | "">("");
   const [placementKey, setPlacementKey] = useState<ConnectionPlacementKey>("moon");
-  const [placementSign, setPlacementSign] = useState<AtlasSign>("Aries");
-  const [placementHouse, setPlacementHouse] = useState(1);
+  const [placementSign, setPlacementSign] = useState<AtlasSign | "">("");
+  const [placementHouse, setPlacementHouse] = useState<number | "">("");
   const [placements, setPlacements] = useState<ConnectionPlacement[]>([]);
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
@@ -50,8 +50,11 @@ export default function ConnectionsPage() {
   })();
   useEffect(() => { setConnections(loadConnections()); }, []);
   function addPlacement() {
+    if (!placementSign || !placementHouse) { setError("Choose the sign and house you actually know before adding a placement."); return; }
+    setError("");
     const next = { key: placementKey, sign: placementSign, house: placementHouse };
     setPlacements(current => [...current.filter(row => row.key !== placementKey), next]);
+    setPlacementSign(""); setPlacementHouse("");
   }
   function removePlacement(key: ConnectionPlacementKey) {
     setPlacements(current => current.filter(row => row.key !== key));
@@ -124,8 +127,8 @@ export default function ConnectionsPage() {
         <div className="flex gap-3"><BookOpen className="mt-1 h-5 w-5 shrink-0 text-[var(--sc-gold)]"/><div><h3 className="font-semibold">Optional friend chart placements</h3><p className="mt-1 text-sm leading-6 text-[var(--sc-stone)]">Add what you know, such as Moon in Virgo in House 7 or Mars in Capricorn in House 10. Each placement gets its own meaning; missing placements stay missing.</p></div></div>
         <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_120px_auto]">
           <label><span className="block text-sm font-semibold">Planet or point</span><select value={placementKey} onChange={event=>setPlacementKey(event.target.value as ConnectionPlacementKey)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--sc-line)] bg-[var(--sc-bg,#100b19)] px-3">{CONNECTION_PLACEMENT_KEYS.map(key=><option key={key} value={key}>{placementLabel(key)}</option>)}</select></label>
-          <label><span className="block text-sm font-semibold">Sign</span><select value={placementSign} onChange={event=>setPlacementSign(event.target.value as AtlasSign)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--sc-line)] bg-[var(--sc-bg,#100b19)] px-3">{ATLAS_SIGNS.map(sign=><option key={sign}>{sign}</option>)}</select></label>
-          <label><span className="block text-sm font-semibold">House</span><select value={placementHouse} onChange={event=>setPlacementHouse(Number(event.target.value))} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--sc-line)] bg-[var(--sc-bg,#100b19)] px-3">{Array.from({length:12},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</select></label>
+          <label><span className="block text-sm font-semibold">Sign</span><select value={placementSign} onChange={event=>setPlacementSign(event.target.value as AtlasSign | "")} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--sc-line)] bg-[var(--sc-bg,#100b19)] px-3"><option value="">Choose a known sign</option>{ATLAS_SIGNS.map(sign=><option key={sign}>{sign}</option>)}</select></label>
+          <label><span className="block text-sm font-semibold">House</span><select value={placementHouse} onChange={event=>setPlacementHouse(event.target.value ? Number(event.target.value) : "")} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--sc-line)] bg-[var(--sc-bg,#100b19)] px-3"><option value="">Choose a known house</option>{Array.from({length:12},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</select></label>
           <button type="button" className="sc-button-ghost self-end" onClick={addPlacement}><PlusCircle className="mr-2 h-4 w-4"/>Add</button>
         </div>
         {placements.length>0&&<ul className="mt-4 grid gap-2">{placements.map(row=><li key={row.key} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--sc-line)] px-3 py-2 text-sm"><span>{placementLabel(row.key)} in {row.sign} · House {row.house}</span><button type="button" className="text-[var(--sc-stone)] underline-offset-4 hover:underline" onClick={()=>removePlacement(row.key)}>Remove</button></li>)}</ul>}

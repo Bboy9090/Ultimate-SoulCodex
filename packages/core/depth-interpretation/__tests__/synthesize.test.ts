@@ -314,3 +314,16 @@ test("Depth synthesis", async (suite) => {
     );
   });
 });
+
+test("verified symbolic inputs do not establish high-confidence psychological conflict", () => {
+  const first = { ...completeSeed(), evidence: evidence("astro.symbolic", { system: "astrology", provenanceStatus: "externally-verified" }), label: "RAW CHART LABEL" };
+  const second = { ...completeSeed(), evidence: evidence("hd.symbolic", { system: "human-design", provenanceStatus: "externally-verified" }), label: "RAW HD LABEL", tensionAxes: ["consistency"] as const };
+  const result = synthesizeDepthInterpretationV1(input([first, { ...second, tensionAxes: [...second.tensionAxes] }]));
+  assert.equal(result.coreContradiction.claimKind, "inferred");
+  assert.equal(result.coreContradiction.confidence, "moderate");
+  assert.match(result.coreContradiction.summary, /clear agreement/);
+  assert.doesNotMatch(result.coreContradiction.summary, /RAW CHART LABEL|RAW HD LABEL|supplied profile supports both/);
+  assert.match(result.coreContradiction.explanation, /RAW CHART LABEL/);
+  assert.match(result.coreContradiction.explanation, /not evidence of an actual inner conflict/);
+  assert.deepEqual(result.coreContradiction.evidenceIds, ["astro.symbolic", "hd.symbolic"]);
+});
