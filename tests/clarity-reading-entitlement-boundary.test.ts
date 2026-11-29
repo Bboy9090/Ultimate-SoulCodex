@@ -91,3 +91,19 @@ test("distinct Life Paths yield different Free reflections without manufacturing
   assert.equal(nine.signals.some(signal => signal.id === "rising"), false);
   assert.match(nine.protectiveFunction, /No protective function is established/);
 });
+
+test("shared Diamond brief groups admitted Sun and Moon and excludes unverified placements and paid prose", () => {
+  const evidence = { source: "test reference", engine: "test@1", calculatedAt: "2026-11-28T12:00:00Z" };
+  const placement = { sign: "Virgo", verificationStatus: "verified", evidence };
+  const access = { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false };
+  const model = buildClarityReadingModel({ ...cachedPlusProfile, verifiedAstrologyData: {
+    planets: { sun: placement, moon: placement }, rising: { sign: "Aries" },
+  } }, access);
+  assert.match(model.diamondBrief!, /identity and emotional life share/);
+  assert.match(model.diamondBrief!, /Life Path 9/);
+  assert.doesNotMatch(model.diamondBrief!, /Aries|Premium/);
+  assert.equal(model.diamondBrief!.split("discernment, practical service, and careful refinement").length - 1, 1);
+  const other = buildClarityReadingModel({ birthDate: "1990-09-18" }, access);
+  assert.notEqual(other.diamondBrief, model.diamondBrief);
+  assert.match(buildClarityReadingModel({}, access).diamondBrief!, /not enough admitted/);
+});
