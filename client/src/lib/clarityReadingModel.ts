@@ -635,13 +635,13 @@ export function buildClarityReadingModel(
     { authority: "sacral authority", signs: ["Gemini", "Sagittarius", "Aquarius"], numbers: [3, 5], reflection: "Exploration and sustained engagement meet in testing which interesting possibilities deserve continued effort rather than treating every new option as a commitment.", action: "Try one small experiment, check your available capacity and actual interest afterward, then decide whether to continue." },
     { authority: "mental authority", signs: ["Virgo", "Scorpio"], numbers: [4, 7], reflection: "Investigation and a sounding board can complement each other: private analysis can prepare a conversation that exposes assumptions without transferring responsibility for the decision.", action: "Write one assumption and one question, discuss them with a trusted person, then check the evidence yourself." },
   ];
-  const decisionBridge = authorityPrompt && decisionBridges.flatMap(rule => {
+  const decisionBridge = authorityPrompt ? decisionBridges.flatMap(rule => {
     if (rule.authority !== hdAuthority) return [];
     const placement = admittedAstrology.find(row => rule.signs.includes(row.value as AtlasSign));
     const numberMatched = Boolean(lifePathTheme && lifePath && rule.numbers.includes(lifePath));
     if (!placement && !numberMatched) return [];
     return [{ ...rule, context: [placement ? `${placement.label} in ${placement.value}` : null, numberMatched ? `Life Path ${lifePath}` : null].filter(Boolean).join(" and ") }];
-  })[0];
+  })[0] : undefined;
   if (decisionBridge) {
     const authorityLabel = signals.find(row => row.id === "hd-authority")?.value;
     briefParts.push(`${decisionBridge.context} with ${authorityLabel}: ${decisionBridge.reflection} This is an optional symbolic reflection, not a prediction or a reason to delay urgent action.`);
