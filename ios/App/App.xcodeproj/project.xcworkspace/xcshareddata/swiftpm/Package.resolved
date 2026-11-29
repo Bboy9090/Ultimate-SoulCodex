@@ -1,24 +1,6 @@
 {
-  "originHash" : "e262877c424266b85b2facc6f66c86505caee9bc7d0627c3486da02d9602eb93",
+  "originHash" : "8e92cdaf02238a682119ec10055a33b461402235267fa925ad411824fbd046e3",
   "pins" : [
-    {
-      "identity" : "capacitor-contacts",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/ionic-team/capacitor-contacts.git",
-      "state" : {
-        "revision" : "0c5449401da5bc076bcb9ca2b741627918b05507",
-        "version" : "1.0.1"
-      }
-    },
-    {
-      "identity" : "capacitor-keyboard",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/ionic-team/capacitor-keyboard.git",
-      "state" : {
-        "revision" : "279a3b4daf1c0e0cb63d4a46994ba65ea8a97da6",
-        "version" : "8.0.3"
-      }
-    },
     {
       "identity" : "capacitor-swift-pm",
       "kind" : "remoteSourceControl",
