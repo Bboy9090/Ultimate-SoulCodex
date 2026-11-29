@@ -148,3 +148,26 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
   await expect(page.getByText("Soul Codex+ active · Complimentary lifetime owner access", { exact: true })).toBeVisible();
   expect(runtimeErrors).toEqual([]);
 });
+
+test("People birthday edits preserve the form and saved contact across reload", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await createProfile(page);
+  await page.goto("/connections", { waitUntil: "domcontentloaded" });
+  await page.getByLabel("Name or nickname", { exact: true }).fill("Disposable Birthday QA");
+  const birthday = page.getByLabel("Birthday", { exact: true });
+  for (const value of ["2010-01-19", "1983-01-19", "2026-11-28", "1990-09-17"]) {
+    await birthday.fill(value);
+    await birthday.blur();
+    await expect(birthday).toHaveValue(value);
+    await expect(page.getByText("This section did not open cleanly.", { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel("Name or nickname", { exact: true })).toHaveValue("Disposable Birthday QA");
+  }
+  await expect(page.getByLabel("Sign", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("House", { exact: true })).toHaveValue("");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Disposable Birthday QA", { exact: true })).toBeVisible();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.getByText("Disposable Birthday QA", { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});

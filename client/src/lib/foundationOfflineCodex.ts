@@ -16,6 +16,7 @@ import {
   type OfflineCodexProfile as CoreOfflineCodexProfile,
 } from "@soulcodex/core";
 import type { BirthData } from "@shared/schema";
+import { hasGovernedMidheaven } from "./governedMidheaven";
 import { maySystemInfluenceSynthesis } from "@shared/system-visibility";
 import { canonicalNumberPattern, canonicalSignPattern, type CanonicalSymbolicPattern } from "@shared/symbolic-vocabulary";
 import { hasVerifiedHumanDesignTrust } from "./humanDesignTrust";
@@ -24,7 +25,7 @@ import { staleBirthEvidenceReason } from "./profileBirthEvidence";
 
 type Pattern = CanonicalSymbolicPattern;
 
-export const FOUNDATION_NARRATIVE_REVISION = 1;
+export const FOUNDATION_NARRATIVE_REVISION = 2;
 export type OfflineCodexProfile = CoreOfflineCodexProfile & {
   foundationNarrativeRevision?: number;
   birthTimeStatus?: "known" | "unknown";
@@ -364,6 +365,8 @@ export function generateFoundationOfflineCodexProfile(
 
 
 type VerifiedPlacementForSynthesis = {
+  policyId?: string;
+  evidenceArtifactId?: string;
   verificationStatus?: string;
   evidenceState?: "verified" | "stable_across_range" | "conditional" | "unavailable";
   sign?: string | null;
@@ -1074,13 +1077,14 @@ export function synthesizeRangeStableFoundationProfile(
  */
 export function synthesizeVerifiedFoundationProfile(
   local: OfflineCodexProfile,
-  astrology: VerifiedAstrologyForSynthesis,
+  suppliedAstrology: VerifiedAstrologyForSynthesis,
   generatedAt = new Date().toISOString(),
   humanDesign?: Record<string, unknown>,
 ): Pick<
   OfflineCodexProfile,
   "biography" | "dailyGuidance" | "depthInterpretation" | "archetypeData"
 > {
+  const astrology = { ...suppliedAstrology, midheaven: hasGovernedMidheaven(suppliedAstrology.midheaven) ? suppliedAstrology.midheaven : undefined };
   const sun = verifiedSign(astrology, "sun");
   const moon = verifiedSign(astrology, "moon");
   const rising = verifiedSign(astrology, "rising");
