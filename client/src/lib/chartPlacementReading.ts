@@ -2,6 +2,8 @@ import { ATLAS_SIGNS, PLANET_FUNCTIONS, atlasSignMeaning, personalPlacementMeani
 
 export interface ChartPlacementReading {
   key: string;
+  sign?: AtlasSign;
+  house?: number | null;
   title: string;
   meaning: string;
   gift: string;
@@ -39,6 +41,8 @@ export function chartPlacementReading(body: string, sign: string, house: number 
     : personal?.practice ?? `For ${PLANET_FUNCTIONS[body].function}, ${style.practice}. Ask yourself: ${PLANET_FUNCTIONS[body].question}`;
   return {
     key: body,
+    sign: sign as AtlasSign,
+    house: validHouse ? house : null,
     title: `${label} in ${sign}${validHouse ? ` · House ${house}` : ""}`,
     meaning: `In your chart, ${label} in ${sign} connects ${PLANET_FUNCTIONS[body].function} with ${style.approach}.${personal ? ` ${personal.where}` : " Your house is unresolved, so this reading does not assign a life area."} This is a symbolic lens to test against your experience, not a measured effect on your personality.`,
     gift: `${label} in ${sign}: a possible strength is ${bodyPractice ? `the ability to ${bodyPractice.gift}, expressed through ${style.approach}` : style.gift}.`,
