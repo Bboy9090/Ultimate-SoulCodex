@@ -80,9 +80,15 @@ const server = http.createServer(async (request, response) => {
     response.end(JSON.stringify({ testFixture: true }));
     return;
   }
+  // Isolated owner fixture must supply an independent identity matching access.
+  if (process.env.SOUL_CODEX_TEST_PARTIAL_CHART === "1" && requestUrl.pathname === "/api/auth/user" && /(?:^|;\s*)sc-test-owner=1(?:;|$)/.test(request.headers.cookie || "")) {
+    response.writeHead(200, { "Cache-Control": "no-store", "Content-Type": "application/json" });
+    response.end(JSON.stringify({ id: "test-owner-access", testFixture: true }));
+    return;
+  }
   if (process.env.SOUL_CODEX_TEST_PARTIAL_CHART === "1" && requestUrl.pathname === "/api/access" && /(?:^|;\s*)sc-test-owner=1(?:;|$)/.test(request.headers.cookie || "")) {
     response.writeHead(200, { "Cache-Control": "no-store", "Content-Type": "application/json" });
-    response.end(JSON.stringify({ tier: "plus", source: "owner", verified: true, status: "complimentary_lifetime", plan: null, expiresAt: null, resolvedAt: new Date().toISOString(), lastVerifiedAt: new Date().toISOString() }));
+    response.end(JSON.stringify({ accountId: "test-owner-access", tier: "plus", source: "owner", verified: true, status: "complimentary_lifetime", plan: null, expiresAt: null, resolvedAt: new Date().toISOString(), lastVerifiedAt: new Date().toISOString() }));
     return;
   }
 
