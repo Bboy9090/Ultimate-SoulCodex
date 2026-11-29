@@ -579,7 +579,33 @@ export function buildClarityReadingModel(
     Projector: "notice where your guidance is welcomed rather than assuming it is needed",
   };
   const hdPrompt = hdType && Object.hasOwn(hdPrompts, hdType) ? hdPrompts[hdType] : undefined;
-  if (hdPrompt) briefParts.push(`The Human Design ${hdType} framework adds a decision-making experiment: ${hdPrompt}. Treat it as a reflection, not a rule that overrides facts or urgent needs.`);
+  const hdAuthority = signals.find(row => row.id === "hd-authority")?.value.trim().toLowerCase();
+  const hdProfile = signals.find(row => row.id === "hd-profile")?.value.trim();
+  const authorityPrompts: Record<string, string> = {
+    "emotional authority": "revisit an important non-urgent choice after the initial emotional intensity changes",
+    "sacral authority": "compare your immediate interest in a concrete option with your capacity to follow through",
+    "splenic authority": "notice your first impression, then check it against observable risks and facts",
+    "ego authority": "name what you genuinely want and what you can realistically promise",
+    "self-projected authority": "say the options aloud and listen for which reflects your stated values",
+    "mental authority": "discuss the options with a trusted sounding board without handing them the decision",
+    "lunar authority": "revisit a non-urgent decision across different days and environments before committing",
+  };
+  const profilePrompts: Record<string, string> = {
+    "1": "building a reliable foundation through investigation",
+    "2": "making room for private practice and natural strengths",
+    "3": "learning through reversible experiments and corrections",
+    "4": "developing opportunities through trusted relationships",
+    "5": "offering practical solutions while clarifying expectations",
+    "6": "turning experience into perspective without demanding perfection",
+  };
+  const authorityPrompt = hdAuthority && Object.hasOwn(authorityPrompts, hdAuthority) ? authorityPrompts[hdAuthority] : undefined;
+  const lines = hdProfile && /^[1-6]\/[1-6]$/.test(hdProfile) ? hdProfile.split("/") : [];
+  const profilePrompt = lines.length === 2 ? `${profilePrompts[lines[0]]} alongside ${profilePrompts[lines[1]]}` : undefined;
+  const hdParts: string[] = [];
+  if (hdPrompt) hdParts.push(`The Human Design ${hdType} lens invites you to ${hdPrompt}.`);
+  if (authorityPrompt) hdParts.push(`For decisions, ${authorityPrompt}.`);
+  if (profilePrompt) hdParts.push(`The ${hdProfile} profile adds a learning theme: ${profilePrompt}.`);
+  if (hdParts.length) briefParts.push(hdParts.join(" ") + " Use these as optional symbolic experiments, not rules that override facts, safety or urgent needs.");
   const concentrations: { label: string; explanation: string }[] = [];
   for (const sign of ATLAS_SIGNS) {
     const group = planetaryReadings.filter(row => row.sign === sign);
