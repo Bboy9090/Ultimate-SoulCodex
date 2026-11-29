@@ -3,7 +3,7 @@ import test from "node:test";
 import { chartPlacementReading } from "../client/src/lib/chartPlacementReading";
 import { buildClarityReadingModel } from "../client/src/lib/clarityReadingModel";
 import { verifiedProductTier } from "../shared/product-access";
-import { ATLAS_SIGNS } from "../client/src/lib/astrologyAtlas";
+import { ATLAS_SIGNS, atlasSignMeaning } from "../client/src/lib/astrologyAtlas";
 
 const bodies = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto"];
 
@@ -68,4 +68,18 @@ test("an unverified or provider-free tier label cannot open Plus", () => {
   assert.equal(verifiedProductTier({ tier: "plus", verified: true, source: "free" }), "free");
   assert.equal(verifiedProductTier({ tier: "plus", verified: true, source: "google_play" }), "plus");
   assert.equal(verifiedProductTier(undefined), "free");
+});
+
+
+test("core placement prose explains the sign approach once and retains its tradeoff, body practice and evidence", () => {
+  const reading = chartPlacementReading("mercury", "Virgo", 11, "qualified", true)!;
+  const style = atlasSignMeaning("Virgo");
+  const core = [reading.meaning, reading.gift, reading.tension, reading.action].join(" ");
+  assert.equal(core.split(style.approach).length - 1, 1);
+  assert.equal(core.split(style.tension).length - 1, 1);
+  assert.match(reading.meaning, /House 11 focuses/);
+  assert.match(reading.gift, /observations into language/);
+  assert.match(reading.action, /Write the observation separately/);
+  assert.equal(reading.evidence, "qualified");
+  assert.ok(reading.depth?.relationships && reading.depth.decisions && reading.depth.reflection);
 });
