@@ -44,7 +44,7 @@ const confidenceClass: Record<ClarityConfidence, string> = {
   unavailable: "border-[var(--sc-line)] bg-white/5 text-[var(--sc-stone)]",
 };
 
-const chapterIcons = [Eye, ShieldCheck, Gift, Target, HeartHandshake];
+const chapterIcons: Record<string, typeof Eye> = { "visible-pattern": Eye, "protective-function": ShieldCheck, gift: Gift, cost: Target, relationships: HeartHandshake };
 
 const fitOptions: Array<{ value: ReadingFit; label: string }> = [
   { value: "very-much", label: "Very much" },
@@ -55,17 +55,15 @@ const fitOptions: Array<{ value: ReadingFit; label: string }> = [
 function DepthChapterCard({
   chapter,
   depth,
-  index,
   fit,
   onFit,
 }: {
   chapter: DepthChapter;
   depth: ReadingDepth;
-  index: number;
   fit?: ReadingFit;
   onFit: (fit: ReadingFit) => void;
 }) {
-  const Icon = chapterIcons[index] ?? Sparkles;
+  const Icon = chapterIcons[chapter.id] ?? Sparkles;
   const showStandard = depth !== "quick";
   const showDeep = depth === "deep";
 
@@ -268,12 +266,17 @@ export default function ClarityReadingExperience({ profileId, profileName, model
       {Boolean(model.planetaryReadings?.length) && !model.planetaryReadings?.some((reading) => reading.depth) && <PlanetaryDepthPanel />}
 
       <section aria-label="Human-depth reading chapters" className="mb-6 grid gap-5">
-        {chapters.map((chapter, index) => (
+        {model.protectiveFunctionAvailable === false && (
+          <aside className="rounded-xl border border-[var(--sc-line)] p-4 text-sm leading-6 text-[var(--sc-stone)]" aria-label="Protective function unavailable">
+            <strong className="block text-[var(--sc-ivory-soft)]">Protective function not established</strong>
+            {model.protectiveFunction}
+          </aside>
+        )}
+        {chapters.map((chapter) => (
           <DepthChapterCard
             key={chapter.id}
             chapter={chapter}
             depth={effectiveDepth}
-            index={index}
             fit={fits[chapter.id]}
             onFit={(fit) => recordFit(chapter.id, fit)}
           />
