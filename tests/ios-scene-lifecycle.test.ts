@@ -30,13 +30,13 @@ test("scene startup preserves the custom native bridge and forwards cold and war
   assert.match(scene, /SceneDelegateProxy\.shared\.scene\(scene, openURLContexts: URLContexts\)/);
   assert.match(scene, /SceneDelegateProxy\.shared\.scene\(scene, continue: userActivity\)/);
   const manifest = JSON.parse(read("package.json"));
-  // @capacitor/cli moved to devDependencies in #621; every Capacitor package must still be pinned to 8.6.0.
+  // @capacitor/cli moved to devDependencies in #621; every Capacitor package must remain aligned with the reviewed 8.6.3 security patch.
   const packages = { ...manifest.devDependencies, ...manifest.dependencies };
   for (const name of ["@capacitor/core", "@capacitor/ios", "@capacitor/android", "@capacitor/cli"]) {
-    assert.equal(packages[name], "8.6.0");
+    assert.equal(packages[name], "8.6.3");
   }
   for (const path of ["ios/App/CapApp-SPM/Package.swift", "ios/App/Vendor/CapacitorSplashScreen/Package.swift", "ios/App/Vendor/CapacitorStatusBar/Package.swift", "ios/App/Vendor/CapawesomeCapacitorAppleSignIn/Package.swift"]) {
-    assert.match(read(path), /exact: "8\.6\.0"/);
+    assert.match(read(path), /exact: "8\.6\.3"/);
   }
 });
 

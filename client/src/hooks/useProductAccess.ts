@@ -3,11 +3,17 @@ import { verifiedProductTier, type SoulCodexTier } from "@shared/product-access"
 import { apiFetch } from "../lib/queryClient";
 import {
   clearOfflineEntitlementCache,
+  bindEntitlementAccount,
+  entitlementAccountId,
+  accessBelongsToCurrentAccount,
+  entitlementSessionGeneration,
+  entitlementSessionIsCurrent,
   readBoundedOfflinePlus,
   rememberVerifiedPlus,
 } from "../lib/offlineEntitlementCache";
 
 export type ProductAccessResponse = {
+  accountId: string | null;
   tier: SoulCodexTier;
   source: "free" | "owner" | "complimentary" | "stripe" | "apple" | "google_play";
   verified: boolean;
@@ -20,6 +26,7 @@ export type ProductAccessResponse = {
 };
 
 const FREE_ACCESS: ProductAccessResponse = {
+  accountId: null,
   tier: "free",
   source: "free",
   verified: true,
@@ -31,18 +38,57 @@ const FREE_ACCESS: ProductAccessResponse = {
   offlineCache: false,
 };
 
-async function loadProductAccess(): Promise<ProductAccessResponse> {
+export async function loadProductAccess(fetcher: typeof apiFetch = apiFetch): Promise<ProductAccessResponse> {
+  let generation = entitlementSessionGeneration();
+  if (!entitlementSessionIsCurrent(generation)) return FREE_ACCESS;
+  // Resolve identity independently before admitting an entitlement response.
+  try {
+    const identity = await fetcher("/api/auth/user", { method: "GET", cache: "no-store" });
+    if (!entitlementSessionIsCurrent(generation)) return FREE_ACCESS;
+    if (!identity.ok) {
+      if (identity.status >= 500) return readBoundedOfflinePlus() ?? FREE_ACCESS;
+      bindEntitlementAccount(null);
+      clearOfflineEntitlementCache();
+      return FREE_ACCESS;
+    }
+    const user = await identity.json().catch(() => null);
+    if (!entitlementSessionIsCurrent(generation)) return FREE_ACCESS;
+    if (typeof user?.id !== "string" || !user.id.trim()) {
+      bindEntitlementAccount(null);
+      clearOfflineEntitlementCache();
+      return FREE_ACCESS;
+    }
+    bindEntitlementAccount(user.id);
+    generation = entitlementSessionGeneration();
+  } catch {
+    if (!entitlementSessionIsCurrent(generation)) return FREE_ACCESS;
+    return readBoundedOfflinePlus() ?? FREE_ACCESS;
+  }
   let response: Response;
   try {
-    response = await apiFetch("/api/access", { method: "GET" });
+    response = await fetcher("/api/access", { method: "GET" });
   } catch {
+    if (!entitlementSessionIsCurrent(generation)) return FREE_ACCESS;
     return readBoundedOfflinePlus() ?? FREE_ACCESS;
   }
 
-  if (!response.ok) return readBoundedOfflinePlus() ?? FREE_ACCESS;
+  if (!entitlementSessionIsCurrent(generation)) return FREE_ACCESS;
+  if (!response.ok) {
+    // Only transient service failures may use the bounded offline grace period.
+    if (response.status >= 500 && response.status <= 599) return readBoundedOfflinePlus() ?? FREE_ACCESS;
+    clearOfflineEntitlementCache();
+    return FREE_ACCESS;
+  }
   const payload = await response.json().catch(() => null);
+  if (!entitlementSessionIsCurrent(generation)) return FREE_ACCESS;
   if (!payload || (payload.tier !== "free" && payload.tier !== "plus")) {
-    return readBoundedOfflinePlus() ?? FREE_ACCESS;
+    clearOfflineEntitlementCache();
+    return FREE_ACCESS;
+  }
+
+  if (payload.accountId !== entitlementAccountId()) {
+    clearOfflineEntitlementCache();
+    return FREE_ACCESS;
   }
 
   const source =
@@ -55,9 +101,10 @@ async function loadProductAccess(): Promise<ProductAccessResponse> {
       : "free";
 
   const access: ProductAccessResponse = {
+    accountId: payload.accountId,
     tier: payload.tier,
     source,
-    verified: Boolean(payload.verified),
+    verified: payload.verified === true,
     plan: payload.plan === "annual" ? "annual" : payload.plan === "monthly" ? "monthly" : null,
     status: typeof payload.status === "string" ? payload.status : null,
     expiresAt: typeof payload.expiresAt === "string" ? payload.expiresAt : null,
@@ -76,16 +123,18 @@ async function loadProductAccess(): Promise<ProductAccessResponse> {
 export function useProductAccess() {
   const query = useQuery({
     queryKey: ["/api/access"],
-    queryFn: loadProductAccess,
+    queryFn: () => loadProductAccess(),
     staleTime: 60_000,
     refetchInterval: 60_000,
     refetchIntervalInBackground: true,
     networkMode: "always",
   });
 
+  const safeAccess = query.data && accessBelongsToCurrentAccount(query.data) ? query.data : FREE_ACCESS;
   return {
     ...query,
-    access: query.data ?? FREE_ACCESS,
-    tier: query.data?.tier ?? "free",
+    data: safeAccess,
+    access: safeAccess,
+    tier: safeAccess.tier,
   };
 }

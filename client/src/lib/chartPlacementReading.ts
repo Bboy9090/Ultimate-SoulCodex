@@ -2,6 +2,8 @@ import { ATLAS_SIGNS, PLANET_FUNCTIONS, atlasSignMeaning, personalPlacementMeani
 
 export interface ChartPlacementReading {
   key: string;
+  sign?: AtlasSign;
+  house?: number | null;
   title: string;
   meaning: string;
   gift: string;
@@ -35,18 +37,20 @@ export function chartPlacementReading(body: string, sign: string, house: number 
   const personal = validHouse ? personalPlacementMeaning(body, sign as AtlasSign, house!) : null;
   const bodyPractice = BODY_PRACTICE[body];
   const action = bodyPractice
-    ? `${bodyPractice.practice} Work with the ${sign} prompt: ${style.practice}.${personal ? ` ${personal.where} Use a recent example from that area.` : " Your house is unresolved; choose the real-life context yourself."}`
+    ? `${bodyPractice.practice} Work with the ${sign} prompt: ${style.practice}.${personal ? ` Apply it to a recent example in House ${house}.` : " Choose the real-life context yourself."}`
     : personal?.practice ?? `For ${PLANET_FUNCTIONS[body].function}, ${style.practice}. Ask yourself: ${PLANET_FUNCTIONS[body].question}`;
   return {
     key: body,
+    sign: sign as AtlasSign,
+    house: validHouse ? house : null,
     title: `${label} in ${sign}${validHouse ? ` · House ${house}` : ""}`,
-    meaning: `In your chart, ${label} in ${sign} connects ${PLANET_FUNCTIONS[body].function} with ${style.approach}.${personal ? ` ${personal.where}` : " Your house is unresolved, so this reading does not assign a life area."} This is a symbolic lens to test against your experience, not a measured effect on your personality.`,
-    gift: `${label} in ${sign}: a possible strength is ${bodyPractice ? `the ability to ${bodyPractice.gift}, expressed through ${style.approach}` : style.gift}.`,
-    tension: `${label} in ${sign}: watch for ${bodyPractice?.tension ?? style.tension}. The ${sign} tradeoff is that ${style.tension}. Notice whether this fits before treating it as your pattern.`,
+    meaning: `In your chart, ${label} in ${sign} connects ${PLANET_FUNCTIONS[body].function} with ${style.approach}. Its possible tradeoff is ${style.tension}.${personal ? ` ${personal.where}` : " Your house is unresolved, so this reading does not assign a life area."} Treat this as a symbolic reflection.`,
+    gift: `${label} in ${sign}: a possible strength is ${bodyPractice ? `the ability to ${bodyPractice.gift}` : style.gift}.`,
+    tension: `${label} in ${sign}: watch for ${bodyPractice?.tension ?? style.tension}. Notice whether this fits before treating it as your pattern.`,
     action,
     evidence,
     ...(expanded ? { depth: {
-      relationships: `${label} in ${sign} offers a symbolic lens on ${PLANET_FUNCTIONS[body].function} in connection. ${style.tension}. Before assuming another person shares your priorities, describe one specific need, ask how they experience it, and agree on a response both people can observe.${personal ? ` Keep the conversation grounded in the life area shown by your placement: ${personal.where}` : " Your house is unresolved; do not assign this theme to a particular life area."}`,
+      relationships: `${label} in ${sign} offers a symbolic lens on ${PLANET_FUNCTIONS[body].function} in connection. Before assuming another person shares your priorities, describe one specific need, ask how they experience it, and agree on a response both people can observe.${personal ? ` Use an example from House ${house}.` : " Choose the context yourself."}`,
       decisions: `When a decision involves ${PLANET_FUNCTIONS[body].function}, your ${sign} symbolism emphasizes ${style.approach}. Separate that preferred style from the facts of the decision. Write the goal, the cost of acting, and the cost of waiting; then ${style.practice}. Check the result against what actually happens rather than treating the chart as an instruction.`,
       reflection: `${personal?.question ?? PLANET_FUNCTIONS[body].question} Find one recent example of ${bodyPractice?.gift ?? style.gift} and one counterexample. Then notice whether ${bodyPractice?.tension ?? style.tension} fits. Choose what fits your experience and discard what does not.`,
     } } : {}),

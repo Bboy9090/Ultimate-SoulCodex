@@ -1,4 +1,5 @@
 import { chartPlacementReading, type ChartPlacementReading } from "./chartPlacementReading";
+import { ATLAS_SIGNS, ATLAS_HOUSES, atlasSignMeaning, type AtlasSign } from "./astrologyAtlas";
 import { calcExpression, calcLifePath, calcSoulUrge, hasCompleteMinuteRangeEvidence } from "@soulcodex/core";
 import { hasVerifiedHumanDesignTrust } from "./humanDesignTrust";
 import { getSynthesisPlacement } from "./placementVerification";
@@ -31,6 +32,7 @@ export interface ClarityReadingModel {
   coreContradiction?: string;
   visiblePattern: string;
   protectiveFunction: string;
+  protectiveFunctionAvailable?: boolean;
   gift: string;
   cost: string;
   relationshipImpact: string;
@@ -38,6 +40,10 @@ export interface ClarityReadingModel {
   signals: ClaritySignal[];
   limitations: string[];
   planetaryReadings?: ChartPlacementReading[];
+  diamondBrief?: string;
+  concentrations?: { label: string; explanation: string }[];
+  streetTranslation?: string;
+  connectionPrompt?: string;
 }
 
 export type ClarityReadingAccess = {
@@ -372,16 +378,8 @@ export function buildClarityReadingModel(
       .map((entry) => String(entry.id ?? ""))
       .filter(Boolean),
   );
-  const governedProtectiveLayer =
-    depth.protectiveFunction &&
-    typeof depth.protectiveFunction === "object" &&
-    (
-      typeof depth.protectiveFunction.claimKind === "string" ||
-      Array.isArray(depth.protectiveFunction.evidenceIds)
-    );
   const protectiveBehavioralSupport =
-    !governedProtectiveLayer ||
-    depth.protectiveFunction?.claimKind === "observed" ||
+    ["observed", "inferred", "derived"].includes(depth.protectiveFunction?.claimKind) &&
     protectiveEvidenceIds.some((id: string) => behavioralEvidenceIds.has(id));
 
   const planetaryReadings = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto"].flatMap((body) => {
@@ -549,14 +547,93 @@ export function buildClarityReadingModel(
     limitations.unshift("No independently verified or full-range-stable astronomical signal is available in this reading model.");
   }
 
+  // Build a concise shared reflection from admitted signals only, never cached prose.
+  const sunSignal = signals.find(row => row.id === "sun");
+  const moonSignal = signals.find(row => row.id === "moon");
+  const risingSignal = signals.find(row => row.id === "rising");
+  const styleFor = (value: string | undefined) => value && ATLAS_SIGNS.includes(value as AtlasSign)
+    ? atlasSignMeaning(value as AtlasSign) : undefined;
+  const sunStyle = styleFor(sunSignal?.value);
+  const moonStyle = styleFor(moonSignal?.value);
+  const risingStyle = styleFor(risingSignal?.value);
+  const briefParts: string[] = [];
+  if (sunStyle && moonStyle && sunSignal?.value === moonSignal?.value) {
+    briefParts.push(`Your identity and emotional life share a symbolic emphasis on ${sunStyle.approach}. The useful question is how to apply that approach without letting it become your only response.`);
+  } else {
+    if (sunStyle) briefParts.push(`Your identity symbolism emphasizes ${sunStyle.approach}.`);
+    if (moonStyle) briefParts.push(`For emotional needs, consider ${moonStyle.approach} alongside the way you make choices.`);
+  }
+  if (risingStyle) briefParts.push(`When entering unfamiliar situations, explore the role of ${risingStyle.approach}.`);
+  if (lifePathTheme) briefParts.push(sunStyle || moonStyle || risingStyle
+    ? `Life Path ${lifePath} adds the question of how to put these tendencies to work through ${lifePathTheme.drive}.`
+    : `Life Path ${lifePath} offers a reflection on ${lifePathTheme.drive}.`);
+  const primaryStyle = sunStyle ?? moonStyle ?? risingStyle;
+  if (primaryStyle) briefParts.push(`A possible strength is ${primaryStyle.gift}; the tradeoff is that ${primaryStyle.tension}.`);
+  else if (lifePathTheme) briefParts.push(`Watch for ${lifePathTheme.risk} while pursuing what matters to you.`);
+  const hdType = signals.find(row => row.id === "hd-type")?.value;
+  const hdPrompts: Record<string, string> = {
+    Reflector: "compare how your decisions feel across different settings and over time",
+    Generator: "notice which commitments remain engaging after the initial enthusiasm",
+    "Manifesting Generator": "test whether changing course improves the result or simply adds unfinished work",
+    Manifestor: "consider how informing others before acting changes coordination",
+    Projector: "notice where your guidance is welcomed rather than assuming it is needed",
+  };
+  const hdPrompt = hdType && Object.hasOwn(hdPrompts, hdType) ? hdPrompts[hdType] : undefined;
+  const hdAuthority = signals.find(row => row.id === "hd-authority")?.value.trim().toLowerCase();
+  const hdProfile = signals.find(row => row.id === "hd-profile")?.value.trim();
+  const authorityPrompts: Record<string, string> = {
+    "emotional authority": "revisit an important non-urgent choice after the initial emotional intensity changes",
+    "sacral authority": "compare your immediate interest in a concrete option with your capacity to follow through",
+    "splenic authority": "notice your first impression, then check it against observable risks and facts",
+    "ego authority": "name what you genuinely want and what you can realistically promise",
+    "self-projected authority": "say the options aloud and listen for which reflects your stated values",
+    "mental authority": "discuss the options with a trusted sounding board without handing them the decision",
+    "lunar authority": "revisit a non-urgent decision across different days and environments before committing",
+  };
+  const profilePrompts: Record<string, string> = {
+    "1": "building a reliable foundation through investigation",
+    "2": "making room for private practice and natural strengths",
+    "3": "learning through reversible experiments and corrections",
+    "4": "developing opportunities through trusted relationships",
+    "5": "offering practical solutions while clarifying expectations",
+    "6": "turning experience into perspective without demanding perfection",
+  };
+  const authorityPrompt = hdAuthority && Object.hasOwn(authorityPrompts, hdAuthority) ? authorityPrompts[hdAuthority] : undefined;
+  const lines = hdProfile && /^[1-6]\/[1-6]$/.test(hdProfile) ? hdProfile.split("/") : [];
+  const profilePrompt = lines.length === 2 ? `${profilePrompts[lines[0]]} alongside ${profilePrompts[lines[1]]}` : undefined;
+  const hdParts: string[] = [];
+  if (hdPrompt) hdParts.push(`The Human Design ${hdType} lens invites you to ${hdPrompt}.`);
+  if (authorityPrompt) hdParts.push(`For decisions, ${authorityPrompt}.`);
+  if (profilePrompt) hdParts.push(`The ${hdProfile} profile adds a learning theme: ${profilePrompt}.`);
+  if (hdParts.length) briefParts.push(hdParts.join(" ") + " Use these as optional symbolic experiments, not rules that override facts, safety or urgent needs.");
+  const concentrations: { label: string; explanation: string }[] = [];
+  for (const sign of ATLAS_SIGNS) {
+    const group = planetaryReadings.filter(row => row.sign === sign);
+    if (group.length < 2) continue;
+    concentrations.push({ label: `${sign} concentration`, explanation: `${group.map(row => row.key).join(", ")} share the symbolic style of ${atlasSignMeaning(sign).approach}. Their planetary roles remain distinct; this count is not a strength score or a degree-based stellium claim.` });
+  }
+  for (let house = 1; house <= 12; house++) {
+    const group = planetaryReadings.filter(row => row.house === house);
+    if (group.length < 2) continue;
+    concentrations.push({ label: `House ${house} concentration`, explanation: `${group.map(row => row.key).join(", ")} share a symbolic life area: ${ATLAS_HOUSES[house - 1].domain}.` });
+  }
+  const connectionStyle = styleFor(planetaryReadings.find(row => row.key === "venus")?.sign) ?? moonStyle;
+  const connectionPrompt = connectionStyle ? `In close relationships, try expressing a need through ${connectionStyle.approach}. Ask whether the other person experiences that as helpful; the chart cannot tell you their answer.` : lifePathTheme ? `Discuss how ${lifePathTheme.drive} fits alongside each person's own needs and limits.` : undefined;
+  const streetTranslation = primaryStyle ? `Keep the useful part: ${primaryStyle.gift}. In practice, ${primaryStyle.practice}.` : lifePathTheme ? `Put ${lifePathTheme.drive} into one action you can finish, rather than treating a number as an obligation.` : undefined;
+  const diamondBrief = briefParts.length ? briefParts.join(" ") : "There is not enough admitted chart or date evidence for a personal symbolic synthesis yet.";
   return {
     title,
     summary,
+    diamondBrief,
+    concentrations,
+    streetTranslation,
+    connectionPrompt,
     coreContradiction: firstSupportedText(
       sectionText(depth.coreContradiction),
       numerologyTension(expression, soulUrge),
     ),
     ...progressive,
+    protectiveFunctionAvailable: protectiveBehavioralSupport && progressive.protectiveFunction !== FALLBACKS.protectiveFunction,
     groundedAction: interpretationDepth
       ? firstSupportedText(
           sectionText(depth.groundedAction),

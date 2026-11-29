@@ -115,6 +115,7 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
   await expect(selected).toContainText("identity, vitality");
   await testInfo.attach("personal-chart-phone.png", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
   await page.getByRole("link", { name: "Open the full Free reading", exact: true }).click();
+  await page.getByText("Explore your planets and houses", { exact: true }).click();
   const readings = page.getByRole("region", { name: "Your planetary placement readings", exact: true });
   await expect(readings).toContainText("Sun in Virgo · House 11");
   await expect(readings).toContainText("Moon in Virgo · House 11");
@@ -132,6 +133,7 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
     await page.context().setOffline(true);
   }
   await page.reload();
+  await page.getByText("Explore your planets and houses", { exact: true }).click();
   await expect(page.getByRole("region", { name: "Your planetary placement readings", exact: true })).toContainText("Mercury in Virgo · House 11");
   await expect(page.getByTestId("planetary-plus-depth")).toHaveCount(0);
   if (browserName === "webkit") await page.request.delete("/__test/navigation-unavailable");
@@ -139,6 +141,7 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
   await testInfo.attach("network-recovery-mode", { body: Buffer.from(browserName === "webkit" ? "WebKit: direct navigation returns 503; service worker restores saved reading. Physical Safari offline remains required." : "Chromium: strict context offline; service worker restores saved reading."), contentType: "text/plain" });
   await page.request.post("/__test/owner-access");
   await page.reload();
+  await page.getByText("Explore your planets and houses", { exact: true }).click();
   const depth = page.getByTestId("planetary-plus-depth").first();
   await expect(depth).toBeVisible();
   await depth.locator("summary").click();
@@ -169,5 +172,55 @@ test("People birthday edits preserve the form and saved contact across reload", 
   await expect(page.getByText("Disposable Birthday QA", { exact: true })).toBeVisible();
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.getByText("Disposable Birthday QA", { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+async function navigateWithinApp(page, path) {
+  await page.evaluate(path => { history.pushState(null, "", path); window.dispatchEvent(new PopStateEvent("popstate")); }, path);
+  await expect(page).toHaveURL(new RegExp(`${path}$`));
+}
+
+test("reading feedback remains separate across two saved profiles and reload", async ({ page }) => {
+  const first = await createProfile(page);
+  const firstReading = first.replace("/profile/", "/reading/");
+  await navigateWithinApp(page, firstReading);
+  const fit = () => page.getByRole("group", { name: "Reading fit feedback", exact: true }).first();
+  await fit().getByRole("button", { name: "Partly", exact: true }).click();
+  await expect(fit().getByRole("button", { name: "Partly", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const second = await createProfile(page);
+  expect(second).not.toBe(first);
+  const secondReading = second.replace("/profile/", "/reading/");
+  await navigateWithinApp(page, secondReading);
+  await expect(fit().getByRole("button", { name: "Partly", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await fit().getByRole("button", { name: "Not really", exact: true }).click();
+  await navigateWithinApp(page, firstReading);
+  await expect(fit().getByRole("button", { name: "Partly", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(fit().getByRole("button", { name: "Not really", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await navigateWithinApp(page, secondReading);
+  await expect(fit().getByRole("button", { name: "Not really", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(fit().getByRole("button", { name: "Not really", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("rendered Plus does not cross logout and Free-account login in the same app runtime", async ({ page }) => {
+  test.skip(process.env.SOUL_CODEX_TEST_PARTIAL_CHART !== "1", "Requires isolated HTTP identity fixture.");
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const profile = await createProfile(page);
+  const reading = profile.replace("/profile/", "/reading/");
+  await page.request.post("/__test/owner-access");
+  await page.goto(reading, { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => { window.__scIsolationRun = "same-document"; });
+  await expect(page.getByRole("button", { name: "Deep dive", exact: true })).toBeEnabled();
+  await navigateWithinApp(page, "/settings");
+  await page.getByTestId("button-logout").click();
+  const form = page.getByTestId("email-account-auth");
+  await form.getByLabel("Email", { exact: true }).fill("free@example.invalid");
+  await form.getByLabel("Password", { exact: true }).fill("test-fixture-only-password");
+  await form.getByRole("button", { name: "Sign in with email", exact: true }).click();
+  await expect(page.getByText("test-free-account", { exact: true })).toBeVisible();
+  await navigateWithinApp(page, reading);
+  await expect(page.getByRole("button", { name: "Deep dive · Plus", exact: true })).toBeDisabled();
+  expect(await page.evaluate(() => window.__scIsolationRun)).toBe("same-document");
   expect(errors).toEqual([]);
 });

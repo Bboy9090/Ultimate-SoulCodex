@@ -2,12 +2,22 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   __setOfflineCacheForTest,
+  bindEntitlementAccount,
+  accessBelongsToCurrentAccount,
+  beginEntitlementSessionChange,
+  endEntitlementSessionChange,
+  entitlementSessionGeneration,
+  entitlementSessionIsCurrent,
+  rememberVerifiedPlus,
   clearOfflineEntitlementCache,
   OFFLINE_ENTITLEMENT_CACHE_TTL_MS,
   readBoundedOfflinePlus,
 } from "../client/src/lib/offlineEntitlementCache";
 
+test.beforeEach(() => { bindEntitlementAccount("account-a"); clearOfflineEntitlementCache(); });
+
 const plus = {
+  accountId: "account-a",
   tier: "plus" as const,
   source: "apple" as const,
   verified: true,
@@ -38,4 +48,45 @@ test("clear removes cached Plus immediately", () => {
   __setOfflineCacheForTest(plus, 1_000);
   clearOfflineEntitlementCache();
   assert.equal(readBoundedOfflinePlus(1_001), null);
+});
+
+test("session transitions invalidate stale entitlement responses and suppress cache writes", () => {
+  __setOfflineCacheForTest(plus, 1000);
+  const old = entitlementSessionGeneration();
+  beginEntitlementSessionChange();
+  try {
+    assert.equal(entitlementSessionIsCurrent(old), false);
+    assert.equal(readBoundedOfflinePlus(1001), null);
+    rememberVerifiedPlus(plus);
+    assert.equal(readBoundedOfflinePlus(), null);
+  } finally { endEntitlementSessionChange(); }
+  assert.equal(entitlementSessionIsCurrent(old), false);
+  assert.equal(entitlementSessionIsCurrent(entitlementSessionGeneration()), true);
+  assert.equal(readBoundedOfflinePlus(), null);
+});
+
+
+test("account changes invalidate cached and previously resolved Plus immediately", () => {
+  rememberVerifiedPlus(plus);
+  assert.equal(readBoundedOfflinePlus()?.accountId, "account-a");
+  const generation = entitlementSessionGeneration();
+  bindEntitlementAccount("account-b");
+  assert.equal(entitlementSessionIsCurrent(generation), false);
+  assert.equal(accessBelongsToCurrentAccount(plus), false);
+  assert.equal(readBoundedOfflinePlus(), null);
+  rememberVerifiedPlus(plus);
+  assert.equal(readBoundedOfflinePlus(), null);
+  const own = { ...plus, accountId: "account-b" };
+  rememberVerifiedPlus(own);
+  assert.equal(readBoundedOfflinePlus()?.accountId, "account-b");
+  bindEntitlementAccount(null);
+  assert.equal(readBoundedOfflinePlus(), null);
+  assert.equal(accessBelongsToCurrentAccount(own), false);
+});
+
+test("legacy or anonymous Plus cannot enter the account-bound cache", () => {
+  for (const accountId of [undefined, null, "", "account-b"]) {
+    rememberVerifiedPlus({ ...plus, accountId });
+    assert.equal(readBoundedOfflinePlus(), null);
+  }
 });

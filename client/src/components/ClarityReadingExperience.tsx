@@ -44,7 +44,7 @@ const confidenceClass: Record<ClarityConfidence, string> = {
   unavailable: "border-[var(--sc-line)] bg-white/5 text-[var(--sc-stone)]",
 };
 
-const chapterIcons = [Eye, ShieldCheck, Gift, Target, HeartHandshake];
+const chapterIcons: Record<string, typeof Eye> = { "visible-pattern": Eye, "protective-function": ShieldCheck, gift: Gift, cost: Target, relationships: HeartHandshake };
 
 const fitOptions: Array<{ value: ReadingFit; label: string }> = [
   { value: "very-much", label: "Very much" },
@@ -55,17 +55,17 @@ const fitOptions: Array<{ value: ReadingFit; label: string }> = [
 function DepthChapterCard({
   chapter,
   depth,
-  index,
   fit,
   onFit,
+  feedbackSaved,
 }: {
   chapter: DepthChapter;
   depth: ReadingDepth;
-  index: number;
   fit?: ReadingFit;
   onFit: (fit: ReadingFit) => void;
+  feedbackSaved: boolean;
 }) {
-  const Icon = chapterIcons[index] ?? Sparkles;
+  const Icon = chapterIcons[chapter.id] ?? Sparkles;
   const showStandard = depth !== "quick";
   const showDeep = depth === "deep";
 
@@ -159,7 +159,7 @@ function DepthChapterCard({
               </button>
             ))}
           </div>
-          {fit && <p className="mt-3 text-sm leading-6 text-[var(--sc-stone)]">Saved on this device. Your response corrects the interpretation; it does not rewrite your birth data or pretend the app knows more than you do.</p>}
+          {fit && <p className="mt-3 text-sm leading-6 text-[var(--sc-stone)]">{feedbackSaved ? "Saved on this device." : "Applied for this session only; device storage could not be updated."} Your response qualifies the interpretation; it does not rewrite your birth data.</p>}
         </section>
         )}
       </div>
@@ -180,6 +180,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
       return {};
     }
   });
+  const [feedbackSaved, setFeedbackSaved] = useState(true);
   const chapters = useMemo(() => buildDepthChapters(model, fits), [model, fits]);
 
   const changeDepth = (nextDepth: ReadingDepth) => {
@@ -192,8 +193,9 @@ export default function ClarityReadingExperience({ profileId, profileName, model
     setFits(next);
     try {
       window.localStorage.setItem(`soulcodex:reading-fit:${profileId}`, JSON.stringify(next));
+      setFeedbackSaved(true);
     } catch {
-      // The reading remains usable when storage is unavailable.
+      setFeedbackSaved(false);
     }
   };
 
@@ -207,7 +209,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
       <header className="mb-8 max-w-4xl">
         <p className="sc-eyebrow mb-3">{offline ? "Offline human-depth reading" : "Human-depth reading"}</p>
         <h1 id="clarity-reading-title" className="sc-display sc-display-gradient mb-5 text-4xl sm:text-6xl lg:text-7xl">{profileName}, let&apos;s follow the pattern into real life.</h1>
-        <p className="max-w-3xl text-lg leading-8 text-[var(--sc-stone)]">{model.summary}</p>
+        <p className="max-w-3xl text-lg leading-8 text-[var(--sc-stone)]">{model.diamondBrief ?? model.summary}</p>
       </header>
 
       <section aria-labelledby="core-synthesis-title" className="sc-panel sc-panel-gold relative mb-6 overflow-hidden p-6 sm:p-9">
@@ -218,7 +220,9 @@ export default function ClarityReadingExperience({ profileId, profileName, model
         />
         <div className="relative mb-4 flex items-center gap-3 text-[var(--sc-gold-bright)]"><Sparkles aria-hidden="true" className="h-5 w-5" /><span className="text-[11px] font-bold uppercase tracking-[0.18em]">Core synthesis</span></div>
         <h2 id="core-synthesis-title" className="relative mb-4 font-serif text-3xl font-medium text-[var(--sc-ivory)] sm:text-5xl">{model.title}</h2>
-        <p className="relative max-w-3xl text-base leading-8 text-[var(--sc-stone)]">One pattern. One tension worth noticing. One action you can test in real life.</p>
+        <p className="relative max-w-3xl text-base leading-8 text-[var(--sc-stone)]">{model.groundedAction}</p>
+        {model.connectionPrompt && <p className="relative mt-4 leading-7"><strong>Relationships: </strong>{model.connectionPrompt}</p>}
+        {model.streetTranslation && <p className="relative mt-4 leading-7"><strong>Street Translation: </strong>{model.streetTranslation}</p>}
         {model.coreContradiction && (
           <div className="relative mt-6 rounded-2xl border border-[rgba(154,116,220,.2)] bg-[rgba(154,116,220,.06)] p-4 sm:p-5" aria-label="Cross-system tension">
             <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[#d6c8f5]">Cross-system tension</p>
@@ -255,7 +259,9 @@ export default function ClarityReadingExperience({ profileId, profileName, model
         ) : null}
       </section>
 
-      {Boolean(model.planetaryReadings?.length) && <section className="mb-6 grid gap-4 sm:grid-cols-2" aria-label="Your planetary placement readings">
+      {Boolean(model.planetaryReadings?.length) && <details className="sc-panel mb-6 p-4"><summary className="cursor-pointer min-h-11 font-semibold">Explore your planets and houses</summary><section className="mt-4 grid gap-4 sm:grid-cols-2" aria-label="Your planetary placement readings">
+        <p className="sm:col-span-2 text-sm leading-6 text-[var(--sc-stone)]">Read shared sign and house themes together, then explore how each planet expresses a different function. These are symbolic reflections, not measured personality traits.</p>
+        {model.concentrations?.map(group => <article key={group.label} className="sc-panel p-4"><h2 className="font-semibold">{group.label}</h2><p className="mt-2 text-sm leading-6">{group.explanation}</p></article>)}
         {model.planetaryReadings?.map((reading) => <article key={reading.key} className="sc-panel p-5">
           <p className="sc-eyebrow">{reading.evidence}</p><h2 className="mt-3 font-serif text-2xl">{reading.title}</h2>
           <p className="mt-3 text-sm leading-7 text-[var(--sc-ivory-soft)]">{reading.meaning}</p>
@@ -263,18 +269,24 @@ export default function ClarityReadingExperience({ profileId, profileName, model
           <h3 className="mt-4 font-semibold">One placement-specific practice</h3><p className="mt-2 text-sm leading-7">{reading.action}</p>
           {reading.depth && <PlanetaryDepthPanel depth={reading.depth} />}
         </article>)}
-      </section>}
+      </section></details>}
 
       {Boolean(model.planetaryReadings?.length) && !model.planetaryReadings?.some((reading) => reading.depth) && <PlanetaryDepthPanel />}
 
       <section aria-label="Human-depth reading chapters" className="mb-6 grid gap-5">
-        {chapters.map((chapter, index) => (
+        {model.protectiveFunctionAvailable === false && (
+          <aside className="rounded-xl border border-[var(--sc-line)] p-4 text-sm leading-6 text-[var(--sc-stone)]" aria-label="Protective function unavailable">
+            <strong className="block text-[var(--sc-ivory-soft)]">Protective function not established</strong>
+            {model.protectiveFunction}
+          </aside>
+        )}
+        {chapters.map((chapter) => (
           <DepthChapterCard
             key={chapter.id}
             chapter={chapter}
             depth={effectiveDepth}
-            index={index}
             fit={fits[chapter.id]}
+            feedbackSaved={feedbackSaved}
             onFit={(fit) => recordFit(chapter.id, fit)}
           />
         ))}

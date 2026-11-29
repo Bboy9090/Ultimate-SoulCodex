@@ -69,5 +69,17 @@ for (const { cloneReady } of [...dependencyReplacements, ...productIdentityRepla
   if (!manifest.includes(cloneReady)) throw new Error(`CapApp-SPM is missing clone-ready declaration: ${cloneReady}`);
 }
 
+// Reject drift between npm and every clone-ready native manifest.
+const npmManifest = JSON.parse(readFileSync("package.json", "utf8"));
+const capacitorVersion = npmManifest.dependencies["@capacitor/core"];
+for (const name of ["@capacitor/android", "@capacitor/ios", "@capacitor/cli"]) {
+  if ((npmManifest.dependencies[name] ?? npmManifest.devDependencies[name]) !== capacitorVersion) {
+    throw new Error(`Capacitor npm version mismatch: ${name}`);
+  }
+}
+for (const [path, source] of [[manifestPath, manifest], ...requiredVendorManifests.map(path => [path, readFileSync(path, "utf8")])]) {
+  const match = source.match(/capacitor-swift-pm\.git"\s*,\s*exact:\s*"([^"]+)"/);
+  if (match?.[1] !== capacitorVersion) throw new Error(`Capacitor Swift package mismatch in ${path}: expected ${capacitorVersion}, found ${match?.[1] ?? "missing exact pin"}`);
+}
 writeFileSync(manifestPath, manifest, "utf8");
 console.log("Patched CapApp-SPM to use clone-ready Swift package dependencies.");
