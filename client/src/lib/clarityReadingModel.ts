@@ -327,8 +327,8 @@ export function buildClarityReadingModel(
   const soulTheme = soulUrge ? SOUL_URGE_THEMES[soulUrge] : undefined;
 
   const freeIdentityParts = [
-    getSynthesisPlacement(verified.sun)?.sign ? `${getSynthesisPlacement(verified.sun)?.sign} Sun` : null,
-    getSynthesisPlacement(verified.moon)?.sign ? `${getSynthesisPlacement(verified.moon)?.sign} Moon` : null,
+    getSynthesisPlacement(verified.planets?.sun ?? verified.sun)?.sign ? `${getSynthesisPlacement(verified.planets?.sun ?? verified.sun)?.sign} Sun` : null,
+    getSynthesisPlacement(verified.planets?.moon ?? verified.moon)?.sign ? `${getSynthesisPlacement(verified.planets?.moon ?? verified.moon)?.sign} Moon` : null,
     getSynthesisPlacement(verified.rising)?.sign ? `${getSynthesisPlacement(verified.rising)?.sign} Rising` : null,
     lifePath ? `Life Path ${lifePath}` : null,
   ].filter((value): value is string => Boolean(value));
@@ -463,7 +463,7 @@ export function buildClarityReadingModel(
 
   const signals: ClaritySignal[] = [];
   const addAstrologySignal = (key: "sun" | "moon" | "rising", label: string) => {
-    const placement = getSynthesisPlacement(verified[key]);
+    const placement = getSynthesisPlacement(verified.planets?.[key] ?? verified[key]);
     if (!placement) return;
     addSignal(
       signals,
