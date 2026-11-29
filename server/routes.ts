@@ -108,12 +108,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerSoulCircleRoutes(app, { storage, requireDurableFeature, push: createPushService({ storage }) });
 
   app.get("/api/access", async (req: any, res) => {
+    res.setHeader("Cache-Control", "private, no-store, max-age=0");
     try {
       const userId = req.session?.userId ?? null;
       const entitlement = await resolveProductEntitlementForUser(storage, userId);
-      res.setHeader("Cache-Control", "private, no-store, max-age=0");
       res.status(200).json({
         ...entitlement,
+        accountId: userId,
         resolvedAt: new Date().toISOString(),
       });
     } catch (error) {
