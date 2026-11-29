@@ -80,6 +80,30 @@ const server = http.createServer(async (request, response) => {
     response.end(JSON.stringify({ testFixture: true }));
     return;
   }
+  // Explicit, isolated HTTP identities for rendered account-transition acceptance.
+  if (process.env.SOUL_CODEX_TEST_PARTIAL_CHART === "1") {
+    const cookies = request.headers.cookie || "";
+    const freeAccount = /(?:^|;\s*)sc-test-free=1(?:;|$)/.test(cookies);
+    const guest = /(?:^|;\s*)sc-test-guest=1(?:;|$)/.test(cookies);
+    if (requestUrl.pathname === "/api/auth/logout" && method === "POST") {
+      request.resume();
+      response.writeHead(200, { "Set-Cookie": ["sc-test-owner=; Path=/; Max-Age=0", "sc-test-free=; Path=/; Max-Age=0", "sc-test-guest=1; Path=/; SameSite=Lax"], "Cache-Control": "no-store", "Content-Type": "application/json" });
+      response.end(JSON.stringify({ success: true, testFixture: true })); return;
+    }
+    if (requestUrl.pathname === "/api/auth/login" && method === "POST") {
+      request.resume();
+      response.writeHead(200, { "Set-Cookie": ["sc-test-free=1; Path=/; SameSite=Lax", "sc-test-guest=; Path=/; Max-Age=0"], "Cache-Control": "no-store", "Content-Type": "application/json" });
+      response.end(JSON.stringify({ user: { id: "test-free-account", email: "free@example.invalid", authProvider: "local" }, testFixture: true })); return;
+    }
+    if (requestUrl.pathname === "/api/auth/user" && (freeAccount || guest)) {
+      response.writeHead(200, { "Cache-Control": "no-store", "Content-Type": "application/json" });
+      response.end(JSON.stringify(freeAccount ? { id: "test-free-account", email: "free@example.invalid", authProvider: "local" } : null)); return;
+    }
+    if (requestUrl.pathname === "/api/access" && (freeAccount || guest)) {
+      response.writeHead(200, { "Cache-Control": "no-store", "Content-Type": "application/json" });
+      response.end(JSON.stringify({ accountId: freeAccount ? "test-free-account" : null, tier: "free", source: "free", verified: true, testFixture: true })); return;
+    }
+  }
   // Isolated owner fixture must supply an independent identity matching access.
   if (process.env.SOUL_CODEX_TEST_PARTIAL_CHART === "1" && requestUrl.pathname === "/api/auth/user" && /(?:^|;\s*)sc-test-owner=1(?:;|$)/.test(request.headers.cookie || "")) {
     response.writeHead(200, { "Cache-Control": "no-store", "Content-Type": "application/json" });
