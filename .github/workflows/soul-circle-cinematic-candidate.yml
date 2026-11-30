@@ -1,0 +1,51 @@
+name: Soul Circle Cinematic Candidate Acceptance
+on:
+  pull_request:
+    paths:
+      - "client/src/components/SoulCircle*Candidate.tsx"
+      - "client/src/lib/soulCircleGroup*Candidate.ts"
+      - "client/src/theme/soul-circle-cinematic-candidate.css"
+      - "client/src/index.css"
+      - "tests/pwa/soul-circle-cinematic*"
+      - ".github/workflows/soul-circle-cinematic-candidate.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate-browser:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.54.1-noble
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Exact source
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: npm ci --ignore-scripts
+      - name: Isolated browser tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/soul-browser-tools" --ignore-scripts --no-audit --no-fund @playwright/test@1.54.1
+          mkdir -p node_modules/@playwright
+          ln -s "$RUNNER_TEMP/soul-browser-tools/node_modules/@playwright/test" node_modules/@playwright/test
+          git diff --exit-code -- package.json package-lock.json
+      - name: Bundle isolated browser fixture
+        run: ./node_modules/.bin/esbuild tests/pwa/soul-circle-cinematic-harness.tsx --bundle --platform=browser --format=iife --jsx=automatic --outfile="$RUNNER_TEMP/soul-circle-cinematic.js"
+      - name: Browser acceptance
+        run: SOUL_CIRCLE_CANDIDATE_BUNDLE="$RUNNER_TEMP/soul-circle-cinematic.js" "$RUNNER_TEMP/soul-browser-tools/node_modules/.bin/playwright" test --config=tests/pwa/soul-circle-cinematic.config.mjs
+      - name: Upload screenshot evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: soul-circle-cinematic-${{ github.sha }}
+          path: |
+            artifacts/soul-circle-cinematic
+            test-results
+          if-no-files-found: warn
+          retention-days: 14

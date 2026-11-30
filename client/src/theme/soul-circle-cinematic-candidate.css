@@ -1,0 +1,60 @@
+/* Soul Circle candidate. Scoped to its unmounted explorer and reading components. */
+.scx-shell { color:#f5efe6; font-family:Inter,system-ui,sans-serif; max-width:960px; margin:0 auto; padding:clamp(10px,3vw,24px); box-sizing:border-box; min-width:0; }
+.scx-shell *, .scx-shell *::before,.scx-shell *::after {box-sizing:border-box}
+.scx-stack {display:grid;gap:16px;min-width:0;color:#f5efe6}
+.scx-shell h2,.scx-shell h3,.scx-shell p,.scx-shell ul {margin:0}
+.scx-shell ul {list-style:none;padding:0}
+.scx-shell button {font:inherit;cursor:pointer}
+.scx-shell button:focus-visible,.scx-shell summary:focus-visible {outline:2px solid #efd08d;outline-offset:3px}
+.scx-shell button:disabled {opacity:.45;cursor:not-allowed}
+.scx-hero {position:relative;overflow:hidden;isolation:isolate;min-height:215px;border:1px solid #6b507e;border-radius:24px;padding:clamp(20px,5vw,38px);background:radial-gradient(ellipse at 90% 10%,#482e70 0,transparent 65%),linear-gradient(135deg,#201530,#100c19 78%);box-shadow:0 15px 45px #0006}
+.scx-hero-copy {position:relative;z-index:1;max-width:490px;display:grid;gap:10px}
+.scx-hero h2,.scx-member-heading h2 {font-family:Georgia,serif;font-size:clamp(28px,5.8vw,48px);font-weight:400;line-height:1.12;overflow-wrap:anywhere}
+.scx-hero p,.scx-panel p {line-height:1.6;color:#e0d6e6;overflow-wrap:anywhere}
+.scx-kicker {font-size:11px!important;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:#efd08d!important}
+.scx-orbit {position:absolute;right:-45px;top:-34px;width:235px;height:235px;opacity:.4;pointer-events:none;stroke:#d9b66f;fill:none;stroke-width:.65}
+.scx-orbit-stars {fill:#efd08d;transform-origin:120px 120px;animation:scx-orbit-in 1.1s ease-out both}
+.scx-glyph,.scx-avatar,.scx-theme-icon {display:grid;place-items:center;flex:none;width:46px;height:46px;border:1px solid #8c6ba4;border-radius:15px;background:linear-gradient(150deg,#493265,#22182f);color:#efd08d}
+.scx-avatar {border-radius:50%;font-size:13px;font-weight:700;color:#e5d4ff}
+.scx-theme-icon {width:40px;height:40px;border-radius:12px}
+.scx-circle-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
+.scx-tile {display:flex;align-items:center;gap:12px;min-height:64px;text-align:left;width:100%;padding:10px;border:1px solid #503b64;border-radius:16px;background:linear-gradient(135deg,#231832,#15101f);color:#f5efe6;overflow-wrap:anywhere;transition:background .2s,border-color .2s,box-shadow .2s}
+.scx-tile>span:nth-child(2) {flex:1;min-width:0;font-weight:650}
+.scx-tile small {display:block;font-weight:400;color:#cbbbd9;font-size:12px;margin-top:3px}
+.scx-tile:hover,.scx-tile[aria-current="true"] {border-color:#efd08d;background:linear-gradient(135deg,#493264,#20152f);box-shadow:0 0 18px #b88be82a}
+.scx-tile[aria-current="true"] .scx-avatar {border-color:#efd08d;color:#efd08d}
+.scx-arrow {flex:none;color:#d9b66f}
+.scx-nav {display:grid;gap:10px;border:1px solid #49385b;border-radius:20px;padding:14px;background:#14101f}
+.scx-member-list {display:grid;gap:8px;max-height:260px;overflow-y:auto;padding:4px!important;scrollbar-color:#8562a0 #14101f}
+.scx-toolbar {display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+.scx-control,.scx-filter button {border:1px solid #6e587e;border-radius:999px;padding:10px 14px;min-height:44px;background:#21172e;color:#f5efe6}
+.scx-control:hover,.scx-filter button:hover,.scx-filter button[aria-pressed="true"] {border-color:#efd08d;background:#3d2a50;color:#efd08d}
+.scx-filter {display:flex;gap:8px;flex-wrap:wrap}
+.scx-panel {display:grid;gap:12px;background:linear-gradient(145deg,#22182f,#15101d);border:1px solid #503b64;border-radius:20px;padding:18px;min-width:0}
+.scx-member-heading {border-color:#8467a1;background:radial-gradient(ellipse at top right,#392754,transparent 70%),#1b1427}
+.scx-theme-title {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.scx-theme-title h3 {flex:1;min-width:100px;font-size:18px;font-weight:650}
+.scx-count {font-size:12px;color:#efd08d}
+.scx-private {display:flex;align-items:flex-start;gap:8px;color:#cbbbd9;font-size:13px;line-height:1.55}
+.scx-private svg,.scx-practice svg {flex:none;color:#efd08d;margin-top:2px}
+.scx-muted {font-size:13px;color:#cbbbd9}
+.scx-stats {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.scx-stats>div {border:1px solid #6c5181;background:#231831;border-radius:18px;padding:16px;display:grid;gap:4px}
+.scx-stats strong {font-size:32px;font-weight:400;color:#efd08d;font-variant-numeric:tabular-nums}
+.scx-stats span {font-size:13px;color:#e0d6e6}
+.scx-practice {display:flex;gap:10px;background:#30243b;border-left:3px solid #d9b66f;border-radius:12px;padding:12px}
+.scx-practice strong {color:#efd08d;font-size:13px}
+.scx-evidence {border-top:1px solid #503b64;padding-top:8px}
+.scx-evidence summary {cursor:pointer;min-height:44px;padding:10px 0;color:#efd08d}
+.scx-evidence-list {display:grid;gap:10px;margin-bottom:12px!important}
+.scx-evidence-list li {display:grid;grid-template-columns:minmax(64px,1fr) minmax(0,2fr) auto;gap:8px;align-items:center;font-size:13px}
+.scx-evidence-list meter {width:100%;height:12px;accent-color:#d9b66f}
+.scx-evidence-list meter::-webkit-meter-optimum-value {background:#d9b66f}
+.scx-evidence-list meter::-moz-meter-bar {background:#d9b66f}
+.scx-loading {display:flex;gap:12px;align-items:center;border:1px solid #503b64;border-radius:16px;padding:18px;background:#20172e;color:#e0d6e6}
+.scx-load-icon {color:#efd08d;animation:scx-orbit-in 1s ease-out both}
+.scx-reveal {animation:scx-reveal-in .32s ease-out both}
+@keyframes scx-orbit-in {from {transform:rotate(-22deg);opacity:.25} to {transform:rotate(0);opacity:1}}
+@keyframes scx-reveal-in {from {transform:translateY(8px);opacity:.65} to {transform:translateY(0);opacity:1}}
+@media(min-width:720px){.scx-orbit {right:12px;top:-28px;width:280px;height:280px}.scx-hero {min-height:235px}}
+@media(prefers-reduced-motion:reduce){.scx-shell *, .scx-shell *::before,.scx-shell *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}}
