@@ -6,7 +6,9 @@
     "vite.config.ts",
     "server/lib/soul-circle-group-consent-candidate.ts",
     "server/lib/soul-circle-group-postgres-candidate.ts",
-    "server/routes/soul-circle-group-candidate.ts"
+    "server/routes/soul-circle-group-candidate.ts",
+    "client/src/components/SoulCircleGroupConsentCandidate.tsx",
+    "client/src/components/SoulCircleGroupReadingCandidate.tsx"
   ],
   "exclude": [
     "node_modules",
