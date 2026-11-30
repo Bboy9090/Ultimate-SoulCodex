@@ -8,6 +8,15 @@ test("cinematic circle interaction, theme filtering, consent refresh and reduced
  await page.addScriptTag({path:process.env.SOUL_CIRCLE_CANDIDATE_BUNDLE});
  await page.getByRole("button",{name:/Friends circle 1/}).click();
  await expect(page.getByRole("heading",{name:"How your circle may connect"})).toBeVisible();
+ const nav=page.getByRole("navigation",{name:"Circle member navigation"}),stage=page.getByTestId("circle-reading-stage");
+ const a=await nav.boundingBox(),b=await stage.boundingBox();
+ expect(a).not.toBeNull();expect(b).not.toBeNull();
+ if(await page.evaluate(()=>innerWidth)>=900)expect(a.x+a.width).toBeLessThanOrEqual(b.x+1);
+ else expect(a.y+a.height).toBeLessThanOrEqual(b.y+1);
+ await expect(page.locator(".scx-instrument-art")).toHaveCount(1);
+ await page.evaluate(()=>document.documentElement.dataset.cosmicMotion="still");
+ expect(await page.locator(".scx-orbit-stars").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
+ await page.evaluate(()=>delete document.documentElement.dataset.cosmicMotion);
  await page.getByRole("button",{name:"Life priorities reflection",exact:true}).click();
  await expect(page.getByRole("heading",{name:"Shared priorities",exact:true})).toHaveCount(0);
  await expect(page.getByRole("heading",{name:"Life priorities reflection",exact:true})).toBeVisible();

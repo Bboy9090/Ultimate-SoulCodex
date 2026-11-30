@@ -116,20 +116,26 @@ function GroupContent({accountScope,group,transport,target,choose,viewer,onChang
   if(transport.experience&&transport.enrollment&&invite)return <><button type="button" className="scx-control" onClick={()=>setInvite(false)}>Return to circle reading</button><SoulCircleGroupInviteCandidate accountScope={accountScope} groupId={group.id} transport={transport.enrollment}/></>;
   if(transport.experience&&transport.management&&manage)return <><button type="button" className="scx-control" onClick={()=>setManage(false)}>Return to circle reading</button><SoulCircleGroupManagementCandidate accountScope={accountScope} groupId={group.id} revision={group.revision} members={load.value.snapshot.audienceMembers} eligibleRefs={load.value.snapshot.eligibleAudienceRefs} transport={transport.management} onChanged={onChanged} onLeft={onLeft}/></>;
   return <>
-    {transport.experience&&transport.enrollment&&<button type="button" className="scx-control" onClick={()=>setInvite(true)}>Invite to circle</button>}
-    {transport.experience&&transport.management&&<button type="button" className="scx-control" onClick={()=>setManage(true)}>Manage my sharing</button>}
-    <CircleConstellationMap members={options} selected={target} onSelect={choose}/>
+    {(transport.experience&&(transport.enrollment||transport.management))&&<div className="scx-console"><div><p className="scx-kicker">Private circle controls</p><p className="scx-muted">Membership and permissions are separate.</p></div><div className="scx-toolbar">
+    {transport.enrollment&&<button type="button" className="scx-control" onClick={()=>setInvite(true)}>Invite to circle</button>}
+    {transport.management&&<button type="button" className="scx-control" onClick={()=>setManage(true)}>Manage my sharing</button>}
+    </div></div>}
+    <div className="scx-observatory" data-testid="circle-observatory">
     <nav aria-label="Circle member navigation" className="scx-nav">
-      <p className="scx-kicker">Explore your connections</p>
+      <div className="scx-nav-heading"><p className="scx-kicker">Explore your connections</p><span>{options.length} {options.length===1?"member":"members"}</span></div>
       <button type="button" className="scx-tile" aria-current={target===null?"true":undefined} onClick={()=>choose(null)}><CircleGlyph/><span>Circle overview<small>Shared patterns</small></span><CircleArrow/></button>
       <ul className="scx-member-list">{options.map((o,i)=><li key={o.memberRef}><button type="button" className="scx-tile" aria-current={target===o.memberRef?"true":undefined} onClick={()=>choose(o.memberRef)}><span className="scx-avatar" aria-hidden="true">{String(i+1).padStart(2,"0")}</span><span>{o.label}<small>Private reflection</small></span><CircleArrow/></button></li>)}</ul>
       {target&&<div className="scx-toolbar"><button type="button" className="scx-control" disabled={index<=0} onClick={()=>choose(options[index-1].memberRef)}>Previous member</button><button type="button" className="scx-control" disabled={index<0||index>=options.length-1} onClick={()=>choose(options[index+1].memberRef)}>Next member</button></div>}
     </nav>
+    <div className="scx-reading-stage" data-testid="circle-reading-stage">
     {target===null?<SoulCircleGroupReadingCandidate accountScope={accountScope} scope={scope} snapshot={load.value.snapshot}/>:!reading||index<0?<p role="status">This member is no longer available.</p>:<article className="scx-stack scx-reveal">
-      <header className="scx-panel scx-member-heading"><p className="scx-kicker">Connection {String(index+1).padStart(2,"0")} / {options.length}</p><h2>{options[index].label}</h2><p>Understand a different perspective.</p></header>
+      <header className="scx-panel scx-member-heading"><p className="scx-kicker">Connection {String(index+1).padStart(2,"0")} / {options.length}</p><h2>{options[index].label}</h2><p>See what you can learn about this connection, what is uncertain, and what is worth talking about.</p></header>
       <CirclePrivateNote>Only information this person currently shares with you. This is a symbolic reflection, not a compatibility assessment.</CirclePrivateNote>
       {comparison&&<SoulCircleGroupMemberComparisonCandidate reading={comparison}/>}
       {reading.status==="insufficient"?<p role="status">No shared reading fields available.</p>:reading.reflections.map(t=><section key={t.dimension} className="scx-panel"><div className="scx-theme-title"><CircleThemeIcon dimension={t.dimension}/><h3>{t.label}</h3></div><p>{t.reflection}</p><p><strong>Ask:</strong> {t.question}</p><CirclePractice>{t.practice}</CirclePractice><details className="scx-evidence"><summary>Explore shared value</summary><p>Shared value: {t.value}</p></details></section>)}
     </article>}
+    </div>
+    <div className="scx-map-stage"><CircleConstellationMap members={options} selected={target} onSelect={choose}/></div>
+    </div>
   </>;
 }

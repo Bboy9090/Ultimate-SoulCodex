@@ -62,6 +62,10 @@ test("real browser, session router and PostgreSQL: invite, preview, grant, compa
   await page.getByRole("button",{name:"Select connection 1 on map"}).click();
   await expect(page.getByRole("heading",{name:"Cedar fixture"})).toBeVisible();
   await expect(page.getByTestId("group-member-comparison").getByRole("group",{name:"Compared values"})).toContainText("Them4");
+  await expect(page.getByText(/your account-owned profile and the information/)).toBeVisible();
+  await expect(page.locator(".scr-pair-art")).toHaveCount(1);
+  await expect(page.getByRole("heading",{name:"One thing to try"})).toBeVisible();
+  expect(await page.evaluate(()=>document.querySelector(".scx-shell").scrollWidth<=document.querySelector(".scx-shell").clientWidth+1)).toBe(true);
   await page.getByRole("button",{name:"Manage my sharing"}).click();
   const form=page.getByRole("region",{name:"Group sharing consent"});
   await form.getByRole("checkbox",{name:"Cedar fixture",exact:true}).check();

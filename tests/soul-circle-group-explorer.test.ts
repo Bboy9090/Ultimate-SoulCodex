@@ -50,7 +50,9 @@ test("viewer-member comparison uses only selected projection, verified local inp
  const source={accountScope:"owner",astrology:{moon:verified("Cancer")},birthDate:"2000-01-02",tier:"plus" as const};
  const result=buildGroupMemberComparison(raw,scope,a,"owner",source);
  assert.deepEqual(result?.themes.map(t=>[t.key,t.yours,t.theirs]),[["moon","Cancer","Virgo"],["lifePath","5","4"]]);
- assert.equal(result?.mode,"family");
+ assert.equal(result?.mode,"family");assert.equal(result?.inputSource,"local");
+ const owned={...source,ownedFields:{lifePath:5}};
+ assert.equal(buildGroupMemberComparison(raw,scope,a,"owner",owned)?.inputSource,"account");
  const free=buildGroupMemberComparison(raw,scope,a,"owner",{...source,tier:"free"});
  assert.deepEqual(free?.themes.map(t=>t.key),["moon"]);assert.equal(free?.hasMore,true);
  assert.deepEqual(buildGroupMemberComparison(raw,scope,b,"owner",source)?.themes.map(t=>[t.key,t.theirs]),[["lifePath","5"]]);

@@ -69,5 +69,5 @@ export function buildGroupMemberComparison(raw:unknown,scope:GroupReadingScope,m
    }
  }
  const admitted=tierAllowsCapability(viewer.tier,"interpretation_depth")?themes:themes.slice(0,1);
- return {status:admitted.length?"available" as const:"insufficient" as const,mode,themes:admitted,hasMore:admitted.length<themes.length};
+ return {status:admitted.length?"available" as const:"insufficient" as const,mode,inputSource:viewer.ownedFields?"account" as const:"local" as const,themes:admitted,hasMore:admitted.length<themes.length};
 }

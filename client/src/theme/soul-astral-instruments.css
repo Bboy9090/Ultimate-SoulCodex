@@ -98,3 +98,25 @@ html[data-cosmic-motion="still"] .scj-scene{animation:none!important}
 @media(min-width:700px){.scr-lens-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .scr-lens-grid article:last-child:nth-child(odd){grid-column:1 / -1}
+
+/* Shared editorial relationship composition, also used by the canonical friend page. */
+.scr-lens{background:linear-gradient(145deg,#182334,#101722);border-color:#9a8869;border-radius:20px;box-shadow:inset 0 0 0 3px #121b29,0 18px 48px #0004}
+.scr-lens-header h3{color:#f5e5c9;letter-spacing:-.035em;line-height:1.15}
+.scr-lens-header>p:not(.sca-eyebrow){color:#d4d5de}
+.scr-lens-tabs button{border-radius:9px;background:#192638;border-color:#6e7180}
+.scr-lens-tabs button[aria-pressed=true]{background:#3a4555;border-color:#e1c18a;color:#ffe7b8}
+.scr-pair{min-height:185px;display:grid;align-content:center;background:radial-gradient(ellipse at 25% 50%,#27374d,transparent 60%),radial-gradient(ellipse at 75% 50%,#3a2b3b,transparent 60%),#101824;border-color:#87785e}
+.scr-pair-art{height:100%;width:100%;opacity:.86}
+.scr-pair-values{min-height:136px;gap:6px}
+.scr-pair-values strong{font-size:clamp(20px,4vw,36px);color:#fae5bd;text-shadow:0 2px 8px #0b1019,0 0 12px #0b1019}
+.scr-pair-values>div span{letter-spacing:.15em;text-transform:uppercase;font-size:10px;font-weight:700;color:#e3dfde}
+.scr-theme-glyph{background:#192636;border-color:#c2ab85;width:40px;height:40px}
+.scr-editorial{display:grid;gap:12px}
+.scr-editorial article{padding:18px;border:1px solid #5f6675;border-radius:12px;background:#172131;display:grid;gap:8px}
+.scr-editorial h4{font-family:Georgia,serif;font-size:23px;line-height:1.2;font-weight:400;color:#f5e5c9;margin:0}
+.scr-editorial article p:not(.sca-eyebrow){font-size:15px;line-height:1.7;color:#dce0e6}
+.scr-editorial .scr-editorial-lead{border-color:#aa9574;background:linear-gradient(130deg,#253347,#172131)}
+.scr-editorial .scr-editorial-action{border-color:#709b8e;background:linear-gradient(130deg,#203b3a,#172a31)}
+.scr-lens-grid article,.scr-aureon{background:#182334;border-color:#657184}
+.scr-lens-note{color:#c7c8d5}
+@media(min-width:700px){.scr-editorial{grid-template-columns:repeat(2,minmax(0,1fr))}.scr-editorial-lead{grid-column:1/-1}}
