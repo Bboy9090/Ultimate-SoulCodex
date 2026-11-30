@@ -38,6 +38,14 @@ Each system requires a documented versioned policy, explicit inputs and conventi
 
 Use admitted signals only. Select a small number of meaningful overlaps and competing priorities. Explain the useful expression and cost together. Prefer a plain-language synthesis to a list of system labels. Preserve source IDs for each authored bridge and allow a user to reject or qualify its relevance. Never convert feedback into calculated birth facts. Missing inputs reduce scope. Free and Plus use the same core interpretation and entitlement checks. Plus adds supported detail; no cached paid prose on Free. Cross-system compatibility expansion requires its own admission contract.
 
+## Owner-approved presentation: narrative first, systems one tap away
+
+The default Free and Plus reading is a cohesive plain-language reflection. System names, signs, numbers, gates and technical evidence belong primarily in an optional inspector, not consecutive paragraphs in the core narrative. Use qualified symbolic inputs behind the scenes; retain explicit symbolic limitations and never hide uncertainty. Show the same admitted profile data in both views.
+
+Provide one clearly labeled, keyboard-accessible "Explore your systems and charts" control immediately after the primary reflection. One activation reveals the individual results for this exact saved profile, without re-entering birth data or switching to another active profile. Existing chart and Atlas navigation should be reused rather than duplicated. The first disclosure must show actual available core results, including Sun/Moon/Rising signs, numerology values and Human Design type/authority/profile as admitted; the full natal wheel, planets, houses, aspects and bodygraph remain accessible under their existing qualified contracts and access tiers. Newly qualified expansion systems may join the inspector only after separate promotion. Missing inputs show unavailable or range-stable states, never sample results. Keep existing entitlement restrictions; this requirement does not create new paid capabilities or change prices.
+
+Acceptance: test the default narrative with inspector closed; activate once and assert actual admitted values, not merely a destination heading. Test local and online profiles, two distinct saved profiles, unknown time, restricted access, keyboard activation, mobile widths, offline reopen and returning to the reading. Verify no stale cross-profile values, no unqualified expansion output and no paid detail leakage. Technical depth must not interrupt the primary reading.
+
 ## Release stages
 
 A: qualify current combined narrative and maintain rollback.
