@@ -224,7 +224,7 @@ export default function TimelinePage() {
     );
   }
 
-  if (!birthData) {
+  if (!profile || !birthData) {
     return (
       <main className="sc-page !pt-8">
         <section className="sc-panel sc-panel-gold mx-auto max-w-3xl p-8 text-center sm:p-10">
