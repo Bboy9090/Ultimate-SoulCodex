@@ -306,3 +306,29 @@ test("Midheaven narrative requires the same governed receipt as system coverage"
   assert.ok(result.depthInterpretation.evidence.some(row => row.field === "midheaven"));
   assert.match(result.biography, /Midheaven Leo/);
 });
+
+
+import { buildClarityReadingModel } from "../client/src/lib/clarityReadingModel";
+import { buildUltimateCodexSynthesis } from "../client/src/lib/ultimateCodexSynthesis";
+import { registryEntry } from "../shared/system-registry";
+
+test("stored legacy expansion content and self-asserted qualification do not alter either reading surface", () => {
+  const base = { birthDate: "2000-01-01" };
+  const injected = { ...base,
+    chineseAstrologyData: { qualified: true, dayMaster: "EXCLUDED_BAZI" },
+    vedicAstrologyData: { qualified: true, sunSign: "EXCLUDED_VEDIC" },
+    geneKeysData: { qualified: true, licensed: true, purpose: "EXCLUDED_GENE_KEYS", currentLevel: "EXCLUDED_SPIRITUAL_RANK" },
+    iChingData: { qualified: true, birthHexagram: "EXCLUDED_HEXAGRAM" },
+  };
+  for (const access of [
+    { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false, humanDesignDetails: false },
+    { fullNameNumerology: true, humanDesignCore: true, interpretationDepth: true, humanDesignDetails: true },
+  ]) {
+    assert.deepEqual(buildClarityReadingModel(injected, access), buildClarityReadingModel(base, access));
+    assert.deepEqual(buildUltimateCodexSynthesis(injected, access), buildUltimateCodexSynthesis(base, access));
+  }
+  for (const id of ["chinese-astrology", "vedic-astrology", "gene-keys", "i-ching", "astrocartography"]) {
+    assert.equal(registryEntry(id)?.state, "unavailable");
+    assert.equal(registryEntry(id)?.mayInfluenceUltimateCodex, false);
+  }
+});
