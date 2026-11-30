@@ -199,7 +199,7 @@ function VerifiedNatalChartContent({
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,460px)_1fr] xl:items-start">
-        <div className="mx-auto w-full max-w-[460px]">
+        <div className="sca-chart-stage mx-auto w-full max-w-[460px]">
           <svg viewBox="0 0 360 360" role="group" aria-label="Verified natal chart wheel" className="h-auto w-full">
             <circle cx="180" cy="180" r="166" fill="rgba(8,6,14,.72)" stroke="var(--sc-line-gold)" />
             <circle cx="180" cy="180" r="144" fill="none" stroke="var(--sc-line)" />

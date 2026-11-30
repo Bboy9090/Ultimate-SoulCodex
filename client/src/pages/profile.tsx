@@ -1,3 +1,4 @@
+import {AstralSeal} from "@/components/SoulAtlasInstruments";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -179,7 +180,7 @@ export default function ProfilePage() {
         <Link href="/"><Button variant="ghost" className="mb-6 text-[var(--sc-stone)] hover:text-[var(--sc-ivory)]"><ArrowLeft className="mr-2 h-4 w-4" /> Back home</Button></Link>
 
         <SoulReveal>
-        <header className="sc-panel sc-panel-gold relative mb-8 overflow-hidden p-6 sm:p-9">
+        <header className="sc-panel sc-panel-gold sca-stage sca-stage--identity relative mb-8 overflow-hidden p-6 sm:p-9"><AstralSeal kind="identity"/>
           <div
             className="pointer-events-none absolute inset-0 opacity-80"
             aria-hidden="true"
