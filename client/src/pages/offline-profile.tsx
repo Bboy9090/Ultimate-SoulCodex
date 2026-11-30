@@ -1,3 +1,4 @@
+import {AstralSeal} from "@/components/SoulAtlasInstruments";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "wouter";
@@ -206,7 +207,7 @@ export default function OfflineProfilePage() {
       <main className="sc-page pb-20">
         <Link href="/" className="mb-6 -ml-3 inline-flex items-center rounded-xl px-3 py-2 text-sm text-[var(--sc-stone)] no-underline hover:text-[var(--sc-ivory)]"><ArrowLeft className="mr-2 h-4 w-4" /> Home</Link>
 
-        <section className="sc-panel sc-panel-gold relative mb-6 overflow-hidden p-6 sm:p-9">
+        <section className="sc-panel sc-panel-gold sca-stage sca-stage--identity relative mb-6 overflow-hidden p-6 sm:p-9"><AstralSeal kind="identity"/>
           <div
             className="pointer-events-none absolute inset-0 opacity-70"
             aria-hidden="true"

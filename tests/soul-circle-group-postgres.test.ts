@@ -1,3 +1,8 @@
+import {buildGroupMemberComparison} from "../client/src/lib/soulCircleGroupMemberComparisonCandidate";
+import {parseGroupListPage,getGroupMemberOptions} from "../client/src/lib/soulCircleGroupExplorerCandidate";
+import {buildPrivateMemberReflection} from "../client/src/lib/soulCircleGroupSynthesisCandidate";
+import {buildGroupReadingCandidate} from "../client/src/lib/soulCircleGroupSynthesisCandidate";
+import {acceptGroupConsentPreview,buildGroupConsentRequest,canConfirmGroupConsent,identifyGroupRecipients} from "../client/src/lib/soulCircleGroupConsentCandidate";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import express from "express";
@@ -41,9 +46,14 @@ async function pair(){
   return {a,b,link,group,member};
 }
 const selection={fields:["displayName","lifePath"],displayName:"Chosen name"};
+async function reviewedShare(actor:string,id:string,revision:number,refs:string[],selection:unknown){
+  const scope="isolated-repository-fixture";
+  const p=await repo.previewShare(actor,id,revision,refs,selection,scope);
+  return p?.previewToken?repo.setShare(actor,id,revision,refs,selection,scope,p.previewToken):false;
+}
 async function grant(p:Awaited<ReturnType<typeof pair>>){
   await profile(p.b);
-  assert.equal(await repo.setShare(p.b,p.group.id,p.member.revision,[p.group.memberRef],selection),true);
+  assert.equal(await reviewedShare(p.b,p.group.id,p.member.revision,[p.group.memberRef],selection),true);
 }
 test("targeted single-use invite stores hash, refuses outsiders and creates no inherited consent",async()=>{
   const a=await user(),b=await user(),c=await user(),link=await friends(a,b);
@@ -64,11 +74,12 @@ test("explicit audience receives only selected current values and private identi
   const p=await pair();await grant(p);
   const view=await repo.view(p.a,p.group.id);
   assert.deepEqual(view?.shares,[{memberRef:p.member.memberRef,fields:{displayName:"Chosen name",lifePath:4}}]);
-  assert.doesNotMatch(JSON.stringify(view),/Private legal name|birthDate|numerologyData|99/);
+  // Exact allowlist, including the legitimate opaque UUIDs; random IDs may contain "99".
+  assert.deepEqual(view,{id:p.group.id,kind:"friends",revision:p.member.revision,myMemberRef:p.group.memberRef,eligibleAudienceRefs:[p.member.memberRef],audienceMembers:[{memberRef:p.member.memberRef,friendshipId:p.link,displayName:"Chosen name"}],shares:[{memberRef:p.member.memberRef,fields:{displayName:"Chosen name",lifePath:4}}]});
   assert.ok(!JSON.stringify(view).includes(p.b));
   assert.deepEqual((await repo.view(p.b,p.group.id))?.shares,[]);
-  assert.equal(await repo.setShare(p.b,p.group.id,p.member.revision,[p.group.memberRef],{fields:["archetypeTitle"]}),false);
-  assert.equal(await repo.setShare(p.b,p.group.id,p.member.revision,[p.member.memberRef],selection),false);
+  assert.equal(await reviewedShare(p.b,p.group.id,p.member.revision,[p.group.memberRef],{fields:["archetypeTitle"]}),false);
+  assert.equal(await reviewedShare(p.b,p.group.id,p.member.revision,[p.member.memberRef],selection),false);
 });
 test("joining a third person invalidates all previous grants and requires explicit reconsent",async()=>{
   const p=await pair();await grant(p);
@@ -78,8 +89,8 @@ test("joining a third person invalidates all previous grants and requires explic
   assert.equal(third.revision,3);
   assert.deepEqual((await repo.view(p.a,p.group.id))?.shares,[]);
   assert.deepEqual((await repo.view(c,p.group.id))?.shares,[]);
-  assert.equal(await repo.setShare(p.b,p.group.id,p.member.revision,[p.group.memberRef],selection),false);
-  assert.equal(await repo.setShare(p.b,p.group.id,third.revision,[p.group.memberRef],selection),true);
+  assert.equal(await reviewedShare(p.b,p.group.id,p.member.revision,[p.group.memberRef],selection),false);
+  assert.equal(await reviewedShare(p.b,p.group.id,third.revision,[p.group.memberRef],selection),true);
   assert.equal((await repo.view(p.a,p.group.id))?.shares.length,1);
   assert.deepEqual((await repo.view(c,p.group.id))?.shares,[]);
 });
@@ -87,7 +98,7 @@ test("revoked, expired, cancelled and replaced invitations or grants do not retu
   const p=await pair();await grant(p);
   assert.equal(await repo.revoke(p.b,p.group.id),true);
   assert.deepEqual((await repo.view(p.a,p.group.id))?.shares,[]);
-  assert.equal(await repo.setShare(p.b,p.group.id,p.member.revision,[p.group.memberRef],selection),true);
+  assert.equal(await reviewedShare(p.b,p.group.id,p.member.revision,[p.group.memberRef],selection),true);
   clock.now=new Date(clock.now.getTime()+180*86400000);
   assert.deepEqual((await repo.view(p.a,p.group.id))?.shares,[]);
   const c=await user(),link=await friends(p.a,c);
@@ -104,13 +115,13 @@ test("blocking destroys group grant and unblocking cannot resurrect it",async()=
   const p=await pair();await grant(p);
   await pool.query("UPDATE soul_circle_links SET status='blocked',blocked_by_user_id=$2 WHERE id=$1",[p.link,p.a]);
   assert.deepEqual((await repo.view(p.a,p.group.id))?.shares,[]);
-  assert.equal(await repo.setShare(p.b,p.group.id,p.member.revision,[p.group.memberRef],selection),false);
+  assert.equal(await reviewedShare(p.b,p.group.id,p.member.revision,[p.group.memberRef],selection),false);
   await pool.query("DELETE FROM soul_circle_links WHERE id=$1",[p.link]);
   assert.deepEqual((await repo.view(p.a,p.group.id))?.shares,[]);
 });
 test("concurrent leave and share never leave an accessible grant for a departed subject",async()=>{
   const p=await pair();await grant(p);
-  await Promise.all([repo.setShare(p.b,p.group.id,p.member.revision,[p.group.memberRef],selection),repo.leave(p.b,p.group.id)]);
+  await Promise.all([reviewedShare(p.b,p.group.id,p.member.revision,[p.group.memberRef],selection),repo.leave(p.b,p.group.id)]);
   assert.equal(await repo.view(p.b,p.group.id),null);
   const remaining=await repo.view(p.a,p.group.id);
   assert.equal(remaining?.revision,3);
@@ -128,9 +139,12 @@ test("member account deletion invalidates consent; creator deletion removes the 
 });
 test("missing or ambiguous stored profiles do not disclose arbitrary records",async()=>{
   const p=await pair();
-  assert.equal(await repo.setShare(p.b,p.group.id,p.member.revision,[p.group.memberRef],selection),true);
+  assert.equal(await reviewedShare(p.b,p.group.id,p.member.revision,[p.group.memberRef],selection),false);
+  await profile(p.b);assert.equal(await reviewedShare(p.b,p.group.id,p.member.revision,[p.group.memberRef],selection),true);
+  await pool.query("DELETE FROM soul_profiles WHERE user_id=$1",[p.b]);
   assert.deepEqual((await repo.view(p.a,p.group.id))?.shares,[]);
   await profile(p.b);await profile(p.b);
+  assert.equal(await reviewedShare(p.b,p.group.id,p.member.revision,[p.group.memberRef],selection),false);
   assert.deepEqual((await repo.view(p.a,p.group.id))?.shares,[]);
 });
 test("creator and member caps are enforced, and non-members cannot invite or mutate",async()=>{
@@ -204,9 +218,10 @@ test("group HTTP lifecycle uses authenticated session identity and current selec
   assert.equal((await h.call(path+"/accept","POST",cb,{token})).status,404);
   await profile(b);
   const audienceRefs=[created.body.memberRef],revision=joined.body.revision;
-  assert.equal((await h.call(path+"/share","PUT",cb,{revision:revision-1,audienceRefs,selection})).status,404);
+  assert.equal((await h.call(path+"/share","PUT",cb,{revision:revision-1,audienceRefs,selection,previewToken:"x".repeat(43)})).status,404);
   assert.equal((await h.call(path+"/share","PUT",cb,{revision,audienceRefs,selection:{fields:["birthDate"]}})).status,400);
-  assert.equal((await h.call(path+"/share","PUT",cb,{revision,audienceRefs,selection})).status,204);
+  const reviewed=await h.call(path+"/share-preview","POST",cb,{revision,audienceRefs,selection});assert.equal(reviewed.status,200);assert.ok(reviewed.body.previewToken);
+  assert.equal((await h.call(path+"/share","PUT",cb,{revision,audienceRefs,selection,previewToken:reviewed.body.previewToken})).status,204);
   const view=await h.call(path,"GET",ca);assert.equal(view.status,200);
   assert.deepEqual(view.body.shares,[{memberRef:joined.body.memberRef,fields:{displayName:"Chosen name",lifePath:4}}]);
   assert.ok(!JSON.stringify(view.body).includes(b));assert.ok(!JSON.stringify(view.body).includes(token));
@@ -215,5 +230,178 @@ test("group HTTP lifecycle uses authenticated session identity and current selec
   assert.deepEqual((await h.call(path,"GET",ca)).body.shares,[]);
   assert.equal((await h.call(path+"/leave","POST",cb,{})).status,204);
   assert.equal((await h.call(path,"GET",cb)).status,404);
-  assert.equal((await h.call(path+"/share","PUT",cb,{revision,audienceRefs,selection})).status,404);
+  assert.equal((await h.call(path+"/share","PUT",cb,{revision,audienceRefs,selection,previewToken:reviewed.body.previewToken})).status,404);
+});
+
+
+test("group share preview is private, exact, nonmutating and rejects stale or blocked audiences",async context=>{
+  const p=await pair();await profile(p.b);
+  const h=await httpHarness(context),ca=await h.signIn(p.a),cb=await h.signIn(p.b),cc=await h.signIn(await user());
+  const path="/"+p.group.id,body={revision:p.member.revision,audienceRefs:[p.group.memberRef],selection:{fields:["displayName","lifePath","moonSign"],displayName:"Chosen name"}};
+  const preview=await h.call(path+"/share-preview","POST",cb,body);
+  assert.equal(preview.status,200);
+  assert.deepEqual(preview.body,{revision:p.member.revision,audienceRefs:[p.group.memberRef],fields:{displayName:"Chosen name",lifePath:4},unavailableFields:["moonSign"],previewToken:null});
+  assert.deepEqual((await h.call(path,"GET",ca)).body.shares,[]);
+  assert.equal((await pool.query("SELECT count(*)::int AS count FROM soul_circle_group_grants WHERE group_id=$1",[p.group.id])).rows[0].count,0);
+  assert.equal((await h.call(path+"/share-preview","POST",cc,body)).status,404);
+  assert.equal((await h.call(path+"/share-preview","POST",cb,{...body,revision:body.revision-1})).status,404);
+  assert.equal((await h.call(path+"/share-preview","POST",cb,{...body,audienceRefs:[p.member.memberRef]})).status,404);
+  assert.equal((await h.call(path+"/share-preview","POST",cb,{...body,audienceRefs:[p.group.memberRef,p.group.memberRef]})).status,404);
+  assert.equal((await h.call(path+"/share-preview","POST",cb,{...body,selection:{fields:["birthDate"]}})).status,400);
+  assert.equal((await h.call(path+"/share","PUT",cb,body)).status,400);
+  const narrowed={...body,selection};
+  const full=await h.call(path+"/share-preview","POST",cb,narrowed);assert.equal(full.status,200);assert.ok(full.body.previewToken);
+  assert.equal((await h.call(path+"/share","PUT",cb,{...narrowed,previewToken:full.body.previewToken})).status,204);
+  assert.deepEqual((await h.call(path,"GET",ca)).body.shares,[{memberRef:p.member.memberRef,fields:full.body.fields}]);
+  await pool.query("UPDATE soul_circle_links SET status='blocked',blocked_by_user_id=$2 WHERE id=$1",[p.link,p.a]);
+  assert.equal((await h.call(path+"/share-preview","POST",cb,body)).status,404);
+  assert.deepEqual((await h.call(path,"GET",ca)).body.shares,[]);
+});
+
+test("group audience identification is viewer-scoped and loses identifiers on revocation or blocking",async context=>{
+  const p=await pair(),c=await user(),linkAC=await friends(p.a,c);
+  const invitation=await repo.invite(p.a,p.group.id,linkAC);assert.ok(invitation);
+  const third=await repo.accept(c,p.group.id,invitation.token);assert.ok(third);
+  await profile(p.b);
+  const h=await httpHarness(context),ca=await h.signIn(p.a),cb=await h.signIn(p.b),cc=await h.signIn(c),co=await h.signIn(await user());
+  const path="/"+p.group.id;
+  const read=async(cookie:string)=>{
+    const response=await h.call(path,"GET",cookie);assert.equal(response.status,200);
+    assert.deepEqual(response.body.eligibleAudienceRefs,response.body.audienceMembers.map((m:{memberRef:string})=>m.memberRef));
+    for(const id of [p.a,p.b,c])assert.ok(!JSON.stringify(response.body).includes(id));
+    assert.doesNotMatch(JSON.stringify(response.body),/Private legal name|test-|birthDate/);
+    return response.body.audienceMembers as {memberRef:string;friendshipId?:string;displayName?:string}[];
+  };
+  const find=(members:Awaited<ReturnType<typeof read>>,ref:string)=>members.find(m=>m.memberRef===ref);
+  const aBefore=await read(ca);
+  assert.deepEqual(find(aBefore,p.member.memberRef),{memberRef:p.member.memberRef,friendshipId:p.link});
+  assert.deepEqual(find(aBefore,third.memberRef),{memberRef:third.memberRef,friendshipId:linkAC});
+  assert.deepEqual(find(await read(cc),p.member.memberRef),{memberRef:p.member.memberRef});
+  assert.deepEqual(find(await read(cb),third.memberRef),{memberRef:third.memberRef});
+  assert.equal((await h.call(path,"GET",co)).status,404);
+  assert.equal(await reviewedShare(p.b,p.group.id,third.revision,[p.group.memberRef],selection),true);
+  assert.deepEqual(find(await read(ca),p.member.memberRef),{memberRef:p.member.memberRef,friendshipId:p.link,displayName:"Chosen name"});
+  assert.deepEqual(find(await read(cc),p.member.memberRef),{memberRef:p.member.memberRef});
+  assert.equal(await repo.revoke(p.b,p.group.id),true);
+  assert.deepEqual(find(await read(ca),p.member.memberRef),{memberRef:p.member.memberRef,friendshipId:p.link});
+  assert.equal(await reviewedShare(p.b,p.group.id,third.revision,[p.group.memberRef],selection),true);
+  clock.now=new Date(clock.now.getTime()+180*86400000);
+  assert.deepEqual(find(await read(ca),p.member.memberRef),{memberRef:p.member.memberRef,friendshipId:p.link});
+  await pool.query("UPDATE soul_circle_links SET status='blocked',blocked_by_user_id=$2 WHERE id=$1",[p.link,p.a]);
+  assert.equal(find(await read(ca),p.member.memberRef),undefined);
+  assert.equal(find(await read(cb),p.group.memberRef),undefined);
+  assert.deepEqual(find(await read(cc),p.member.memberRef),{memberRef:p.member.memberRef});
+});
+test("client consent model consumes real HTTP preview and only explicit available selection grants access",async context=>{
+  const p=await pair();await profile(p.b);
+  const h=await httpHarness(context),ca=await h.signIn(p.a),cb=await h.signIn(p.b);
+  const path="/"+p.group.id,view=await h.call(path,"GET",cb);assert.equal(view.status,200);
+  const recipients=identifyGroupRecipients(view.body.audienceMembers,view.body.eligibleAudienceRefs,new Map([[p.link,"Known friend"]]));
+  const draft=buildGroupConsentRequest(view.body.revision,recipients,[p.group.memberRef],["lifePath","moonSign"],"");assert.ok(draft);
+  const first=await h.call(path+"/share-preview","POST",cb,draft);assert.equal(first.status,200);
+  const partial=acceptGroupConsentPreview(draft,first.body);assert.ok(partial);
+  assert.equal(canConfirmGroupConsent(draft,{request:draft,result:partial}),false);
+  assert.deepEqual((await h.call(path,"GET",ca)).body.shares,[]);
+  const selected=buildGroupConsentRequest(view.body.revision,recipients,[p.group.memberRef],["lifePath"],"");assert.ok(selected);
+  const second=await h.call(path+"/share-preview","POST",cb,selected);assert.equal(second.status,200);
+  const ready=acceptGroupConsentPreview(selected,second.body);assert.ok(ready);
+  assert.equal(canConfirmGroupConsent(selected,{request:selected,result:ready}),true);
+  assert.equal((await h.call(path+"/share","PUT",cb,{...selected,previewToken:ready.previewToken})).status,204);
+  assert.deepEqual((await h.call(path,"GET",ca)).body.shares,[{memberRef:p.member.memberRef,fields:{lifePath:4}}]);
+});
+
+test("atomic preview receipt refuses altered values, session swaps, expiry, replacement and replay",async context=>{
+  const p=await pair();await profile(p.b);
+  const h=await httpHarness(context),ca=await h.signIn(p.a),cb=await h.signIn(p.b),other=await h.signIn(p.b);
+  const path="/"+p.group.id,body={revision:p.member.revision,audienceRefs:[p.group.memberRef],selection:{fields:["lifePath"]}};
+  const preview=async()=>{const res=await h.call(path+"/share-preview","POST",cb,body);assert.equal(res.status,200);assert.ok(res.body.previewToken);return res.body.previewToken as string;};
+  const confirm=(token:string,cookie=cb,request:unknown=body)=>h.call(path+"/share","PUT",cookie,{...(request as typeof body),previewToken:token});
+  const first=await preview();
+  assert.equal((await h.call(path+"/share","PUT",cb,body)).status,400);
+  assert.equal((await confirm(first,other)).status,404);
+  assert.equal((await confirm(first,ca)).status,404);
+  assert.equal((await confirm(first,cb,{...body,selection:{fields:["displayName"],displayName:"Changed"}})).status,404);
+  const replacement=await preview();assert.notEqual(first,replacement);assert.equal((await confirm(first)).status,404);
+  const stored=(await pool.query("SELECT token_hash,fingerprint FROM soul_circle_group_previews WHERE group_id=$1",[p.group.id])).rows[0];
+  assert.equal(stored.token_hash,hashSoulCircleInviteToken(replacement));assert.notEqual(stored.token_hash,replacement);
+  await pool.query("UPDATE soul_profiles SET birth_date='2000-01-02' WHERE user_id=$1",[p.b]);
+  assert.equal((await confirm(replacement)).status,404);
+  assert.deepEqual((await h.call(path,"GET",ca)).body.shares,[]);
+  const expiring=await preview();clock.now=new Date(clock.now.getTime()+300000);
+  assert.equal((await confirm(expiring)).status,404);
+  const valid=await preview();
+  const results=await Promise.all([confirm(valid),confirm(valid)]);
+  assert.deepEqual(results.map(x=>x.status).sort(),[204,404]);
+  assert.deepEqual((await h.call(path,"GET",ca)).body.shares,[{memberRef:p.member.memberRef,fields:{lifePath:5}}]);
+  const pending=await preview();
+  assert.equal((await h.call(path+"/revoke","POST",cb,{})).status,204);
+  assert.equal((await confirm(pending)).status,404);assert.equal((await confirm(valid)).status,404);
+  assert.deepEqual((await h.call(path,"GET",ca)).body.shares,[]);
+  const blocked=await preview();
+  await pool.query("UPDATE soul_circle_links SET status='blocked',blocked_by_user_id=$2 WHERE id=$1",[p.link,p.a]);
+  await pool.query("DELETE FROM soul_circle_links WHERE id=$1",[p.link]);
+  assert.equal((await confirm(blocked)).status,404);
+  assert.deepEqual((await h.call(path,"GET",ca)).body.shares,[]);
+});
+test("private group synthesis uses real authorized projections and disappears on revoke",async context=>{
+  const p=await pair(),c=await user(),linkAC=await friends(p.a,c);
+  const invite=await repo.invite(p.a,p.group.id,linkAC);assert.ok(invite);
+  const third=await repo.accept(c,p.group.id,invite.token);assert.ok(third);
+  await profile(p.b);await profile(c);
+  await pool.query("UPDATE soul_profiles SET birth_date='2000-01-02' WHERE user_id=$1",[c]);
+  const h=await httpHarness(context),ca=await h.signIn(p.a),cb=await h.signIn(p.b),cc=await h.signIn(c);
+  const path="/"+p.group.id,scope={groupId:p.group.id,myMemberRef:p.group.memberRef,revision:third.revision};
+  const read=async(cookie:string,memberRef:string)=>{const res=await h.call(path,"GET",cookie);assert.equal(res.status,200);return buildGroupReadingCandidate(res.body,{...scope,myMemberRef:memberRef});};
+  async function share(cookie:string){
+    const body={revision:third!.revision,audienceRefs:[p.group.memberRef],selection:{fields:["lifePath"]}};
+    const preview=await h.call(path+"/share-preview","POST",cookie,body);assert.equal(preview.status,200);assert.ok(preview.body.previewToken);
+    assert.equal((await h.call(path+"/share","PUT",cookie,{...body,previewToken:preview.body.previewToken})).status,204);
+  }
+  await share(cb);
+  assert.equal((await read(ca,p.group.memberRef))?.status,"insufficient");
+  await share(cc);
+  const reading=await read(ca,p.group.memberRef);assert.equal(reading?.status,"available");
+  assert.deepEqual(reading?.themes.map(t=>[t.dimension,t.evidence]),[["lifePath",[{value:"4",count:1},{value:"5",count:1}]]]);
+  assert.equal((await read(cb,p.member.memberRef))?.status,"insufficient");
+  assert.equal((await read(cc,third.memberRef))?.status,"insufficient");
+  assert.equal((await h.call(path+"/revoke","POST",cb,{})).status,204);
+  assert.deepEqual(await read(ca,p.group.memberRef),{status:"insufficient",themes:[],contributors:0});
+});
+test("membership discovery and selected member reflections isolate viewers and refresh after revocation and leave",async context=>{
+ const p=await pair(),other=await user();
+ const personal=await repo.create(p.a,"family");assert.ok(personal);
+ await profile(p.b);assert.equal(await reviewedShare(p.b,p.group.id,p.member.revision,[p.group.memberRef],selection),true);
+ const h=await httpHarness(context),ca=await h.signIn(p.a),cb=await h.signIn(p.b),co=await h.signIn(other);
+ const list=async(cookie:string)=>{const res=await h.call("/","GET",cookie);assert.equal(res.status,200);const page=parseGroupListPage(res.body,null);assert.ok(page);return page;};
+ assert.deepEqual((await list(ca)).items.map(x=>x.id).sort(),[personal.id,p.group.id].sort());
+ assert.deepEqual((await list(cb)).items,[{id:p.group.id,kind:"friends",revision:p.member.revision,myMemberRef:p.member.memberRef}]);
+ assert.deepEqual(await list(co),{items:[],nextCursor:null});
+ assert.equal((await h.call("/","GET","")).status,401);
+ assert.equal((await h.call("/?after=invalid","GET",ca)).status,400);
+ const row=(await list(ca)).items.find(x=>x.id===p.group.id)!;
+ const scope={groupId:row.id,revision:row.revision,myMemberRef:row.myMemberRef},path="/"+row.id;
+ const first=await h.call(path,"GET",ca);assert.equal(first.status,200);
+ assert.deepEqual(getGroupMemberOptions(first.body,scope),[{memberRef:p.member.memberRef,label:"Chosen name"}]);
+ assert.deepEqual(buildPrivateMemberReflection(first.body,scope,p.member.memberRef)?.reflections.map(x=>x.value),["4"]);
+ const local={accountScope:p.a,astrology:null,birthDate:"2000-01-02",tier:"free" as const};
+ assert.deepEqual(buildGroupMemberComparison(first.body,scope,p.member.memberRef,p.a,local)?.themes.map(t=>[t.key,t.yours,t.theirs]),[["lifePath","5","4"]]);
+ assert.equal(buildGroupMemberComparison(first.body,scope,p.member.memberRef,p.b,local),null);
+ assert.equal((await h.call(path+"/revoke","POST",cb,{})).status,204);
+ const refreshed=await h.call(path,"GET",ca);
+ assert.deepEqual(buildPrivateMemberReflection(refreshed.body,scope,p.member.memberRef),{status:"insufficient",reflections:[]});
+ assert.deepEqual(buildGroupMemberComparison(refreshed.body,scope,p.member.memberRef,p.a,local)?.themes,[]);
+ assert.equal((await h.call(path+"/leave","POST",cb,{})).status,204);
+ assert.deepEqual(await list(cb),{items:[],nextCursor:null});
+ assert.equal(getGroupMemberOptions((await h.call(path,"GET",ca)).body,scope),null);
+});
+test("membership discovery uses bounded keyset pages with no duplicate or foreign rows",async()=>{
+ const member=await user(),expected:string[]=[];
+ for(let i=0;i<26;i++){
+   const creator=await user(),link=await friends(creator,member),group=await repo.create(creator,"friends");assert.ok(group);
+   const invite=await repo.invite(creator,group.id,link);assert.ok(invite);
+   assert.ok(await repo.accept(member,group.id,invite.token));expected.push(group.id);
+ }
+ const first=await repo.list(member);assert.ok(first);assert.equal(first.items.length,25);assert.ok(first.nextCursor);
+ const second=await repo.list(member,first.nextCursor);assert.ok(second);assert.equal(second.items.length,1);assert.equal(second.nextCursor,null);
+ assert.deepEqual([...first.items,...second.items].map(x=>x.id),expected.sort());
 });
