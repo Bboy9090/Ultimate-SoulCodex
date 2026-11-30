@@ -115,7 +115,15 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
   await expect(selected).toContainText("identity, vitality");
   await testInfo.attach("personal-chart-phone.png", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
   await page.getByRole("link", { name: "Open the full Free reading", exact: true }).click();
-  await page.getByText("Explore your planets and houses", { exact: true }).click();
+  const inspector = page.getByTestId("reading-systems-inspector");
+  await expect(inspector.locator('[aria-label="Western Astrology"]')).toBeHidden();
+  await inspector.locator("summary").first().focus();
+  await page.keyboard.press("Enter");
+  await expect(inspector.getByRole("region", { name: "Western Astrology", exact: true })).toContainText("Virgo");
+  const numbers = inspector.getByRole("region", { name: "Numerology", exact: true });
+  await expect(numbers).toContainText("Life Path");
+  await expect(numbers).toContainText("9");
+  await expect(inspector.getByRole("link", { name: "Open this profile's full charts and evidence" })).toHaveAttribute("href", new URL(page.url()).pathname.replace("/reading/", "/profile/"));
   const readings = page.getByRole("region", { name: "Your planetary placement readings", exact: true });
   await expect(readings).toContainText("Sun in Virgo · House 11");
   await expect(readings).toContainText("Moon in Virgo · House 11");
@@ -133,7 +141,7 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
     await page.context().setOffline(true);
   }
   await page.reload();
-  await page.getByText("Explore your planets and houses", { exact: true }).click();
+  await page.getByText("Explore your systems and charts", { exact: true }).click();
   await expect(page.getByRole("region", { name: "Your planetary placement readings", exact: true })).toContainText("Mercury in Virgo · House 11");
   await expect(page.getByTestId("planetary-plus-depth")).toHaveCount(0);
   if (browserName === "webkit") await page.request.delete("/__test/navigation-unavailable");
@@ -141,7 +149,7 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
   await testInfo.attach("network-recovery-mode", { body: Buffer.from(browserName === "webkit" ? "WebKit: direct navigation returns 503; service worker restores saved reading. Physical Safari offline remains required." : "Chromium: strict context offline; service worker restores saved reading."), contentType: "text/plain" });
   await page.request.post("/__test/owner-access");
   await page.reload();
-  await page.getByText("Explore your planets and houses", { exact: true }).click();
+  await page.getByText("Explore your systems and charts", { exact: true }).click();
   const depth = page.getByTestId("planetary-plus-depth").first();
   await expect(depth).toBeVisible();
   await depth.locator("summary").click();
