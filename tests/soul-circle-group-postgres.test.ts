@@ -1,3 +1,4 @@
+import {acceptGroupConsentPreview,buildGroupConsentRequest,canConfirmGroupConsent,identifyGroupRecipients} from "../client/src/lib/soulCircleGroupConsentCandidate";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import express from "express";
@@ -273,4 +274,21 @@ test("group audience identification is viewer-scoped and loses identifiers on re
   assert.equal(find(await read(ca),p.member.memberRef),undefined);
   assert.equal(find(await read(cb),p.group.memberRef),undefined);
   assert.deepEqual(find(await read(cc),p.member.memberRef),{memberRef:p.member.memberRef});
+});
+test("client consent model consumes real HTTP preview and only explicit available selection grants access",async context=>{
+  const p=await pair();await profile(p.b);
+  const h=await httpHarness(context),ca=await h.signIn(p.a),cb=await h.signIn(p.b);
+  const path="/"+p.group.id,view=await h.call(path,"GET",cb);assert.equal(view.status,200);
+  const recipients=identifyGroupRecipients(view.body.audienceMembers,view.body.eligibleAudienceRefs,new Map([[p.link,"Known friend"]]));
+  const draft=buildGroupConsentRequest(view.body.revision,recipients,[p.group.memberRef],["lifePath","moonSign"],"");assert.ok(draft);
+  const first=await h.call(path+"/share-preview","POST",cb,draft);assert.equal(first.status,200);
+  const partial=acceptGroupConsentPreview(draft,first.body);assert.ok(partial);
+  assert.equal(canConfirmGroupConsent(draft,{request:draft,result:partial}),false);
+  assert.deepEqual((await h.call(path,"GET",ca)).body.shares,[]);
+  const selected=buildGroupConsentRequest(view.body.revision,recipients,[p.group.memberRef],["lifePath"],"");assert.ok(selected);
+  const second=await h.call(path+"/share-preview","POST",cb,selected);assert.equal(second.status,200);
+  const ready=acceptGroupConsentPreview(selected,second.body);assert.ok(ready);
+  assert.equal(canConfirmGroupConsent(selected,{request:selected,result:ready}),true);
+  assert.equal((await h.call(path+"/share","PUT",cb,selected)).status,204);
+  assert.deepEqual((await h.call(path,"GET",ca)).body.shares,[{memberRef:p.member.memberRef,fields:{lifePath:4}}]);
 });
