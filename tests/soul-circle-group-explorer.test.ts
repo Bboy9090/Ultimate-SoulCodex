@@ -1,3 +1,4 @@
+import {GROUP_PRIVATE_FRESHNESS_MS,GROUP_PRIVATE_REQUEST_TIMEOUT_MS,groupFreshnessRemaining} from "../client/src/lib/soulCircleGroupFreshnessCandidate";
 import {buildGroupMemberComparison} from "../client/src/lib/soulCircleGroupMemberComparisonCandidate";
 import assert from "node:assert/strict";
 import {test} from "node:test";
@@ -61,4 +62,13 @@ test("viewer-member comparison uses only selected projection, verified local inp
  assert.equal(buildGroupMemberComparison(raw,scope,a,"owner",unverified)?.status,"insufficient");
  const conflict={...source,astrology:{moon:verified("Cancer"),planets:{moon:verified("Leo")}}};
  assert.deepEqual(buildGroupMemberComparison(raw,scope,a,"owner",conflict)?.themes.map(t=>t.key),["lifePath"]);
+});
+
+test("private freshness uses request-start budget and fails closed on invalid clocks",()=>{
+ assert.equal(GROUP_PRIVATE_FRESHNESS_MS,30000);
+ assert.equal(GROUP_PRIVATE_REQUEST_TIMEOUT_MS,10000);
+ assert.equal(groupFreshnessRemaining(1000,1000),30000);
+ assert.equal(groupFreshnessRemaining(1000,11000),20000);
+ assert.equal(groupFreshnessRemaining(1000,31000),0);
+ for(const [a,b] of [[1,0],[-1,0],[NaN,10],[1,Infinity]])assert.equal(groupFreshnessRemaining(a,b),0);
 });

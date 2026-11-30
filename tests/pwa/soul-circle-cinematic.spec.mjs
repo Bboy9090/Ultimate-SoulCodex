@@ -39,3 +39,31 @@ test("cinematic circle interaction, theme filtering, consent refresh and reduced
  await expect(page.locator(".scx-shell")).toHaveCount(0);
  expect(errors).toEqual([]);
 });
+
+test("automatic private expiration clears remote revocation and ignores a late response",async({page})=>{
+ await page.setContent('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#07060b"><div id="candidate-root"></div></body></html>');
+ await page.addStyleTag({path:"client/src/theme/soul-circle-cinematic-candidate.css"});
+ await page.addStyleTag({path:"client/src/theme/soul-astral-instruments.css"});
+ await page.addScriptTag({path:process.env.SOUL_CIRCLE_CANDIDATE_BUNDLE});
+ await page.getByRole("button",{name:/Friends circle 1/}).click();
+ await page.getByRole("button",{name:"Select connection 1 on map"}).click();
+ await expect(page.getByRole("heading",{name:"Alex fixture"})).toBeVisible();
+ await page.getByRole("button",{name:"Fixture revoke"}).click();
+ // No refresh click. Real timer must remove the prior name and comparison.
+ await expect(page.getByText("No shared reading fields available.")).toBeVisible({timeout:34000});
+ await expect(page.getByText("Alex fixture",{exact:true})).toHaveCount(0);
+ await expect(page.getByTestId("group-member-comparison")).toHaveCount(0);
+ await page.getByRole("button",{name:"Fixture hang next read"}).click();
+ await page.getByRole("button",{name:"Refresh reading"}).click();
+ await expect(page.getByText("Refreshing private reading…")).toBeVisible();
+ await expect(page.getByText("Circle or membership changed. Return to your circles to reload.")).toBeVisible({timeout:12000});
+ // The transport ignores abort and resolves after the request deadline.
+ await page.waitForTimeout(2500);
+ await expect(page.getByText("Circle or membership changed. Return to your circles to reload.")).toBeVisible();
+ await expect(page.getByTestId("group-member-comparison")).toHaveCount(0);
+ await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
+ await expect(page.locator(".scx-shell")).toHaveCount(0);
+ await page.getByRole("button",{name:"Fixture sign out"}).click();
+ await page.evaluate(()=>window.dispatchEvent(new Event("pageshow")));
+ await expect(page.locator(".scx-shell")).toHaveCount(0);
+});

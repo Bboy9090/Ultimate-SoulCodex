@@ -1,22 +1,49 @@
 import {buildGroupMemberComparison,type GroupViewerContext} from "../lib/soulCircleGroupMemberComparisonCandidate";
 import {SoulCircleGroupMemberComparisonCandidate} from "./SoulCircleGroupMemberComparisonCandidate";
 import {CircleConstellationMap} from "./SoulJourneyNavigator";
-import React,{useEffect,useState} from "react";
+import React,{useEffect,useLayoutEffect,useState} from "react";
+import {flushSync} from "react-dom";
+import {GROUP_PRIVATE_REQUEST_TIMEOUT_MS,groupFreshnessRemaining} from "../lib/soulCircleGroupFreshnessCandidate";
 import {getGroupMemberOptions,parseGroupListPage,type GroupExplorerTransport,type GroupListItem,type GroupListPage} from "../lib/soulCircleGroupExplorerCandidate";
 import {buildPrivateMemberReflection,parseGroupReadingSnapshot} from "../lib/soulCircleGroupSynthesisCandidate";
 import {SoulCircleGroupReadingCandidate} from "./SoulCircleGroupReadingCandidate";
 import {CircleHero,CircleGlyph,CircleArrow,CircleLoading,CirclePrivateNote,CircleThemeIcon,CirclePractice} from "./SoulCircleVisualCandidate";
 const kindLabels={friends:"Friends",partners:"Partners",family:"Family"} as const;
 type Load<T>={state:"loading"}|{state:"error"}|{state:"ready";value:T};
+// The explorer is only mounted in a live browser; layout cleanup prevents old
+// transport results from surviving a committed transport change.
+const useBrowserLayoutEffect=typeof window==="undefined"?useEffect:useLayoutEffect;
 function useFresh<T>(read:(signal:AbortSignal)=>Promise<T|null>,dependency:unknown){
   const [result,setResult]=useState<{dependency:unknown;load:Load<T>}>({dependency,load:{state:"loading"}});
-  useEffect(()=>{
-    const controller=new AbortController();
-    setResult({dependency,load:{state:"loading"}});
-    void Promise.resolve().then(()=>read(controller.signal)).then(value=>{
-      if(!controller.signal.aborted)setResult({dependency,load:value===null?{state:"error"}:{state:"ready",value}});
-    }).catch(()=>{if(!controller.signal.aborted)setResult({dependency,load:{state:"error"}});});
-    return ()=>controller.abort();
+  useBrowserLayoutEffect(()=>{
+    let disposed=false;
+    let active:AbortController|null=null;
+    let deadline:number|undefined,renewal:number|undefined;
+    const clearTimers=()=>{window.clearTimeout(deadline);window.clearTimeout(renewal);};
+    const publish=(load:Load<T>)=>{if(!disposed)setResult({dependency,load});};
+    function begin(){
+      if(disposed)return;
+      clearTimers();active?.abort();
+      const controller=new AbortController();active=controller;
+      const started=performance.now();
+      // Never retain old names, values or comparisons during a revalidation.
+      publish({state:"loading"});
+      deadline=window.setTimeout(()=>{if(disposed||active!==controller)return;controller.abort();publish({state:"error"});},GROUP_PRIVATE_REQUEST_TIMEOUT_MS);
+      void Promise.resolve().then(()=>read(controller.signal)).then(value=>{
+        if(disposed||active!==controller||controller.signal.aborted)return;
+        window.clearTimeout(deadline);
+        const remaining=groupFreshnessRemaining(started,performance.now());
+        if(value===null||remaining===0){controller.abort();publish({state:"error"});return;}
+        publish({state:"ready",value});
+        renewal=window.setTimeout(()=>{
+          if(disposed||active!==controller)return;
+          // A foreground expiration replaces the old DOM before making another request.
+          flushSync(()=>begin());
+        },remaining);
+      }).catch(()=>{if(!disposed&&active===controller&&!controller.signal.aborted){window.clearTimeout(deadline);controller.abort();publish({state:"error"});}});
+    }
+    begin();
+    return ()=>{disposed=true;clearTimers();active?.abort();};
   },[dependency]);
   return result.dependency===dependency?result.load:{state:"loading" as const};
 }
@@ -24,10 +51,13 @@ function useFresh<T>(read:(signal:AbortSignal)=>Promise<T|null>,dependency:unkno
 export function SoulCircleGroupExplorerCandidate({accountScope,transport,viewer=null}:{accountScope:string|null;transport:GroupExplorerTransport;viewer?:GroupViewerContext|null}){
   const [available,setAvailable]=useState(false),[epoch,setEpoch]=useState(0);
   useEffect(()=>{
-    const refresh=()=>{setAvailable(navigator.onLine&&document.visibilityState==="visible");setEpoch(e=>e+1);};
-    refresh();
-    window.addEventListener("online",refresh);window.addEventListener("offline",refresh);window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",refresh);
-    return ()=>{window.removeEventListener("online",refresh);window.removeEventListener("offline",refresh);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);};
+    const update=()=>{setAvailable(navigator.onLine&&document.visibilityState==="visible");setEpoch(e=>e+1);};
+    const refresh=()=>flushSync(update);
+    const suspend=()=>flushSync(()=>{setAvailable(false);setEpoch(e=>e+1);});
+    update();
+    window.addEventListener("online",refresh);window.addEventListener("offline",suspend);window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",refresh);
+    window.addEventListener("pagehide",suspend);window.addEventListener("pageshow",refresh);
+    return ()=>{window.removeEventListener("online",refresh);window.removeEventListener("offline",suspend);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);window.removeEventListener("pagehide",suspend);window.removeEventListener("pageshow",refresh);};
   },[]);
   if(!accountScope)return null;
   if(!available)return <p role="status">Connect to refresh your private circles.</p>;
@@ -56,6 +86,7 @@ function GroupPage({after,transport,choose,next,previous,pageNumber}:{after:stri
 function GroupDetail({accountScope,group,transport,back,viewer}:{accountScope:string;group:GroupListItem;transport:GroupExplorerTransport;back:()=>void;viewer:GroupViewerContext|null}){
   const [target,setTarget]=useState<string|null>(null),[refresh,setRefresh]=useState(0);
   return <section className="scx-stack" aria-label={kindLabels[group.kind]+" circle"}>
+    <p className="scx-muted">Private results refresh automatically while this page is active. A failed refresh hides the reading.</p>
     <div className="scx-toolbar"><button type="button" className="scx-control" onClick={back}>Back to circles</button><button type="button" className="scx-control" onClick={()=>setRefresh(n=>n+1)}>Refresh reading</button></div>
     <CircleHero eyebrow="Soul Circle / Private space" title={kindLabels[group.kind]+" circle"} description="Explore the shared patterns, then get to know each connection." kind={group.kind}/>
     <GroupContent key={JSON.stringify([target,refresh])} accountScope={accountScope} group={group} transport={transport} target={target} choose={setTarget} viewer={viewer}/>

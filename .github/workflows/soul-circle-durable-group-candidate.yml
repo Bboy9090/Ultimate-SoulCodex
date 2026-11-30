@@ -14,6 +14,7 @@ on:
       - "client/src/components/SoulCircleGroupReadingCandidate.tsx"
       - "client/src/lib/soulCircleGroupExplorerCandidate.ts"
       - "client/src/lib/soulCircleGroupMemberComparisonCandidate.ts"
+      - "client/src/lib/soulCircleGroupFreshnessCandidate.ts"
       - "client/src/components/SoulCircleGroupMemberComparisonCandidate.tsx"
       - "client/src/components/SoulCircleGroupExplorerCandidate.tsx"
       - "tests/soul-circle-group-explorer.test.ts"
