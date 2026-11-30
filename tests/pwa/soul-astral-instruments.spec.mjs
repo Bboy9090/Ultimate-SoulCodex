@@ -1,0 +1,47 @@
+import {expect,test} from "@playwright/test";
+import {mkdirSync} from "node:fs";
+test("evidence selection and calendar exploration expose only supplied values",async({page},info)=>{
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.setContent('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#07060b;color:#f5efe6;font-family:system-ui"><div id="candidate-root"></div></body></html>');
+ await page.addStyleTag({path:"client/src/theme/soul-astral-instruments.css"});
+ await page.addScriptTag({path:process.env.SOUL_ASTRAL_BUNDLE});
+ const journey=page.getByRole("region",{name:"Diamond Way chapter navigation"});
+ await expect(journey.getByRole("heading",{name:"Pattern content fixture"})).toBeVisible();
+ await expect(journey.getByRole("heading",{name:"Gift content fixture"})).toBeVisible();
+ await journey.getByRole("button",{name:"Guided journey"}).click();
+ await expect(journey.getByRole("heading",{name:"Gift content fixture"})).toHaveCount(0);
+ await journey.getByRole("button",{name:"Next chapter"}).click();
+ await expect(journey.getByRole("heading",{name:"Gift content fixture"})).toBeVisible();
+ await expect(journey.getByRole("heading",{name:"Pattern content fixture"})).toHaveCount(0);
+ await expect(journey.getByRole("button",{name:"Next chapter"})).toBeDisabled();
+ await journey.getByRole("button",{name:"Previous chapter"}).click();
+ await expect(journey.getByRole("heading",{name:"Pattern content fixture"})).toBeVisible();
+ const atlas=page.getByRole("region",{name:"Interactive evidence constellation"});
+ await expect(atlas.getByRole("heading",{name:"Sun sign"})).toBeVisible();
+ await atlas.getByTestId("evidence-node-1").click();
+ await expect(atlas.getByRole("heading",{name:"Life Path"})).toBeVisible();
+ await expect(atlas.getByText("Fixture arithmetic")).toBeVisible();
+ await expect(atlas.getByText("Fixture astronomy")).toHaveCount(0);
+ const calendar=page.getByRole("region",{name:"Explore calendar numerology cycle"});
+ await expect(calendar.getByRole("heading",{name:"Fixture phase 11"})).toBeVisible();
+ await calendar.getByTestId("cycle-node-1").click();
+ await expect(calendar.getByRole("heading",{name:"Fixture phase 1"})).toBeVisible();
+ await expect(calendar.getByText("Personal Month 5",{exact:true})).toBeVisible();
+ await calendar.getByRole("button",{name:"Return to current month"}).click();
+ await expect(calendar.getByRole("heading",{name:"Fixture phase 11"})).toBeVisible();
+ const map=page.getByRole("region",{name:"Circle constellation map"});
+ await expect(map.getByRole("button")).toHaveCount(12);
+ const bounds=await map.locator(".scj-node").evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}}));
+ for(const r of bounds)expect(r.w>=44&&r.h>=44).toBe(true);
+ // Circular targets must not overlap: center distance at least sum of radii.
+ for(let i=0;i<bounds.length;i++)for(let j=i+1;j<bounds.length;j++){const a=bounds[i],b=bounds[j];expect(Math.hypot(a.x+a.w/2-b.x-b.w/2,a.y+a.h/2-b.y-b.h/2)).toBeGreaterThanOrEqual((a.w+b.w)/2-.5);}
+ await map.getByRole("button",{name:"Select connection 11 on map"}).click();
+ await expect(map.getByRole("button",{name:"Select connection 11 on map"})).toHaveAttribute("aria-pressed","true");
+ await page.emulateMedia({reducedMotion:"reduce"});
+ expect(await page.locator(".sca-seal-turn").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
+ expect(await page.locator(".scj-scene").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ mkdirSync("artifacts/soul-astral",{recursive:true});
+ await page.screenshot({path:"artifacts/soul-astral/"+info.project.name+".png",fullPage:true,animations:"disabled"});
+ expect(errors).toEqual([]);
+});
