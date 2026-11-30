@@ -32,6 +32,11 @@ class ReconciliationTests(unittest.TestCase):
         self.assertEqual(r["productionEventsPending"],0)
     def test_unknown_extra_fields_rejected(self):
         with self.assertRaises(ValueError): reconcile([fixture(rawToken="synthetic")])
+    def test_malformed_lifecycle_types_rejected_consistently(self):
+        for field in ("provider","plan","accessStatus"):
+            for value in (None, [], {}, True, 7):
+                with self.subTest(field=field,value=value),self.assertRaises(ValueError):
+                    reconcile([fixture(**{field:value})])
     def test_empty_not_zero_revenue(self):
         self.assertIsNone(reconcile([])["settledRevenueCents"])
 
