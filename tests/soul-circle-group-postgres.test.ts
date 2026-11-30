@@ -239,3 +239,38 @@ test("group share preview is private, exact, nonmutating and rejects stale or bl
   assert.equal((await h.call(path+"/share-preview","POST",cb,body)).status,404);
   assert.deepEqual((await h.call(path,"GET",ca)).body.shares,[]);
 });
+
+test("group audience identification is viewer-scoped and loses identifiers on revocation or blocking",async context=>{
+  const p=await pair(),c=await user(),linkAC=await friends(p.a,c);
+  const invitation=await repo.invite(p.a,p.group.id,linkAC);assert.ok(invitation);
+  const third=await repo.accept(c,p.group.id,invitation.token);assert.ok(third);
+  await profile(p.b);
+  const h=await httpHarness(context),ca=await h.signIn(p.a),cb=await h.signIn(p.b),cc=await h.signIn(c),co=await h.signIn(await user());
+  const path="/"+p.group.id;
+  const read=async(cookie:string)=>{
+    const response=await h.call(path,"GET",cookie);assert.equal(response.status,200);
+    assert.deepEqual(response.body.eligibleAudienceRefs,response.body.audienceMembers.map((m:{memberRef:string})=>m.memberRef));
+    for(const id of [p.a,p.b,c])assert.ok(!JSON.stringify(response.body).includes(id));
+    assert.doesNotMatch(JSON.stringify(response.body),/Private legal name|test-|birthDate/);
+    return response.body.audienceMembers as {memberRef:string;friendshipId?:string;displayName?:string}[];
+  };
+  const find=(members:Awaited<ReturnType<typeof read>>,ref:string)=>members.find(m=>m.memberRef===ref);
+  const aBefore=await read(ca);
+  assert.deepEqual(find(aBefore,p.member.memberRef),{memberRef:p.member.memberRef,friendshipId:p.link});
+  assert.deepEqual(find(aBefore,third.memberRef),{memberRef:third.memberRef,friendshipId:linkAC});
+  assert.deepEqual(find(await read(cc),p.member.memberRef),{memberRef:p.member.memberRef});
+  assert.deepEqual(find(await read(cb),third.memberRef),{memberRef:third.memberRef});
+  assert.equal((await h.call(path,"GET",co)).status,404);
+  assert.equal(await repo.setShare(p.b,p.group.id,third.revision,[p.group.memberRef],selection),true);
+  assert.deepEqual(find(await read(ca),p.member.memberRef),{memberRef:p.member.memberRef,friendshipId:p.link,displayName:"Chosen name"});
+  assert.deepEqual(find(await read(cc),p.member.memberRef),{memberRef:p.member.memberRef});
+  assert.equal(await repo.revoke(p.b,p.group.id),true);
+  assert.deepEqual(find(await read(ca),p.member.memberRef),{memberRef:p.member.memberRef,friendshipId:p.link});
+  assert.equal(await repo.setShare(p.b,p.group.id,third.revision,[p.group.memberRef],selection),true);
+  clock.now=new Date(clock.now.getTime()+180*86400000);
+  assert.deepEqual(find(await read(ca),p.member.memberRef),{memberRef:p.member.memberRef,friendshipId:p.link});
+  await pool.query("UPDATE soul_circle_links SET status='blocked',blocked_by_user_id=$2 WHERE id=$1",[p.link,p.a]);
+  assert.equal(find(await read(ca),p.member.memberRef),undefined);
+  assert.equal(find(await read(cb),p.group.memberRef),undefined);
+  assert.deepEqual(find(await read(cc),p.member.memberRef),{memberRef:p.member.memberRef});
+});

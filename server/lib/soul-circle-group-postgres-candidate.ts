@@ -178,7 +178,15 @@ export class DurableSoulCircleGroupCandidate {
       const snapshot:GroupSnapshot={id:groupId,revision:g.revision,status:"active",members:members.map(m=>({...m,status:"active"})),grants,blocks:links.filter(l=>l.status==="blocked").map(l=>({blockerId:l.low,blockedId:l.high}))};
       const shares=members.length===1?[]:await projectGroupViewCandidate(snapshot,actor,this.now(),userId=>this.uniqueProfile(c,userId));
       if(shares===null)return null;
-      return {id:groupId,kind:g.kind,revision:g.revision,myMemberRef:self.memberRef,eligibleAudienceRefs:members.filter(m=>m.userId!==actor&&!this.blocked(links,actor,m.userId)).map(m=>m.memberRef),shares};
+      // Identification stays viewer-scoped. The active pairwise link is already
+      // available to these two friends; it lets the client resolve its own friend list.
+      // A group name is available only through a currently authorized group projection.
+      const audienceMembers=members.filter(m=>m.userId!==actor&&!this.blocked(links,actor,m.userId)).map(m=>{
+        const link=links.find(l=>l.status==="active"&&((l.low===actor&&l.high===m.userId)||(l.high===actor&&l.low===m.userId)));
+        const displayName=shares.find(s=>s.memberRef===m.memberRef)?.fields.displayName;
+        return {memberRef:m.memberRef,...(link?{friendshipId:link.id}:{}),...(typeof displayName==="string"?{displayName}:{})};
+      });
+      return {id:groupId,kind:g.kind,revision:g.revision,myMemberRef:self.memberRef,eligibleAudienceRefs:audienceMembers.map(m=>m.memberRef),audienceMembers,shares};
     });
   }
 }
