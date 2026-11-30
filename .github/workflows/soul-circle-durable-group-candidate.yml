@@ -9,6 +9,9 @@ on:
       - "tests/soul-circle-group-consent-interface.test.ts"
       - "client/src/lib/soulCircleGroupConsentCandidate.ts"
       - "client/src/components/SoulCircleGroupConsentCandidate.tsx"
+      - "tests/soul-circle-group-synthesis.test.ts"
+      - "client/src/lib/soulCircleGroupSynthesisCandidate.ts"
+      - "client/src/components/SoulCircleGroupReadingCandidate.tsx"
       - "tsconfig.json"
       - ".github/workflows/soul-circle-durable-group-candidate.yml"
       - "server/lib/public-profile-projection.ts"
@@ -54,5 +57,7 @@ jobs:
       - run: node scripts/ensure-public-share-schema.mjs
       - name: Execute isolated consent interface contracts
         run: node --import tsx --test tests/soul-circle-group-consent-interface.test.ts
+      - name: Execute isolated group synthesis contracts
+        run: node --import tsx --test tests/soul-circle-group-synthesis.test.ts
       - name: Execute durable lifecycle and authorization tests
         run: node --import tsx --test tests/soul-circle-group-postgres.test.ts

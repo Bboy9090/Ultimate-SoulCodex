@@ -1,3 +1,4 @@
+import {buildGroupReadingCandidate} from "../client/src/lib/soulCircleGroupSynthesisCandidate";
 import {acceptGroupConsentPreview,buildGroupConsentRequest,canConfirmGroupConsent,identifyGroupRecipients} from "../client/src/lib/soulCircleGroupConsentCandidate";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -338,4 +339,28 @@ test("atomic preview receipt refuses altered values, session swaps, expiry, repl
   await pool.query("DELETE FROM soul_circle_links WHERE id=$1",[p.link]);
   assert.equal((await confirm(blocked)).status,404);
   assert.deepEqual((await h.call(path,"GET",ca)).body.shares,[]);
+});
+test("private group synthesis uses real authorized projections and disappears on revoke",async context=>{
+  const p=await pair(),c=await user(),linkAC=await friends(p.a,c);
+  const invite=await repo.invite(p.a,p.group.id,linkAC);assert.ok(invite);
+  const third=await repo.accept(c,p.group.id,invite.token);assert.ok(third);
+  await profile(p.b);await profile(c);
+  await pool.query("UPDATE soul_profiles SET birth_date='2000-01-02' WHERE user_id=$1",[c]);
+  const h=await httpHarness(context),ca=await h.signIn(p.a),cb=await h.signIn(p.b),cc=await h.signIn(c);
+  const path="/"+p.group.id,scope={groupId:p.group.id,myMemberRef:p.group.memberRef,revision:third.revision};
+  const read=async(cookie:string,memberRef:string)=>{const res=await h.call(path,"GET",cookie);assert.equal(res.status,200);return buildGroupReadingCandidate(res.body,{...scope,myMemberRef:memberRef});};
+  async function share(cookie:string){
+    const body={revision:third!.revision,audienceRefs:[p.group.memberRef],selection:{fields:["lifePath"]}};
+    const preview=await h.call(path+"/share-preview","POST",cookie,body);assert.equal(preview.status,200);assert.ok(preview.body.previewToken);
+    assert.equal((await h.call(path+"/share","PUT",cookie,{...body,previewToken:preview.body.previewToken})).status,204);
+  }
+  await share(cb);
+  assert.equal((await read(ca,p.group.memberRef))?.status,"insufficient");
+  await share(cc);
+  const reading=await read(ca,p.group.memberRef);assert.equal(reading?.status,"available");
+  assert.deepEqual(reading?.themes.map(t=>[t.dimension,t.evidence]),[["lifePath",[{value:"4",count:1},{value:"5",count:1}]]]);
+  assert.equal((await read(cb,p.member.memberRef))?.status,"insufficient");
+  assert.equal((await read(cc,third.memberRef))?.status,"insufficient");
+  assert.equal((await h.call(path+"/revoke","POST",cb,{})).status,204);
+  assert.deepEqual(await read(ca,p.group.memberRef),{status:"insufficient",themes:[],contributors:0});
 });

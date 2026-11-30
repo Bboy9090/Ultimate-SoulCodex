@@ -62,3 +62,5 @@ export function createGroupConsentTransport(basePath:string,send:typeof fetch=fe
     async share(id,body,previewToken,signal){if(!/^[A-Za-z0-9_-]{32,96}$/.test(previewToken))throw new Error("Invalid preview token");const response=await call(id,"/share","PUT",{...body,previewToken},signal);if(response.status!==204)throw new Error("Group consent not confirmed");}
   };
 }
+
+export { projected as groupProjectedFieldsSchema };
