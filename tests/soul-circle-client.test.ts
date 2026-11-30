@@ -145,3 +145,16 @@ test("routes and entry points are wired", () => {
   assert.match(read("client/src/pages/ConnectionsPage.tsx"), /<SoulCircleEntryCard \/>/);
   assert.match(read("client/src/components/SoulCircleEntryCard.tsx"), /href="\/circle"/);
 });
+
+
+test("circle private views remount on account and friend changes and suppress unconfirmed accounts", () => {
+  const list = read("client/src/pages/SoulCirclePage.tsx");
+  const friend = read("client/src/pages/SoulCircleFriendPage.tsx");
+  const entry = read("client/src/components/SoulCircleEntryCard.tsx");
+  assert.ok(list.includes('key={JSON.stringify([user?.id ?? null, account.isFetching])}'));
+  assert.ok(friend.includes('key={JSON.stringify([user.id, id])}'));
+  assert.ok(entry.includes('key={JSON.stringify(accountId)}'));
+  for (const page of [list, friend, entry]) assert.ok(page.includes('account.isError || account.isFetching'));
+  assert.ok(friend.includes('setFriend(null);'));
+  assert.ok(list.includes('setUpdates({ unread: 0, items: [] });'));
+});

@@ -117,8 +117,10 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
   await page.getByRole("link", { name: "Open the full Free reading", exact: true }).click();
   const inspector = page.getByTestId("reading-systems-inspector");
   await expect(inspector.locator('[aria-label="Western Astrology"]')).toBeHidden();
-  await inspector.locator("summary").first().focus();
+  await inspector.getByRole("button", { name: "Explore your systems and charts", exact: true }).focus();
   await page.keyboard.press("Enter");
+  await expect(inspector.getByRole("button", { name: "Explore your systems and charts", exact: true })).toHaveAttribute("aria-expanded", "true");
+  await expect(inspector.getByRole("region", { name: "Western Astrology", exact: true })).toBeVisible();
   await expect(inspector.getByRole("region", { name: "Western Astrology", exact: true })).toContainText("Virgo");
   const numbers = inspector.getByRole("region", { name: "Numerology", exact: true });
   await expect(numbers).toContainText("Life Path");
@@ -195,9 +197,11 @@ test("reading feedback remains separate across two saved profiles and reload", a
   await navigateWithinApp(page, firstReading);
   const inspector = page.getByTestId("reading-systems-inspector");
   const openInspector = async (lifePath, profilePath) => {
-    await expect(inspector.locator("summary").first()).toBeVisible();
+    await expect(inspector.getByRole("button", { name: "Explore your systems and charts", exact: true })).toBeVisible();
     await expect(inspector.getByTestId("system-result-life-path")).toBeHidden();
-    await inspector.locator("summary").first().click();
+    await inspector.getByRole("button", { name: "Explore your systems and charts", exact: true }).click();
+    await expect(inspector.getByRole("button", { name: "Explore your systems and charts", exact: true })).toHaveAttribute("aria-expanded", "true");
+    await expect(inspector.getByTestId("system-result-life-path")).toBeVisible();
     await expect(inspector.getByTestId("system-result-life-path").locator("dd").first()).toHaveText(lifePath);
     await expect(inspector.getByRole("link", { name: "Open this profile\u0027s full charts and evidence" })).toHaveAttribute("href", profilePath);
   };
@@ -242,5 +246,49 @@ test("rendered Plus does not cross logout and Free-account login in the same app
   await navigateWithinApp(page, reading);
   await expect(page.getByRole("button", { name: "Deep dive · Plus", exact: true })).toBeDisabled();
   expect(await page.evaluate(() => window.__scIsolationRun)).toBe("same-document");
+  expect(errors).toEqual([]);
+});
+
+
+test("Soul Circle hides previous friend and account results, including revocation and in-flight navigation", async ({ page }) => {
+  test.skip(process.env.SOUL_CODEX_TEST_PARTIAL_CHART !== "1", "Requires isolated HTTP identities and private-view fixtures.");
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await createProfile(page);
+  await page.request.post("/__test/owner-access");
+  await page.goto("/circle", { waitUntil: "domcontentloaded" });
+  await expect(page.getByTestId("circle-friend-qa-circle-first")).toContainText("Owner-only Cedar");
+  await page.evaluate(() => { window.__circleSameDocument = true; });
+  await page.getByTestId("circle-friend-qa-circle-first").click();
+  await expect(page.getByTestId("circle-friend-name")).toHaveText("Owner-only Cedar");
+  await expect(page.getByTestId("circle-theirs")).toContainText("Virgo");
+  await navigateWithinApp(page, "/circle/qa-circle-second");
+  await expect(page.getByText("Owner-only Cedar", { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId("circle-friend-name")).toHaveText("Owner-only Maple");
+  await expect(page.getByTestId("circle-theirs")).toContainText("Gemini");
+  await navigateWithinApp(page, "/circle/qa-circle-first");
+  await expect(page.getByTestId("circle-friend-name")).toHaveText("Owner-only Cedar");
+  await page.request.post("/__test/circle-revoked");
+  await page.getByRole("button", { name: "Refresh shared results", exact: true }).click();
+  await expect(page.getByTestId("circle-friend-missing")).toBeVisible();
+  await expect(page.getByText("Owner-only Cedar", { exact: true })).toHaveCount(0);
+  await navigateWithinApp(page, "/settings");
+  await page.getByTestId("button-logout").click();
+  await navigateWithinApp(page, "/circle");
+  await expect(page.getByTestId("circle-signed-out")).toBeVisible();
+  await expect(page.getByText("Owner-only Maple", { exact: true })).toHaveCount(0);
+  await navigateWithinApp(page, "/settings");
+  const form = page.getByTestId("email-account-auth");
+  await form.getByLabel("Email", { exact: true }).fill("free@example.invalid");
+  await form.getByLabel("Password", { exact: true }).fill("test-fixture-only-password");
+  await form.getByRole("button", { name: "Sign in with email", exact: true }).click();
+  await expect(page.getByText("test-free-account", { exact: true })).toBeVisible();
+  await navigateWithinApp(page, "/circle");
+  await expect(page.getByTestId("circle-friend-qa-circle-free")).toContainText("Free-only Ash");
+  await expect(page.getByText("Owner-only Maple", { exact: true })).toHaveCount(0);
+  await navigateWithinApp(page, "/circle/qa-circle-second");
+  await expect(page.getByTestId("circle-friend-missing")).toBeVisible();
+  await expect(page.getByText("Owner-only Maple", { exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => window.__circleSameDocument)).toBe(true);
   expect(errors).toEqual([]);
 });

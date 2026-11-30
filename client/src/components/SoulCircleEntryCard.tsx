@@ -5,9 +5,14 @@ import { soulCircleApi } from "@/lib/soulCircleClient";
 
 /** People-page entry to Soul Circle, with an unread count when there is something new. */
 export default function SoulCircleEntryCard() {
-  const { data: user } = useQuery<{ id: string } | null>({ queryKey: ["/api/auth/user"] });
+  const account = useQuery<{ id: string } | null>({ queryKey: ["/api/auth/user"] });
+  const accountId = account.isError || account.isFetching ? null : account.data?.id ?? null;
+  return <SoulCircleEntryAccountView key={JSON.stringify(accountId)} accountId={accountId} />;
+}
+
+function SoulCircleEntryAccountView({ accountId }: { accountId: string | null }) {
   const [unread, setUnread] = useState(0);
-  const signedIn = Boolean(user);
+  const signedIn = Boolean(accountId);
 
   useEffect(() => {
     if (!signedIn) { setUnread(0); return; }
@@ -16,7 +21,7 @@ export default function SoulCircleEntryCard() {
       .then((result) => { if (!cancelled) setUnread(result.unread); })
       .catch(() => { if (!cancelled) setUnread(0); });
     return () => { cancelled = true; };
-  }, [signedIn]);
+  }, [accountId, signedIn]);
 
   return (
     <Link href="/circle" className="sc-panel sc-panel-gold sc-card-link mb-6 block p-5 text-[var(--sc-ivory)] no-underline" data-testid="people-soul-circle-entry">

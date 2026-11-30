@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import Navigation from "@/components/navigation";
 import { useActiveProfile } from "@/hooks/useActiveProfile";
 import { useProductAccess } from "@/hooks/useProductAccess";
@@ -35,6 +36,13 @@ function ChipRow({ chart, label, all = false }: { chart: SoulCircleChart | null 
 
 export default function SoulCircleFriendPage() {
   const { id = "" } = useParams<{ id: string }>();
+  const account = useQuery<{ id: string } | null>({ queryKey: ["/api/auth/user"], refetchOnMount: "always" });
+  const user = account.isError || account.isFetching ? null : account.data ?? null;
+  if (!user?.id || !id) return <div className="sc-app-shell"><Navigation /><main className="sc-page"><p role="status">{account.isFetching ? "Checking your account…" : "Connect your account to view this friend."}</p><Link href="/circle">Back to Soul Circle</Link></main></div>;
+  return <SoulCircleFriendAccountView key={JSON.stringify([user.id, id])} id={id} />;
+}
+
+function SoulCircleFriendAccountView({ id }: { id: string }) {
   const [, navigate] = useLocation();
   const { profile } = useActiveProfile();
   const { tier } = useProductAccess();
@@ -49,20 +57,33 @@ export default function SoulCircleFriendPage() {
   const [saved, setSaved] = useState<SoulCircleChart | null>(null);
   const [needsVerify, setNeedsVerify] = useState(false);
 
+  const requestVersion = useRef(0);
   const load = useCallback(async () => {
+    const version = ++requestVersion.current;
+    setFriend(null);
+    setSaved(null);
+    setMissing(false);
+    setError("");
     try {
       const loaded = await soulCircleApi.getFriend(id);
+      if (version !== requestVersion.current) return;
       setFriend(loaded);
       setFields(loaded.iShare?.fields ?? []);
       setDisplayName(loaded.myPreview?.displayName ?? "");
       setMissing(false);
+      setSaved(null);
     } catch (failure) {
+      if (version !== requestVersion.current) return;
+      setFriend(null);
+      setSaved(null);
+      setFields([]);
+      setDisplayName("");
       if (failure instanceof SoulCircleError && (failure.status === 404 || failure.code === "soul_circle_not_found")) setMissing(true);
       else setError(failure instanceof SoulCircleError ? failure.message : "This friend could not be loaded.");
     }
   }, [id]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); return () => { requestVersion.current++; }; }, [load]);
 
   // Comparison happens here, on this device, against this person's own saved chart.
   const comparison = useMemo(() => {
@@ -126,6 +147,7 @@ export default function SoulCircleFriendPage() {
           </p>
         ) : null}
 
+        <button type="button" onClick={() => void load()} className="sc-button-secondary mb-4" disabled={saving}>Refresh shared results</button>
         {friend ? (
           <div className="grid gap-5 lg:grid-cols-2">
             <section className="sc-panel p-5" aria-labelledby="circle-theirs-title" data-testid="circle-theirs">
@@ -133,7 +155,7 @@ export default function SoulCircleFriendPage() {
               {friend.theirChartStatus === "shared" ? (
                 <>
                   <ChipRow chart={friend.theirChart} label="Their shared signs" />
-                  <p className="mt-3 text-xs leading-5 text-[var(--sc-stone)]">Independently verified signs only. This updates on its own if they re-verify, and stops the moment they stop sharing.</p>
+                  <p className="mt-3 text-xs leading-5 text-[var(--sc-stone)]">Independently verified signs only. These are the results returned by the latest successful refresh. Sharing changes are checked by the server on the next request.</p>
                 </>
               ) : friend.theirChartStatus === "unavailable" ? (
                 <p className="mt-3 text-sm leading-6 text-[var(--sc-stone)]">They chose to share, but none of those signs are independently verified yet. Nothing is guessed in the meantime.</p>

@@ -1,5 +1,5 @@
 import PlanetaryDepthPanel from "./PlanetaryDepthPanel";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
   ArrowLeft,
@@ -171,6 +171,8 @@ export default function ClarityReadingExperience({ profileId, profileName, model
   const { tier } = useProductAccess();
   const deeperInterpretationUnlocked = tierAllowsCapability(tier, "interpretation_depth");
   const [depth, setDepth] = useState<ReadingDepth>("standard");
+  const [systemsOpen, setSystemsOpen] = useState(false);
+  const systemsId = useId();
   const effectiveDepth: ReadingDepth = depth === "deep" && !deeperInterpretationUnlocked ? "standard" : depth;
   const [fits, setFits] = useState<FitMap>(() => {
     if (typeof window === "undefined") return {};
@@ -232,9 +234,9 @@ export default function ClarityReadingExperience({ profileId, profileName, model
         )}
       </section>
 
-      <details className="group sc-panel mb-6 p-4 sm:p-6" data-testid="reading-systems-inspector">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg font-semibold text-[var(--sc-ivory)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-gold)]">Explore your systems and charts<ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0 text-[var(--sc-gold)] group-open:rotate-180" /></summary>
-        <div className="mt-4 space-y-4">
+      <section className="sc-panel mb-6 p-4 sm:p-6" data-testid="reading-systems-inspector">
+        <button type="button" aria-expanded={systemsOpen} aria-controls={systemsId} onClick={() => setSystemsOpen(open => !open)} className="flex w-full min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg text-left font-semibold text-[var(--sc-ivory)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-gold)]">Explore your systems and charts<ChevronDown aria-hidden="true" className={`h-5 w-5 shrink-0 text-[var(--sc-gold)] ${systemsOpen ? "rotate-180" : ""}`} /></button>
+        <div id={systemsId} hidden={!systemsOpen} className={systemsOpen ? "mt-4 space-y-4" : "hidden"}>
           <p className="text-sm leading-6 text-[var(--sc-stone)]">These are the admitted results for this saved profile. Calculations and symbolic interpretations are different kinds of information.</p>
           <div className="grid gap-3 sm:grid-cols-3" aria-label="Core system results">
             {[
@@ -278,7 +280,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
       {Boolean(model.planetaryReadings?.length) && !model.planetaryReadings?.some((reading) => reading.depth) && <PlanetaryDepthPanel />}
 
         </div>
-      </details>
+      </section>
 
       <section aria-label="Reading depth" className="mb-6 rounded-2xl border border-[var(--sc-line)] bg-white/[0.035] p-4">
         <p className="mb-3 text-sm font-semibold text-[var(--sc-ivory-soft)]">Choose how far to go</p>

@@ -37,7 +37,12 @@ function friendStatus(friend: SoulCircleFriend): string {
 }
 
 export default function SoulCirclePage() {
-  const { data: user, isLoading: userLoading } = useQuery<CurrentUser>({ queryKey: ["/api/auth/user"], refetchOnMount: true });
+  const account = useQuery<CurrentUser>({ queryKey: ["/api/auth/user"], refetchOnMount: "always" });
+  const user = account.isError || account.isFetching ? null : account.data ?? null;
+  return <SoulCircleAccountView key={JSON.stringify([user?.id ?? null, account.isFetching])} user={user} userLoading={account.isFetching} />;
+}
+
+function SoulCircleAccountView({ user, userLoading }: { user: CurrentUser; userLoading: boolean }) {
   const [friends, setFriends] = useState<SoulCircleFriend[] | null>(null);
   const [invites, setInvites] = useState<SoulCircleInviteRow[]>([]);
   const [updates, setUpdates] = useState<SoulCircleNotifications>({ unread: 0, items: [] });
@@ -64,6 +69,10 @@ export default function SoulCirclePage() {
     } catch (failure) {
       setError(failure instanceof SoulCircleError ? failure.message : "Soul Circle could not be loaded.");
       setFriends([]);
+      setInvites([]);
+      setUpdates({ unread: 0, items: [] });
+      setCreatedLink("");
+      setCopied(false);
     }
   }, []);
 
