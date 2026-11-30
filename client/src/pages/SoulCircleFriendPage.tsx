@@ -1,3 +1,5 @@
+import {RelationshipLens} from "@/components/RelationshipLens";
+import {AstralSeal} from "@/components/SoulAtlasInstruments";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -5,7 +7,7 @@ import Navigation from "@/components/navigation";
 import { useActiveProfile } from "@/hooks/useActiveProfile";
 import { useProductAccess } from "@/hooks/useProductAccess";
 import { tierAllowsCapability } from "@shared/product-access";
-import { circleRelationshipStory, compareFriendCharts } from "@/lib/friendChartCompatibility";
+import { CIRCLE_RELATIONSHIP_MODES, circleDailyReflection, circleLocalDate, circleRelationshipStory, compareFriendCharts, type CircleRelationshipMode } from "@/lib/friendChartCompatibility";
 import {
   BIG_THREE,
   EVERYTHING_VERIFIED,
@@ -50,6 +52,15 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
 
   const [friend, setFriend] = useState<SoulCircleFriend | null>(null);
   const [friends, setFriends] = useState<SoulCircleFriend[]>([]);
+  const [mode, setMode] = useState<CircleRelationshipMode>("friendship");
+  const [today, setToday] = useState(()=>circleLocalDate(new Date()));
+  useEffect(()=>{
+    const update=()=>setToday(circleLocalDate(new Date()));
+    const timer=window.setInterval(update,60000);
+    window.addEventListener("focus",update);
+    document.addEventListener("visibilitychange",update);
+    return ()=>{window.clearInterval(timer);window.removeEventListener("focus",update);document.removeEventListener("visibilitychange",update);};
+  },[]);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState("");
   const [fields, setFields] = useState<SoulCircleField[]>([]);
@@ -122,7 +133,9 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
   const identityHref = (profile as any)?.id ? `/profile/${(profile as any).id}` : "/create";
   const visiblePerspectives = comparison.result ? (deeperUnlocked ? comparison.result.friendshipPerspectives : comparison.result.friendshipPerspectives.slice(0, 1)) : [];
   const visibleMoments = comparison.result ? (deeperUnlocked ? comparison.result.conversationMoments : comparison.result.conversationMoments.slice(0, 2)) : [];
-  const story = circleRelationshipStory(comparison.result ? (deeperUnlocked ? comparison.result.friendshipMatches : comparison.result.friendshipMatches.slice(0, 1)) : []);
+  const admittedMatches = comparison.result ? (deeperUnlocked ? comparison.result.friendshipMatches : comparison.result.friendshipMatches.slice(0, 1)) : [];
+  const story = circleRelationshipStory(admittedMatches, mode);
+  const daily = circleDailyReflection(admittedMatches,mode,today);
   const currentIndex = friends.findIndex(row => row.id === id);
   const previous = currentIndex > 0 ? friends[currentIndex - 1] : undefined;
   const next = currentIndex >= 0 ? friends[currentIndex + 1] : undefined;
@@ -143,14 +156,14 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
       <Navigation />
       <main className="sc-page">
         <Link href="/circle" className="text-sm text-[var(--sc-gold-bright)] no-underline">← Soul Circle</Link>
-        {friends.length > 0 && <nav aria-label="Switch friends" className="sc-panel mt-4 p-3" data-testid="circle-friend-switcher">
+        {friends.length > 0 && <nav aria-label="Switch friends" className="sc-panel scr-friend-switcher mt-4 p-3" data-testid="circle-friend-switcher">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold text-[var(--sc-ivory)]">Your people</h2><span className="text-xs text-[var(--sc-stone)]">{currentIndex+1} of {friends.length}</span></div>
           <ul className="mt-2 max-h-44 space-y-1 overflow-y-auto overscroll-contain" aria-label="Friends in your circle">
             {friends.map(row=><li key={row.id}><Link href={`/circle/${encodeURIComponent(row.id)}`} aria-current={row.id===id?"page":undefined} data-testid={`circle-switch-friend-${row.id}`} className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-gold)] ${row.id===id?"border border-[var(--sc-line-gold)] bg-white/10":"border border-transparent"}`}><span className="flex min-w-0 flex-1 flex-col"><strong className="break-words text-sm text-[var(--sc-ivory)]">{row.displayName}</strong><span className="text-xs text-[var(--sc-stone)]">{row.theirChartStatus==="shared"?"Shared results available":row.theirChartStatus==="unavailable"?"Awaiting verification":"Private"}</span></span>{row.id===id&&<span className="text-xs text-[var(--sc-gold-bright)]">Selected</span>}</Link></li>)}
           </ul>
           <div className="mt-2 flex flex-wrap justify-between gap-2">{previous&&<Link href={`/circle/${encodeURIComponent(previous.id)}`} className="sc-button-secondary inline-flex min-h-11">← Previous friend</Link>}{next&&<Link href={`/circle/${encodeURIComponent(next.id)}`} className="sc-button-secondary ml-auto inline-flex min-h-11">Next friend →</Link>}</div>
         </nav>}
-        <header className="pb-6 pt-3">
+        <header className="sca-stage my-4 border border-[var(--sc-line-gold)] p-6 sm:p-9"><AstralSeal kind="connection"/>
           <p className="sc-eyebrow">You &amp; your friend</p>
           <h1 className="mt-3 font-serif text-[clamp(2rem,6vw,3.5rem)] leading-[1.02] text-[var(--sc-ivory)]" data-testid="circle-friend-name">{friend?.displayName ?? "Loading…"}</h1>
         </header>
@@ -167,6 +180,10 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
             <section className="sc-panel p-5 lg:col-span-2" aria-labelledby="circle-compare-title" data-testid="circle-compare">
               <p className="sc-eyebrow">Compared on your device</p>
               <h2 id="circle-compare-title" className="mt-2 font-serif text-2xl text-[var(--sc-ivory)]">You &amp; {friend.displayName}</h2>
+              <fieldset className="mt-4 min-w-0" data-testid="circle-relationship-mode"><legend className="text-sm font-semibold text-[var(--sc-ivory)]">Choose a relationship perspective</legend>
+                <div className="mt-2 flex flex-wrap gap-2">{CIRCLE_RELATIONSHIP_MODES.map(value=><label key={value} className="scr-mode inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-[var(--sc-line)] px-3 py-2 text-sm"><input type="radio" name="circle-relationship-perspective" value={value} checked={mode===value} onChange={()=>setMode(value)} className="accent-[var(--sc-gold)]" />{value==="friendship"?"Friendship":value==="romantic"?"Romantic":"Family"}</label>)}</div>
+                <p className="mt-2 text-xs text-[var(--sc-stone)]">This changes only your private reflection, not the relationship status, shared information or access permissions.</p>
+              </fieldset>
               {comparison.result ? (
                 <>
                   {story&&<div className="mt-4 space-y-4" data-testid="circle-relationship-story">
@@ -174,12 +191,14 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
                     <div><h3 className="font-semibold text-[var(--sc-ivory)]">Where you may clash</h3><p className="mt-1 text-base leading-7 text-[var(--sc-ivory-soft)]">{story.friction}</p></div>
                     <div className="rounded-xl border border-[var(--sc-line-gold)] p-4"><h3 className="font-semibold text-[var(--sc-gold-bright)]">Try this together</h3><p className="mt-1 text-sm leading-6 text-[var(--sc-ivory-soft)]">{story.action}</p></div>
                   </div>}
+                  <RelationshipLens matches={admittedMatches} mode={mode}/>
+                  {daily&&<section className="scr-daily mt-5 rounded-xl border border-[var(--sc-line)] p-4" aria-label="Today’s relationship practice" data-testid="circle-daily-reflection"><p className="sc-eyebrow"><time dateTime={daily.date}>{daily.date}</time> · {daily.focus}</p><h3 className="mt-2 font-serif text-xl text-[var(--sc-ivory)]">Today’s relationship practice</h3><p className="mt-2 text-sm leading-6 text-[var(--sc-ivory-soft)]">{daily.reflection}</p><p className="mt-2 text-sm font-semibold leading-6 text-[var(--sc-gold-bright)]">{daily.action}</p><details className="mt-2"><summary className="min-h-11 cursor-pointer text-sm">Why this theme?</summary><p className="text-xs leading-5 text-[var(--sc-stone)]">{daily.basis.label}: You — {daily.basis.yours}; them — {daily.basis.theirs}. This rotates existing shared chart themes by your local calendar date, not current planetary transits or a prediction.</p></details></section>}
                   <div className="mt-3 flex flex-wrap gap-2">
                     <span className="sc-trust-chip">Evidence: {comparison.result.friendshipCoverage.matched}/4 friendship placements on both charts</span>
                     <span className="sc-trust-chip">Symbolic comparison, not a relationship rating</span>
                   </div>
                   <details className="mt-4"><summary className="min-h-11 cursor-pointer font-semibold text-[var(--sc-gold-bright)]">Explore your shared chart details</summary>
-                  {story&&<ul className="mt-2 space-y-1 text-sm text-[var(--sc-stone)]">{story.basis.map(row=><li key={row.key}>{row.label}: You — {row.yours}; them — {row.theirs}</li>)}</ul>}
+                  {story&&<div className="mt-2" data-testid="circle-chart-pair"><p className="text-xs text-[var(--sc-stone)]">Side-by-side shared signs only. Exact inter-chart aspects are not calculated.</p><dl className="mt-3 space-y-2">{story.basis.map(row=><div key={row.key} className="rounded-lg border border-[var(--sc-line)] p-3"><dt className="text-sm font-semibold">{row.label}</dt><dd className="mt-2 grid grid-cols-2 gap-2 text-sm"><span className="min-w-0 break-words">You: {row.yours}</span><span className="min-w-0 break-words">Them: {row.theirs}</span></dd></div>)}</dl></div>}
                   <div className="mt-4 grid gap-3 md:grid-cols-2">
                     {visiblePerspectives.map((item) => (
                       <article key={item.key} className="rounded-xl border border-white/10 bg-black/15 p-4">
@@ -195,7 +214,7 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
                   </details>
                   {visibleMoments.length > 0 ? (
                     <div className="mt-5" data-testid="circle-conversation-lab">
-                      <h3 className="font-serif text-xl text-[var(--sc-ivory)]">Conversation Lab: a reading worth talking about</h3>
+                      <h3 className="font-serif text-xl text-[var(--sc-ivory)]">Conversation Lab: general shared-chart questions</h3>
                       <div className="mt-3 grid gap-3 md:grid-cols-2">
                         {visibleMoments.map((moment) => (
                           <article key={moment.key} className="rounded-xl border border-white/10 bg-black/15 p-4">
