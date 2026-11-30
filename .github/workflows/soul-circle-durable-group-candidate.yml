@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - "server/lib/soul-circle-group-*.ts"
+      - "server/routes/soul-circle-group-candidate.ts"
       - "governance/candidates/soul-circle-group-v1.sql"
       - "tests/soul-circle-group-postgres.test.ts"
       - ".github/workflows/soul-circle-durable-group-candidate.yml"
