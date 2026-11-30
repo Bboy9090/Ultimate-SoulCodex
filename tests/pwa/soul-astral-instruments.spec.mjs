@@ -13,7 +13,7 @@ test("evidence selection and calendar exploration expose only supplied values",a
  await journey.getByRole("button",{name:"Next chapter"}).click();
  await expect(journey.getByRole("heading",{name:"Gift content fixture"})).toBeVisible();
  await expect(journey.getByRole("heading",{name:"Pattern content fixture"})).toHaveCount(0);
- await journey.getByRole("button",{name:"Next chapter"}).isDisabled().then(value=>expect(value).toBe(true));
+ await expect(journey.getByRole("button",{name:"Next chapter"})).toBeDisabled();
  await journey.getByRole("button",{name:"Previous chapter"}).click();
  await expect(journey.getByRole("heading",{name:"Pattern content fixture"})).toBeVisible();
  const atlas=page.getByRole("region",{name:"Interactive evidence constellation"});
@@ -29,6 +29,14 @@ test("evidence selection and calendar exploration expose only supplied values",a
  await expect(calendar.getByText("Personal Month 5",{exact:true})).toBeVisible();
  await calendar.getByRole("button",{name:"Return to current month"}).click();
  await expect(calendar.getByRole("heading",{name:"Fixture phase 11"})).toBeVisible();
+ const map=page.getByRole("region",{name:"Circle constellation map"});
+ await expect(map.getByRole("button")).toHaveCount(12);
+ const bounds=await map.locator(".scj-node").evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}}));
+ for(const r of bounds)expect(r.w>=44&&r.h>=44).toBe(true);
+ // Circular targets must not overlap: center distance at least sum of radii.
+ for(let i=0;i<bounds.length;i++)for(let j=i+1;j<bounds.length;j++){const a=bounds[i],b=bounds[j];expect(Math.hypot(a.x+a.w/2-b.x-b.w/2,a.y+a.h/2-b.y-b.h/2)).toBeGreaterThanOrEqual((a.w+b.w)/2-.5);}
+ await map.getByRole("button",{name:"Select connection 11 on map"}).click();
+ await expect(map.getByRole("button",{name:"Select connection 11 on map"})).toHaveAttribute("aria-pressed","true");
  await page.emulateMedia({reducedMotion:"reduce"});
  expect(await page.locator(".sca-seal-turn").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
  expect(await page.locator(".scj-scene").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");

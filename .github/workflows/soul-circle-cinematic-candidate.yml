@@ -5,6 +5,8 @@ on:
       - "client/src/components/SoulCircle*Candidate.tsx"
       - "client/src/lib/soulCircleGroup*Candidate.ts"
       - "client/src/theme/soul-circle-cinematic-candidate.css"
+      - "client/src/components/SoulJourneyNavigator.tsx"
+      - "client/src/theme/soul-astral-instruments.css"
       - "client/src/index.css"
       - "tests/pwa/soul-circle-cinematic*"
       - ".github/workflows/soul-circle-cinematic-candidate.yml"

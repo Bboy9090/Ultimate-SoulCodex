@@ -4,6 +4,7 @@ test("cinematic circle interaction, theme filtering, consent refresh and reduced
  const errors=[];page.on("pageerror",e=>errors.push(e.message));
  await page.setContent('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#07060b"><div id="candidate-root"></div></body></html>');
  await page.addStyleTag({path:"client/src/theme/soul-circle-cinematic-candidate.css"});
+ await page.addStyleTag({path:"client/src/theme/soul-astral-instruments.css"});
  await page.addScriptTag({path:process.env.SOUL_CIRCLE_CANDIDATE_BUNDLE});
  await page.getByRole("button",{name:/Friends circle 1/}).click();
  await expect(page.getByRole("heading",{name:"How your circle may connect"})).toBeVisible();
