@@ -1,3 +1,4 @@
+import {AstralSeal} from "@/components/SoulAtlasInstruments";
 import { useCallback, useEffect, useState } from "react";
 import PhoneAlertsCard from "@/components/PhoneAlertsCard";
 import { useQuery } from "@tanstack/react-query";
@@ -116,7 +117,7 @@ function SoulCircleAccountView({ user, userLoading }: { user: CurrentUser; userL
     <div className="sc-app-shell">
       <Navigation />
       <main className="sc-page">
-        <header className="max-w-3xl pb-8 pt-4">
+        <header className="sca-stage mb-6 max-w-4xl border border-[var(--sc-line-gold)] p-6 sm:p-9"><AstralSeal kind="connection"/>
           <p className="sc-eyebrow">Soul Circle</p>
           <h1 className="mt-4 font-serif text-[clamp(2.4rem,7vw,4.5rem)] font-medium leading-[1] tracking-[-.03em] text-[var(--sc-ivory)]">
             Your people, already on Soul Codex.
