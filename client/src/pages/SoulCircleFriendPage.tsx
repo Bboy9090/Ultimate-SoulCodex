@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import Navigation from "@/components/navigation";
@@ -57,15 +57,23 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
   const [saved, setSaved] = useState<SoulCircleChart | null>(null);
   const [needsVerify, setNeedsVerify] = useState(false);
 
+  const requestVersion = useRef(0);
   const load = useCallback(async () => {
+    const version = ++requestVersion.current;
+    setFriend(null);
+    setSaved(null);
+    setMissing(false);
+    setError("");
     try {
       const loaded = await soulCircleApi.getFriend(id);
+      if (version !== requestVersion.current) return;
       setFriend(loaded);
       setFields(loaded.iShare?.fields ?? []);
       setDisplayName(loaded.myPreview?.displayName ?? "");
       setMissing(false);
       setSaved(null);
     } catch (failure) {
+      if (version !== requestVersion.current) return;
       setFriend(null);
       setSaved(null);
       setFields([]);
@@ -75,7 +83,7 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
     }
   }, [id]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); return () => { requestVersion.current++; }; }, [load]);
 
   // Comparison happens here, on this device, against this person's own saved chart.
   const comparison = useMemo(() => {
@@ -139,6 +147,7 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
           </p>
         ) : null}
 
+        <button type="button" onClick={() => void load()} className="sc-button-secondary mb-4" disabled={saving}>Refresh shared results</button>
         {friend ? (
           <div className="grid gap-5 lg:grid-cols-2">
             <section className="sc-panel p-5" aria-labelledby="circle-theirs-title" data-testid="circle-theirs">

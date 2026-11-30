@@ -1,0 +1,30 @@
+name: I Ching Candidate Reference Qualification
+on:
+  pull_request:
+    paths:
+      - "packages/astrology/iching-consultation-candidate.ts"
+      - "tests/iching-consultation-candidate.test.ts"
+      - "shared/system-registry.ts"
+      - ".github/workflows/iching-candidate-reference.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference-vectors:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Check exact candidate
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: npm ci --ignore-scripts
+      - name: Isolated typecheck
+        run: ./node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target ES2022 --module nodenext --moduleResolution nodenext packages/astrology/iching-consultation-candidate.ts
+      - name: Reference and exhaustive transition checks
+        run: node --import tsx --test tests/iching-consultation-candidate.test.ts

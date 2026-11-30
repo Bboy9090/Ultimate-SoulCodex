@@ -244,3 +244,47 @@ test("rendered Plus does not cross logout and Free-account login in the same app
   expect(await page.evaluate(() => window.__scIsolationRun)).toBe("same-document");
   expect(errors).toEqual([]);
 });
+
+
+test("Soul Circle hides previous friend and account results, including revocation and in-flight navigation", async ({ page }) => {
+  test.skip(process.env.SOUL_CODEX_TEST_PARTIAL_CHART !== "1", "Requires isolated HTTP identities and private-view fixtures.");
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await createProfile(page);
+  await page.request.post("/__test/owner-access");
+  await page.goto("/circle", { waitUntil: "domcontentloaded" });
+  await expect(page.getByTestId("circle-friend-qa-circle-first")).toContainText("Owner-only Cedar");
+  await page.evaluate(() => { window.__circleSameDocument = true; });
+  await page.getByTestId("circle-friend-qa-circle-first").click();
+  await expect(page.getByTestId("circle-friend-name")).toHaveText("Owner-only Cedar");
+  await expect(page.getByTestId("circle-theirs")).toContainText("Virgo");
+  await navigateWithinApp(page, "/circle/qa-circle-second");
+  await expect(page.getByText("Owner-only Cedar", { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId("circle-friend-name")).toHaveText("Owner-only Maple");
+  await expect(page.getByTestId("circle-theirs")).toContainText("Gemini");
+  await navigateWithinApp(page, "/circle/qa-circle-first");
+  await expect(page.getByTestId("circle-friend-name")).toHaveText("Owner-only Cedar");
+  await page.request.post("/__test/circle-revoked");
+  await page.getByRole("button", { name: "Refresh shared results", exact: true }).click();
+  await expect(page.getByTestId("circle-friend-missing")).toBeVisible();
+  await expect(page.getByText("Owner-only Cedar", { exact: true })).toHaveCount(0);
+  await navigateWithinApp(page, "/settings");
+  await page.getByTestId("button-logout").click();
+  await navigateWithinApp(page, "/circle");
+  await expect(page.getByTestId("circle-signed-out")).toBeVisible();
+  await expect(page.getByText("Owner-only Maple", { exact: true })).toHaveCount(0);
+  await navigateWithinApp(page, "/settings");
+  const form = page.getByTestId("email-account-auth");
+  await form.getByLabel("Email", { exact: true }).fill("free@example.invalid");
+  await form.getByLabel("Password", { exact: true }).fill("test-fixture-only-password");
+  await form.getByRole("button", { name: "Sign in with email", exact: true }).click();
+  await expect(page.getByText("test-free-account", { exact: true })).toBeVisible();
+  await navigateWithinApp(page, "/circle");
+  await expect(page.getByTestId("circle-friend-qa-circle-free")).toContainText("Free-only Ash");
+  await expect(page.getByText("Owner-only Maple", { exact: true })).toHaveCount(0);
+  await navigateWithinApp(page, "/circle/qa-circle-second");
+  await expect(page.getByTestId("circle-friend-missing")).toBeVisible();
+  await expect(page.getByText("Owner-only Maple", { exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => window.__circleSameDocument)).toBe(true);
+  expect(errors).toEqual([]);
+});
