@@ -1,0 +1,168 @@
+import { randomUUID } from "node:crypto";
+import type { Profile } from "@shared/schema";
+import { hashSoulCircleInviteToken, newSoulCircleInviteToken, SOUL_CIRCLE_INVITE_TTL_MS, SOUL_CIRCLE_SHARE_TTL_MS } from "./soul-circle";
+import { parseGroupSelection, projectGroupViewCandidate, type GroupSnapshot, type GroupGrant } from "./soul-circle-group-consent-candidate";
+
+type QueryResult<T>={rows:T[];rowCount:number|null};
+type Connection={query<T=Record<string,unknown>>(sql:string,params?:unknown[]):Promise<QueryResult<T>>;release():void};
+type Pool={connect():Promise<Connection>};
+type GroupKind="friends"|"partners"|"family";
+type GroupRow={id:string;creatorId:string;kind:GroupKind;revision:number};
+type Member={userId:string;memberRef:string};
+type Link={id:string;low:string;high:string;status:string};
+const idOk=(x:unknown):x is string=>typeof x==="string"&&x.length>0&&x.length<=128&&x.trim()===x;
+const uuid=(x:unknown):x is string=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
+const MAX_MEMBERS=12;
+
+/** Candidate-only repository. All actor IDs must come from authenticated server sessions.
+ * No routes, migration automation or production storage registration.
+ * Lock order: group row, then relevant existing friendship rows, then grant rows.
+ * Reads and writes serialize on the group row. A concurrent read may precede
+ * revocation; only a subsequent successful read is guaranteed to exclude it.
+ */
+export class DurableSoulCircleGroupCandidate {
+  constructor(private pool:Pool,private clock:()=>Date=()=>new Date()){}
+  private async tx<T>(fn:(c:Connection)=>Promise<T>):Promise<T>{
+    const c=await this.pool.connect();
+    try{
+      await c.query("BEGIN");
+      const result=await fn(c);
+      await c.query("COMMIT");
+      return result;
+    }catch(error){
+      try{await c.query("ROLLBACK");}catch{/* original error wins */}
+      throw error;
+    }finally{c.release();}
+  }
+  private now(){
+    const at=this.clock();
+    if(!(at instanceof Date)||!Number.isFinite(at.getTime()))throw new Error("Invalid group clock");
+    return at;
+  }
+  private async locked(c:Connection,id:string):Promise<GroupRow|undefined>{
+    return (await c.query<GroupRow>('SELECT id,creator_id AS "creatorId",kind,revision FROM soul_circle_groups WHERE id=$1 FOR UPDATE',[id])).rows[0];
+  }
+  private async members(c:Connection,id:string){
+    return (await c.query<Member>('SELECT user_id AS "userId",member_ref AS "memberRef" FROM soul_circle_group_members WHERE group_id=$1 ORDER BY member_ref',[id])).rows;
+  }
+  private async friendship(c:Connection,id:string):Promise<Link|undefined>{
+    return (await c.query<Link>('SELECT id,user_low_id AS low,user_high_id AS high,status FROM soul_circle_links WHERE id=$1 FOR SHARE',[id])).rows[0];
+  }
+  private async groupLinks(c:Connection,ids:string[]){
+    return (await c.query<Link>('SELECT id,user_low_id AS low,user_high_id AS high,status FROM soul_circle_links WHERE user_low_id=ANY($1::varchar[]) AND user_high_id=ANY($1::varchar[]) ORDER BY id FOR SHARE',[ids])).rows;
+  }
+  private blocked(links:Link[],a:string,b:string){
+    return links.some(l=>l.status==="blocked"&&((l.low===a&&l.high===b)||(l.low===b&&l.high===a)));
+  }
+  async create(actor:string,kind:GroupKind){
+    if(!idOk(actor)||!["friends","partners","family"].includes(kind))return null;
+    return this.tx(async c=>{
+      // Serialize creation by this account to enforce the group cap.
+      if(!(await c.query("SELECT id FROM users WHERE id=$1 FOR UPDATE",[actor])).rows.length)return null;
+      if((await c.query("SELECT id FROM soul_circle_groups WHERE creator_id=$1 LIMIT 10",[actor])).rows.length>=10)return null;
+      const id=randomUUID(),memberRef=randomUUID();
+      await c.query("INSERT INTO soul_circle_groups(id,creator_id,kind) VALUES($1,$2,$3)",[id,actor,kind]);
+      await c.query("INSERT INTO soul_circle_group_members(group_id,user_id,member_ref) VALUES($1,$2,$3)",[id,actor,memberRef]);
+      return {id,memberRef,revision:1};
+    });
+  }
+  async invite(actor:string,groupId:string,friendshipId:string){
+    if(!idOk(actor)||!uuid(groupId)||!idOk(friendshipId))return null;
+    return this.tx(async c=>{
+      const g=await this.locked(c,groupId);
+      if(!g||g.creatorId!==actor)return null;
+      const m=await this.members(c,groupId);
+      if(m.length>=MAX_MEMBERS||!m.some(x=>x.userId===actor))return null;
+      const link=await this.friendship(c,friendshipId);
+      const target=link?.status==="active"?(link.low===actor?link.high:link.high===actor?link.low:null):null;
+      if(!target||m.some(x=>x.userId===target))return null;
+      const at=this.now();
+      await c.query("DELETE FROM soul_circle_group_invites WHERE group_id=$1 AND expires_at<=$2",[groupId,at]);
+      const outstanding=(await c.query("SELECT target_id FROM soul_circle_group_invites WHERE group_id=$1",[groupId])).rows.length;
+      const existing=(await c.query("SELECT target_id FROM soul_circle_group_invites WHERE group_id=$1 AND target_id=$2",[groupId,target])).rows.length;
+      if(m.length+outstanding-existing>=MAX_MEMBERS)return null;
+      const token=newSoulCircleInviteToken(),expiresAt=new Date(at.getTime()+SOUL_CIRCLE_INVITE_TTL_MS);
+      await c.query("INSERT INTO soul_circle_group_invites(group_id,target_id,token_hash,friendship_id,expires_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT(group_id,target_id) DO UPDATE SET token_hash=excluded.token_hash,friendship_id=excluded.friendship_id,expires_at=excluded.expires_at",[groupId,target,hashSoulCircleInviteToken(token),friendshipId,expiresAt]);
+      return {groupId,token,expiresAt};
+    });
+  }
+  async accept(actor:string,groupId:string,token:string){
+    if(!idOk(actor)||!uuid(groupId)||typeof token!=="string"||!/^[A-Za-z0-9_-]{32,96}$/.test(token))return null;
+    return this.tx(async c=>{
+      const g=await this.locked(c,groupId);
+      if(!g||g.creatorId===actor)return null;
+      const m=await this.members(c,groupId);
+      if(m.length>=MAX_MEMBERS||m.some(x=>x.userId===actor))return null;
+      const invite=(await c.query<{friendshipId:string;expiresAt:Date}>('SELECT friendship_id AS "friendshipId",expires_at AS "expiresAt" FROM soul_circle_group_invites WHERE group_id=$1 AND target_id=$2 AND token_hash=$3',[groupId,actor,hashSoulCircleInviteToken(token)])).rows[0];
+      if(!invite||invite.expiresAt.getTime()<=this.now().getTime())return null;
+      const link=await this.friendship(c,invite.friendshipId);
+      if(!link||link.status!=="active"||!((link.low===actor&&link.high===g.creatorId)||(link.high===actor&&link.low===g.creatorId)))return null;
+      const memberRef=randomUUID();
+      await c.query("INSERT INTO soul_circle_group_members(group_id,user_id,member_ref) VALUES($1,$2,$3)",[groupId,actor,memberRef]);
+      await c.query("DELETE FROM soul_circle_group_invites WHERE group_id=$1 AND target_id=$2",[groupId,actor]);
+      return {id:groupId,memberRef,revision:g.revision+1};
+    });
+  }
+  async cancelInvite(actor:string,groupId:string,token:string){
+    if(!idOk(actor)||!uuid(groupId)||typeof token!=="string"||!/^[A-Za-z0-9_-]{32,96}$/.test(token))return false;
+    return this.tx(async c=>{
+      const g=await this.locked(c,groupId);if(!g||g.creatorId!==actor)return false;
+      return (await c.query("DELETE FROM soul_circle_group_invites WHERE group_id=$1 AND token_hash=$2",[groupId,hashSoulCircleInviteToken(token)])).rowCount===1;
+    });
+  }
+  async setShare(actor:string,groupId:string,revision:number,audienceRefs:string[],rawSelection:unknown){
+    const selection=parseGroupSelection(rawSelection);
+    if(!idOk(actor)||!uuid(groupId)||!Number.isSafeInteger(revision)||!selection||!Array.isArray(audienceRefs)||!audienceRefs.length||audienceRefs.length>=MAX_MEMBERS||Array.from(audienceRefs).some(x=>!uuid(x))||new Set(audienceRefs).size!==audienceRefs.length)return false;
+    return this.tx(async c=>{
+      const g=await this.locked(c,groupId);
+      if(!g||g.revision!==revision)return false;
+      const members=await this.members(c,groupId);
+      if(!members.some(m=>m.userId===actor))return false;
+      const targets=members.filter(m=>audienceRefs.includes(m.memberRef));
+      if(targets.length!==audienceRefs.length||targets.some(m=>m.userId===actor))return false;
+      const links=await this.groupLinks(c,members.map(x=>x.userId));
+      if(targets.some(m=>this.blocked(links,actor,m.userId)))return false;
+      const at=this.now(),expires=new Date(at.getTime()+SOUL_CIRCLE_SHARE_TTL_MS);
+      await c.query("DELETE FROM soul_circle_group_grants WHERE group_id=$1 AND subject_id=$2",[groupId,actor]);
+      await c.query("INSERT INTO soul_circle_group_grants(group_id,subject_id,revision,selection,issued_at,expires_at) VALUES($1,$2,$3,$4::jsonb,$5,$6)",[groupId,actor,revision,JSON.stringify(selection),at,expires]);
+      for(const target of targets)await c.query("INSERT INTO soul_circle_group_audiences(group_id,subject_id,audience_id) VALUES($1,$2,$3)",[groupId,actor,target.userId]);
+      return true;
+    });
+  }
+  async revoke(actor:string,groupId:string){
+    if(!idOk(actor)||!uuid(groupId))return false;
+    return this.tx(async c=>{
+      if(!await this.locked(c,groupId)||!(await this.members(c,groupId)).some(x=>x.userId===actor))return false;
+      await c.query("DELETE FROM soul_circle_group_grants WHERE group_id=$1 AND subject_id=$2",[groupId,actor]);
+      return true;
+    });
+  }
+  async leave(actor:string,groupId:string){
+    if(!idOk(actor)||!uuid(groupId))return false;
+    return this.tx(async c=>{
+      const g=await this.locked(c,groupId);if(!g||!(await this.members(c,groupId)).some(x=>x.userId===actor))return false;
+      if(g.creatorId===actor)await c.query("DELETE FROM soul_circle_groups WHERE id=$1",[groupId]);
+      else await c.query("DELETE FROM soul_circle_group_members WHERE group_id=$1 AND user_id=$2",[groupId,actor]);
+      return true;
+    });
+  }
+  async view(actor:string,groupId:string){
+    if(!idOk(actor)||!uuid(groupId))return null;
+    return this.tx(async c=>{
+      const g=await this.locked(c,groupId);if(!g)return null;
+      const members=await this.members(c,groupId),self=members.find(m=>m.userId===actor);
+      if(!self||members.length>MAX_MEMBERS)return null;
+      const links=await this.groupLinks(c,members.map(m=>m.userId));
+      const grants=(await c.query<GroupGrant>('SELECT group_id AS "groupId",subject_id AS "subjectId",revision,selection,issued_at AS "issuedAt",expires_at AS "expiresAt",NULL AS "revokedAt",ARRAY(SELECT audience_id FROM soul_circle_group_audiences a WHERE a.group_id=s.group_id AND a.subject_id=s.subject_id ORDER BY audience_id) AS "audienceIds" FROM soul_circle_group_grants s WHERE group_id=$1',[groupId])).rows;
+      const snapshot:GroupSnapshot={id:groupId,revision:g.revision,status:"active",members:members.map(m=>({...m,status:"active"})),grants,blocks:links.filter(l=>l.status==="blocked").map(l=>({blockerId:l.low,blockedId:l.high}))};
+      const shares=members.length===1?[]:await projectGroupViewCandidate(snapshot,actor,this.now(),async userId=>{
+        // Only read the fields needed by the consented projection; duplicate
+        // server profiles are ambiguous and must not be chosen arbitrarily.
+        const rows=(await c.query<Profile>('SELECT id,user_id AS "userId",birth_date AS "birthDate",birth_time AS "birthTime",timezone,latitude,longitude,astrology_data AS "astrologyData" FROM soul_profiles WHERE user_id=$1 LIMIT 2 FOR SHARE',[userId])).rows;
+        return rows.length===1?rows[0]:undefined;
+      });
+      if(shares===null)return null;
+      return {id:groupId,kind:g.kind,revision:g.revision,myMemberRef:self.memberRef,eligibleAudienceRefs:members.filter(m=>m.userId!==actor&&!this.blocked(links,actor,m.userId)).map(m=>m.memberRef),shares};
+    });
+  }
+}

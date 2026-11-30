@@ -4,7 +4,8 @@
     "server/index.ts",
     "shared/**/*.ts",
     "vite.config.ts",
-    "server/lib/soul-circle-group-consent-candidate.ts"
+    "server/lib/soul-circle-group-consent-candidate.ts",
+    "server/lib/soul-circle-group-postgres-candidate.ts"
   ],
   "exclude": [
     "node_modules",
