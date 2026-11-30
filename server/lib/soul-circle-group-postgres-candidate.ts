@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Profile } from "@shared/schema";
-import { hashSoulCircleInviteToken, newSoulCircleInviteToken, SOUL_CIRCLE_INVITE_TTL_MS, SOUL_CIRCLE_SHARE_TTL_MS } from "./soul-circle";
+import { hashSoulCircleInviteToken, newSoulCircleInviteToken, projectSharedChart, SOUL_CIRCLE_INVITE_TTL_MS, SOUL_CIRCLE_SHARE_TTL_MS } from "./soul-circle";
 import { parseGroupSelection, projectGroupViewCandidate, type GroupSnapshot, type GroupGrant } from "./soul-circle-group-consent-candidate";
 
 type QueryResult<T>={rows:T[];rowCount:number|null};
@@ -111,18 +111,38 @@ export class DurableSoulCircleGroupCandidate {
       return (await c.query("DELETE FROM soul_circle_group_invites WHERE group_id=$1 AND token_hash=$2",[groupId,hashSoulCircleInviteToken(token)])).rowCount===1;
     });
   }
+  private async selectedAudience(c:Connection,actor:string,groupId:string,revision:number,audienceRefs:string[]){
+    const g=await this.locked(c,groupId);
+    if(!g||g.revision!==revision)return null;
+    const members=await this.members(c,groupId);
+    if(!members.some(m=>m.userId===actor))return null;
+    const targets=members.filter(m=>audienceRefs.includes(m.memberRef));
+    if(targets.length!==audienceRefs.length||targets.some(m=>m.userId===actor))return null;
+    const links=await this.groupLinks(c,members.map(x=>x.userId));
+    if(targets.some(m=>this.blocked(links,actor,m.userId)))return null;
+    return targets;
+  }
+  private async uniqueProfile(c:Connection,userId:string):Promise<Profile|undefined>{
+    const rows=(await c.query<Profile>('SELECT id,user_id AS "userId",birth_date AS "birthDate",birth_time AS "birthTime",timezone,latitude,longitude,astrology_data AS "astrologyData" FROM soul_profiles WHERE user_id=$1 LIMIT 2 FOR SHARE',[userId])).rows;
+    return rows.length===1?rows[0]:undefined;
+  }
+  /** Same audience checks and projection used by committed sharing. Preview never writes a grant. */
+  async previewShare(actor:string,groupId:string,revision:number,audienceRefs:string[],rawSelection:unknown){
+    const selection=parseGroupSelection(rawSelection);
+    if(!idOk(actor)||!uuid(groupId)||!Number.isSafeInteger(revision)||!selection||!Array.isArray(audienceRefs)||!audienceRefs.length||audienceRefs.length>=MAX_MEMBERS||Array.from(audienceRefs).some(x=>!uuid(x))||new Set(audienceRefs).size!==audienceRefs.length)return null;
+    return this.tx(async c=>{
+      const targets=await this.selectedAudience(c,actor,groupId,revision,audienceRefs);
+      if(!targets)return null;
+      const fields=projectSharedChart(await this.uniqueProfile(c,actor),selection)??{};
+      return {revision,audienceRefs:targets.map(m=>m.memberRef),fields,unavailableFields:selection.fields.filter(key=>!Object.hasOwn(fields,key))};
+    });
+  }
   async setShare(actor:string,groupId:string,revision:number,audienceRefs:string[],rawSelection:unknown){
     const selection=parseGroupSelection(rawSelection);
     if(!idOk(actor)||!uuid(groupId)||!Number.isSafeInteger(revision)||!selection||!Array.isArray(audienceRefs)||!audienceRefs.length||audienceRefs.length>=MAX_MEMBERS||Array.from(audienceRefs).some(x=>!uuid(x))||new Set(audienceRefs).size!==audienceRefs.length)return false;
     return this.tx(async c=>{
-      const g=await this.locked(c,groupId);
-      if(!g||g.revision!==revision)return false;
-      const members=await this.members(c,groupId);
-      if(!members.some(m=>m.userId===actor))return false;
-      const targets=members.filter(m=>audienceRefs.includes(m.memberRef));
-      if(targets.length!==audienceRefs.length||targets.some(m=>m.userId===actor))return false;
-      const links=await this.groupLinks(c,members.map(x=>x.userId));
-      if(targets.some(m=>this.blocked(links,actor,m.userId)))return false;
+      const targets=await this.selectedAudience(c,actor,groupId,revision,audienceRefs);
+      if(!targets)return false;
       const at=this.now(),expires=new Date(at.getTime()+SOUL_CIRCLE_SHARE_TTL_MS);
       await c.query("DELETE FROM soul_circle_group_grants WHERE group_id=$1 AND subject_id=$2",[groupId,actor]);
       await c.query("INSERT INTO soul_circle_group_grants(group_id,subject_id,revision,selection,issued_at,expires_at) VALUES($1,$2,$3,$4::jsonb,$5,$6)",[groupId,actor,revision,JSON.stringify(selection),at,expires]);
@@ -156,14 +176,17 @@ export class DurableSoulCircleGroupCandidate {
       const links=await this.groupLinks(c,members.map(m=>m.userId));
       const grants=(await c.query<GroupGrant>('SELECT group_id AS "groupId",subject_id AS "subjectId",revision,selection,issued_at AS "issuedAt",expires_at AS "expiresAt",NULL AS "revokedAt",ARRAY(SELECT audience_id FROM soul_circle_group_audiences a WHERE a.group_id=s.group_id AND a.subject_id=s.subject_id ORDER BY audience_id) AS "audienceIds" FROM soul_circle_group_grants s WHERE group_id=$1',[groupId])).rows;
       const snapshot:GroupSnapshot={id:groupId,revision:g.revision,status:"active",members:members.map(m=>({...m,status:"active"})),grants,blocks:links.filter(l=>l.status==="blocked").map(l=>({blockerId:l.low,blockedId:l.high}))};
-      const shares=members.length===1?[]:await projectGroupViewCandidate(snapshot,actor,this.now(),async userId=>{
-        // Only read the fields needed by the consented projection; duplicate
-        // server profiles are ambiguous and must not be chosen arbitrarily.
-        const rows=(await c.query<Profile>('SELECT id,user_id AS "userId",birth_date AS "birthDate",birth_time AS "birthTime",timezone,latitude,longitude,astrology_data AS "astrologyData" FROM soul_profiles WHERE user_id=$1 LIMIT 2 FOR SHARE',[userId])).rows;
-        return rows.length===1?rows[0]:undefined;
-      });
+      const shares=members.length===1?[]:await projectGroupViewCandidate(snapshot,actor,this.now(),userId=>this.uniqueProfile(c,userId));
       if(shares===null)return null;
-      return {id:groupId,kind:g.kind,revision:g.revision,myMemberRef:self.memberRef,eligibleAudienceRefs:members.filter(m=>m.userId!==actor&&!this.blocked(links,actor,m.userId)).map(m=>m.memberRef),shares};
+      // Identification stays viewer-scoped. The active pairwise link is already
+      // available to these two friends; it lets the client resolve its own friend list.
+      // A group name is available only through a currently authorized group projection.
+      const audienceMembers=members.filter(m=>m.userId!==actor&&!this.blocked(links,actor,m.userId)).map(m=>{
+        const link=links.find(l=>l.status==="active"&&((l.low===actor&&l.high===m.userId)||(l.high===actor&&l.low===m.userId)));
+        const displayName=shares.find(s=>s.memberRef===m.memberRef)?.fields.displayName;
+        return {memberRef:m.memberRef,...(link?{friendshipId:link.id}:{}),...(typeof displayName==="string"?{displayName}:{})};
+      });
+      return {id:groupId,kind:g.kind,revision:g.revision,myMemberRef:self.memberRef,eligibleAudienceRefs:audienceMembers.map(m=>m.memberRef),audienceMembers,shares};
     });
   }
 }
