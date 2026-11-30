@@ -18,14 +18,18 @@ test("cinematic circle interaction, theme filtering, consent refresh and reduced
  await page.screenshot({path:"artifacts/soul-circle-cinematic/"+info.project.name+"-overview.png",fullPage:true,animations:"disabled"});
  await page.getByRole("button",{name:"Select connection 1 on map"}).click();
  await expect(page.getByRole("heading",{name:"Alex fixture"})).toBeVisible();
+ const comparison=page.getByTestId("group-member-comparison");
+ await expect(comparison.getByRole("group",{name:"Compared values"})).toContainText("Them4");
  await page.getByRole("button",{name:"Next member"}).click();
  await expect(page.getByRole("heading",{name:"Alex fixture"})).toHaveCount(0);
  await expect(page.getByRole("heading",{name:"Jordan fixture"})).toBeVisible();
+ await expect(comparison.getByRole("group",{name:"Compared values"})).toContainText("Them5");
  await page.getByRole("button",{name:"Previous member"}).click();
  await expect(page.getByRole("heading",{name:"Alex fixture"})).toBeVisible();
  await page.getByRole("button",{name:"Fixture revoke"}).click();
  await page.getByRole("button",{name:"Refresh reading"}).click();
  await expect(page.getByText("No shared reading fields available.")).toBeVisible();
+ await expect(comparison).toHaveCount(0);
  await expect(page.getByText("Alex fixture",{exact:true})).toHaveCount(0);
  await page.emulateMedia({reducedMotion:"reduce"});
  expect(await page.locator(".scx-orbit-stars").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");

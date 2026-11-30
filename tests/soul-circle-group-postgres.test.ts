@@ -1,3 +1,4 @@
+import {buildGroupMemberComparison} from "../client/src/lib/soulCircleGroupMemberComparisonCandidate";
 import {parseGroupListPage,getGroupMemberOptions} from "../client/src/lib/soulCircleGroupExplorerCandidate";
 import {buildPrivateMemberReflection} from "../client/src/lib/soulCircleGroupSynthesisCandidate";
 import {buildGroupReadingCandidate} from "../client/src/lib/soulCircleGroupSynthesisCandidate";
@@ -382,9 +383,13 @@ test("membership discovery and selected member reflections isolate viewers and r
  const first=await h.call(path,"GET",ca);assert.equal(first.status,200);
  assert.deepEqual(getGroupMemberOptions(first.body,scope),[{memberRef:p.member.memberRef,label:"Chosen name"}]);
  assert.deepEqual(buildPrivateMemberReflection(first.body,scope,p.member.memberRef)?.reflections.map(x=>x.value),["4"]);
+ const local={accountScope:p.a,astrology:null,birthDate:"2000-01-02",tier:"free" as const};
+ assert.deepEqual(buildGroupMemberComparison(first.body,scope,p.member.memberRef,p.a,local)?.themes.map(t=>[t.key,t.yours,t.theirs]),[["lifePath","5","4"]]);
+ assert.equal(buildGroupMemberComparison(first.body,scope,p.member.memberRef,p.b,local),null);
  assert.equal((await h.call(path+"/revoke","POST",cb,{})).status,204);
  const refreshed=await h.call(path,"GET",ca);
  assert.deepEqual(buildPrivateMemberReflection(refreshed.body,scope,p.member.memberRef),{status:"insufficient",reflections:[]});
+ assert.deepEqual(buildGroupMemberComparison(refreshed.body,scope,p.member.memberRef,p.a,local)?.themes,[]);
  assert.equal((await h.call(path+"/leave","POST",cb,{})).status,204);
  assert.deepEqual(await list(cb),{items:[],nextCursor:null});
  assert.equal(getGroupMemberOptions((await h.call(path,"GET",ca)).body,scope),null);

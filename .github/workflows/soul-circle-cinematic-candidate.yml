@@ -31,6 +31,7 @@ jobs:
         with:
           node-version: "22"
       - run: npm ci --ignore-scripts
+      - run: npm run build:workspaces
       - name: Isolated browser tools
         run: |
           npm install --prefix "$RUNNER_TEMP/soul-browser-tools" --ignore-scripts --no-audit --no-fund @playwright/test@1.54.1

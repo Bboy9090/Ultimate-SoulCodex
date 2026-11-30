@@ -1,3 +1,4 @@
+import {buildGroupMemberComparison} from "../client/src/lib/soulCircleGroupMemberComparisonCandidate";
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import React from "react";
@@ -39,4 +40,25 @@ test("unmounted SSR does not render private data before client freshness or with
  const transport=createGroupExplorerTransport("/candidate/groups");
  assert.match(renderToStaticMarkup(React.createElement(SoulCircleGroupExplorerCandidate,{accountScope:"fixture",transport})),/Connect to refresh/);
  assert.equal(renderToStaticMarkup(React.createElement(SoulCircleGroupExplorerCandidate,{accountScope:null,transport})),"");
+});
+
+test("viewer-member comparison uses only selected projection, verified local inputs and current access",()=>{
+ const verified=(sign:string)=>({sign,verificationStatus:"verified",evidence:{source:"fixture",engine:"fixture",calculatedAt:"2026-01-01T00:00:00Z"}});
+ const raw=view();raw.shares[0].fields= {...raw.shares[0].fields,moonSign:"Virgo"} as typeof raw.shares[0]["fields"];
+ const source={accountScope:"owner",astrology:{moon:verified("Cancer")},birthDate:"2000-01-02",tier:"plus" as const};
+ const result=buildGroupMemberComparison(raw,scope,a,"owner",source);
+ assert.deepEqual(result?.themes.map(t=>[t.key,t.yours,t.theirs]),[["moon","Cancer","Virgo"],["lifePath","5","4"]]);
+ assert.equal(result?.mode,"family");
+ const free=buildGroupMemberComparison(raw,scope,a,"owner",{...source,tier:"free"});
+ assert.deepEqual(free?.themes.map(t=>t.key),["moon"]);assert.equal(free?.hasMore,true);
+ assert.deepEqual(buildGroupMemberComparison(raw,scope,b,"owner",source)?.themes.map(t=>[t.key,t.theirs]),[["lifePath","5"]]);
+ assert.equal(buildGroupMemberComparison(raw,scope,a,"other",source),null);
+ assert.equal(buildGroupMemberComparison(raw,{...scope,revision:4},a,"owner",source),null);
+ assert.equal(buildGroupMemberComparison(raw,scope,scope.myMemberRef,"owner",source),null);
+ const revoked={...raw,audienceMembers:[{memberRef:a},{memberRef:b}],shares:raw.shares.slice(1)};
+ assert.deepEqual(buildGroupMemberComparison(revoked,scope,a,"owner",source)?.themes,[]);
+ const unverified={...source,astrology:{moon:{sign:"Cancer",verificationStatus:"verified"}},birthDate:"2000-02-30"};
+ assert.equal(buildGroupMemberComparison(raw,scope,a,"owner",unverified)?.status,"insufficient");
+ const conflict={...source,astrology:{moon:verified("Cancer"),planets:{moon:verified("Leo")}}};
+ assert.deepEqual(buildGroupMemberComparison(raw,scope,a,"owner",conflict)?.themes.map(t=>t.key),["lifePath"]);
 });

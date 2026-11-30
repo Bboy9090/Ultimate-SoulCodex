@@ -96,3 +96,5 @@ html[data-cosmic-motion="still"] .scj-scene{animation:none!important}
 .scr-lens-note svg{flex:none;color:#9de6d3}
 .scr-daily{background:radial-gradient(ellipse at 95% 5%,#4c39273b,transparent 70%),#181021;border-color:#866c47!important}
 @media(min-width:700px){.scr-lens-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.scr-lens-grid article:last-child:nth-child(odd){grid-column:1 / -1}

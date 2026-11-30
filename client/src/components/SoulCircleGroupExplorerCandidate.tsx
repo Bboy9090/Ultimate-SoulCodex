@@ -1,3 +1,5 @@
+import {buildGroupMemberComparison,type GroupViewerContext} from "../lib/soulCircleGroupMemberComparisonCandidate";
+import {SoulCircleGroupMemberComparisonCandidate} from "./SoulCircleGroupMemberComparisonCandidate";
 import {CircleConstellationMap} from "./SoulJourneyNavigator";
 import React,{useEffect,useState} from "react";
 import {getGroupMemberOptions,parseGroupListPage,type GroupExplorerTransport,type GroupListItem,type GroupListPage} from "../lib/soulCircleGroupExplorerCandidate";
@@ -19,7 +21,7 @@ function useFresh<T>(read:(signal:AbortSignal)=>Promise<T|null>,dependency:unkno
   return result.dependency===dependency?result.load:{state:"loading" as const};
 }
 // No production mount. The caller supplies actual account scope and a stable same-origin transport.
-export function SoulCircleGroupExplorerCandidate({accountScope,transport}:{accountScope:string|null;transport:GroupExplorerTransport}){
+export function SoulCircleGroupExplorerCandidate({accountScope,transport,viewer=null}:{accountScope:string|null;transport:GroupExplorerTransport;viewer?:GroupViewerContext|null}){
   const [available,setAvailable]=useState(false),[epoch,setEpoch]=useState(0);
   useEffect(()=>{
     const refresh=()=>{setAvailable(navigator.onLine&&document.visibilityState==="visible");setEpoch(e=>e+1);};
@@ -29,12 +31,12 @@ export function SoulCircleGroupExplorerCandidate({accountScope,transport}:{accou
   },[]);
   if(!accountScope)return null;
   if(!available)return <p role="status">Connect to refresh your private circles.</p>;
-  return <div className="scx-shell"><Explorer key={JSON.stringify([accountScope,epoch])} accountScope={accountScope} transport={transport}/></div>;
+  return <div className="scx-shell"><Explorer key={JSON.stringify([accountScope,epoch])} accountScope={accountScope} transport={transport} viewer={viewer}/></div>;
 }
-function Explorer({accountScope,transport}:{accountScope:string;transport:GroupExplorerTransport}){
+function Explorer({accountScope,transport,viewer}:{accountScope:string;transport:GroupExplorerTransport;viewer:GroupViewerContext|null}){
   const [trail,setTrail]=useState<(string|null)[]>([null]),[chosen,setChosen]=useState<GroupListItem|null>(null),[refresh,setRefresh]=useState(0);
   const after=trail[trail.length-1];
-  if(chosen)return <GroupDetail key={chosen.id} accountScope={accountScope} group={chosen} transport={transport} back={()=>{setChosen(null);setRefresh(v=>v+1);}}/>;
+  if(chosen)return <GroupDetail key={chosen.id} accountScope={accountScope} group={chosen} transport={transport} viewer={viewer} back={()=>{setChosen(null);setRefresh(v=>v+1);}}/>;
   return <section aria-label="My circles" className="scx-stack">
     <CircleHero eyebrow="Soul Circle / Explore" title="Your circles" description="Different lives. Shared ground. Explore the connections that matter." />
     <button type="button" className="scx-control" onClick={()=>{setTrail([null]);setRefresh(v=>v+1);}}>Refresh circles</button>
@@ -51,15 +53,15 @@ function GroupPage({after,transport,choose,next,previous,pageNumber}:{after:stri
   {previous&&<button type="button" className="min-h-11 mr-4" onClick={previous}>Previous page</button>}
   {load.value.nextCursor&&<button type="button" className="min-h-11" onClick={()=>next(load.value.nextCursor!)}>Next page</button>}</>;
 }
-function GroupDetail({accountScope,group,transport,back}:{accountScope:string;group:GroupListItem;transport:GroupExplorerTransport;back:()=>void}){
+function GroupDetail({accountScope,group,transport,back,viewer}:{accountScope:string;group:GroupListItem;transport:GroupExplorerTransport;back:()=>void;viewer:GroupViewerContext|null}){
   const [target,setTarget]=useState<string|null>(null),[refresh,setRefresh]=useState(0);
   return <section className="scx-stack" aria-label={kindLabels[group.kind]+" circle"}>
     <div className="scx-toolbar"><button type="button" className="scx-control" onClick={back}>Back to circles</button><button type="button" className="scx-control" onClick={()=>setRefresh(n=>n+1)}>Refresh reading</button></div>
     <CircleHero eyebrow="Soul Circle / Private space" title={kindLabels[group.kind]+" circle"} description="Explore the shared patterns, then get to know each connection." kind={group.kind}/>
-    <GroupContent key={JSON.stringify([target,refresh])} accountScope={accountScope} group={group} transport={transport} target={target} choose={setTarget}/>
+    <GroupContent key={JSON.stringify([target,refresh])} accountScope={accountScope} group={group} transport={transport} target={target} choose={setTarget} viewer={viewer}/>
   </section>;
 }
-function GroupContent({accountScope,group,transport,target,choose}:{accountScope:string;group:GroupListItem;transport:GroupExplorerTransport;target:string|null;choose:(ref:string|null)=>void}){
+function GroupContent({accountScope,group,transport,target,choose,viewer}:{accountScope:string;group:GroupListItem;transport:GroupExplorerTransport;target:string|null;choose:(ref:string|null)=>void;viewer:GroupViewerContext|null}){
   const scope={groupId:group.id,myMemberRef:group.myMemberRef,revision:group.revision};
   const load=useFresh(async signal=>parseGroupReadingSnapshot(await transport.view(group.id,signal),scope),transport);
   if(load.state==="loading")return <CircleLoading>Refreshing private reading…</CircleLoading>;
@@ -68,6 +70,7 @@ function GroupContent({accountScope,group,transport,target,choose}:{accountScope
   if(!options)return <p role="alert">Member list unavailable.</p>;
   const index=options.findIndex(o=>o.memberRef===target);
   const reading=target?buildPrivateMemberReflection(load.value,scope,target):null;
+  const comparison=target?buildGroupMemberComparison(load.value,scope,target,accountScope,viewer):null;
   return <>
     <CircleConstellationMap members={options} selected={target} onSelect={choose}/>
     <nav aria-label="Circle member navigation" className="scx-nav">
@@ -79,6 +82,7 @@ function GroupContent({accountScope,group,transport,target,choose}:{accountScope
     {target===null?<SoulCircleGroupReadingCandidate accountScope={accountScope} scope={scope} snapshot={load.value}/>:!reading||index<0?<p role="status">This member is no longer available.</p>:<article className="scx-stack scx-reveal">
       <header className="scx-panel scx-member-heading"><p className="scx-kicker">Connection {String(index+1).padStart(2,"0")} / {options.length}</p><h2>{options[index].label}</h2><p>Understand a different perspective.</p></header>
       <CirclePrivateNote>Only information this person currently shares with you. This is a symbolic reflection, not a compatibility assessment.</CirclePrivateNote>
+      {comparison&&<SoulCircleGroupMemberComparisonCandidate reading={comparison}/>}
       {reading.status==="insufficient"?<p role="status">No shared reading fields available.</p>:reading.reflections.map(t=><section key={t.dimension} className="scx-panel"><div className="scx-theme-title"><CircleThemeIcon dimension={t.dimension}/><h3>{t.label}</h3></div><p>{t.reflection}</p><p><strong>Ask:</strong> {t.question}</p><CirclePractice>{t.practice}</CirclePractice><details className="scx-evidence"><summary>Explore shared value</summary><p>Shared value: {t.value}</p></details></section>)}
     </article>}
   </>;
