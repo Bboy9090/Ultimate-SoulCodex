@@ -58,7 +58,7 @@ CREATE TRIGGER sc_group_membership_changed_trigger
 AFTER INSERT OR DELETE ON soul_circle_group_members
 FOR EACH ROW EXECUTE FUNCTION sc_group_membership_changed();
 -- A block removes affected group consent so lifting it cannot restore access.
-CREATE FUNCTION sc_group_friendship_blocked() RETURNS trigger LANGUAGE plpgsql AS $
+CREATE FUNCTION sc_group_friendship_blocked() RETURNS trigger LANGUAGE plpgsql AS $sc_block$
 BEGIN
   DELETE FROM soul_circle_group_grants g
   WHERE EXISTS (
@@ -68,7 +68,7 @@ BEGIN
         OR (a.subject_id=NEW.user_high_id AND a.audience_id=NEW.user_low_id))
   );
   RETURN NULL;
-END $;
+END $sc_block$;
 CREATE TRIGGER sc_group_friendship_blocked_trigger
 AFTER UPDATE OF status ON soul_circle_links
 FOR EACH ROW WHEN (NEW.status = 'blocked' AND OLD.status IS DISTINCT FROM NEW.status)
