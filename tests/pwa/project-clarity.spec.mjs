@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-async function createProfile(page, birthTime = "11:11") {
+async function createProfile(page, birthTime = "11:11", birthDate = "1990-09-17") {
   await page.goto("/create", { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("input-name")).toBeVisible();
   await expect(page.getByTestId("button-onboarding-next")).toBeVisible();
 
   await page.getByTestId("input-name").fill("Clarity Browser Test");
-  await page.getByTestId("input-birth-date").fill("1990-09-17");
+  await page.getByTestId("input-birth-date").fill(birthDate);
   await page.getByTestId("input-birth-time").fill(birthTime);
   await page.getByTestId("button-onboarding-next").click();
   await page.getByTestId("input-birth-location").fill("Bronx, New York");
@@ -122,7 +122,8 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
   await expect(inspector.getByRole("region", { name: "Western Astrology", exact: true })).toContainText("Virgo");
   const numbers = inspector.getByRole("region", { name: "Numerology", exact: true });
   await expect(numbers).toContainText("Life Path");
-  await expect(numbers).toContainText("9");
+  await expect(inspector.getByTestId("system-result-life-path").locator("dd").first()).toHaveText("9");
+  await expect(inspector.getByTestId("system-result-expression")).toContainText("Not available in this reading");
   await expect(inspector.getByRole("link", { name: "Open this profile's full charts and evidence" })).toHaveAttribute("href", new URL(page.url()).pathname.replace("/reading/", "/profile/"));
   const readings = page.getByRole("region", { name: "Your planetary placement readings", exact: true });
   await expect(readings).toContainText("Sun in Virgo · House 11");
@@ -192,16 +193,27 @@ test("reading feedback remains separate across two saved profiles and reload", a
   const first = await createProfile(page);
   const firstReading = first.replace("/profile/", "/reading/");
   await navigateWithinApp(page, firstReading);
+  const inspector = page.getByTestId("reading-systems-inspector");
+  const openInspector = async (lifePath, profilePath) => {
+    await expect(inspector.locator("summary").first()).toBeVisible();
+    await expect(inspector.getByTestId("system-result-life-path")).toBeHidden();
+    await inspector.locator("summary").first().click();
+    await expect(inspector.getByTestId("system-result-life-path").locator("dd").first()).toHaveText(lifePath);
+    await expect(inspector.getByRole("link", { name: "Open this profile\u0027s full charts and evidence" })).toHaveAttribute("href", profilePath);
+  };
+  await openInspector("9", first);
   const fit = () => page.getByRole("group", { name: "Reading fit feedback", exact: true }).first();
   await fit().getByRole("button", { name: "Partly", exact: true }).click();
   await expect(fit().getByRole("button", { name: "Partly", exact: true })).toHaveAttribute("aria-pressed", "true");
-  const second = await createProfile(page);
+  const second = await createProfile(page, "11:11", "1990-09-18");
   expect(second).not.toBe(first);
   const secondReading = second.replace("/profile/", "/reading/");
   await navigateWithinApp(page, secondReading);
+  await openInspector("1", second);
   await expect(fit().getByRole("button", { name: "Partly", exact: true })).toHaveAttribute("aria-pressed", "false");
   await fit().getByRole("button", { name: "Not really", exact: true }).click();
   await navigateWithinApp(page, firstReading);
+  await openInspector("9", first);
   await expect(fit().getByRole("button", { name: "Partly", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(fit().getByRole("button", { name: "Not really", exact: true })).toHaveAttribute("aria-pressed", "false");
   await navigateWithinApp(page, secondReading);
