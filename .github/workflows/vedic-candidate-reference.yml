@@ -1,0 +1,30 @@
+name: Vedic Candidate Reference Qualification
+on:
+  pull_request:
+    paths:
+      - "server/services/vedic-sidereal-candidate.ts"
+      - "tests/vedic-sidereal-candidate.test.ts"
+      - "shared/system-registry.ts"
+      - ".github/workflows/vedic-candidate-reference.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference-vectors:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Check exact candidate
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: npm ci --ignore-scripts
+      - name: Isolated typecheck
+        run: ./node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target ES2022 --module ESNext --moduleResolution bundler server/services/vedic-sidereal-candidate.ts
+      - name: Reference and negative cases
+        run: node --import tsx --test tests/vedic-sidereal-candidate.test.ts
