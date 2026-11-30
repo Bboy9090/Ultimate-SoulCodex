@@ -1,3 +1,4 @@
+import {AstralSeal,EvidenceConstellation} from "./SoulAtlasInstruments";
 import PlanetaryDepthPanel from "./PlanetaryDepthPanel";
 import { useId, useMemo, useState } from "react";
 import { Link } from "wouter";
@@ -208,7 +209,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
         {offline ? "Local profile and evidence" : "Full profile and evidence"}
       </Link>
 
-      <header className="mb-8 max-w-4xl">
+      <header className="sca-stage mb-8 max-w-4xl border border-[var(--sc-line-gold)] p-6 sm:p-9"><AstralSeal kind="reading"/>
         <p className="sc-eyebrow mb-3">{offline ? "Offline human-depth reading" : "Human-depth reading"}</p>
         <h1 id="clarity-reading-title" className="sc-display sc-display-gradient mb-5 text-4xl sm:text-6xl lg:text-7xl">{profileName}, let&apos;s follow the pattern into real life.</h1>
         <p className="max-w-3xl text-lg leading-8 text-[var(--sc-stone)]">{model.diamondBrief ?? model.summary}</p>
@@ -334,6 +335,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
         <details className="group rounded-xl border border-[var(--sc-line)] bg-black/20 p-4">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg text-sm font-semibold text-[var(--sc-ivory-soft)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-gold)]">View Evidence Trace<ChevronDown aria-hidden="true" className="h-4 w-4 text-[var(--sc-gold)] transition group-open:rotate-180" /></summary>
           <div className="pt-4">
+            <EvidenceConstellation key={profileId} signals={model.signals}/>
             {model.signals.length > 0 ? <ul className="mb-5 grid gap-2 sm:grid-cols-2" aria-label="Reading evidence signals">{model.signals.map((signal) => <li key={signal.id} className={`rounded-xl border px-3 py-2.5 text-sm ${confidenceClass[signal.confidence]}`}><div><span className="font-semibold">{signal.label}:</span> {signal.value}</div><div className="mt-1 text-xs opacity-70">{signal.confidence} · {signal.source}</div></li>)}</ul> : <p className="mb-5 text-[var(--sc-stone)]">No supported summary signals are available.</p>}
             <h3 className="mb-2 text-sm font-semibold text-[var(--sc-ivory-soft)]">Limits and corrections</h3>
             <ul className="space-y-2 text-sm leading-6 text-[var(--sc-stone)]">{model.limitations.map((limitation) => <li key={limitation} className="flex gap-2"><span aria-hidden="true" className="text-[var(--sc-gold)]">•</span><span>{limitation}</span></li>)}</ul>
