@@ -100,7 +100,8 @@ test("shared Diamond brief groups admitted Sun and Moon and excludes unverified 
     planets: { sun: placement, moon: placement }, rising: { sign: "Aries" },
   } }, access);
   assert.match(model.diamondBrief!, /identity and emotional life share/);
-  assert.match(model.diamondBrief!, /Life Path 9/);
+  assert.doesNotMatch(model.diamondBrief!, /Life Path 9|Virgo/);
+  assert.deepEqual(model.diamondConnections?.[0]?.signalIds, ["sun", "life-path"]);
   assert.doesNotMatch(model.diamondBrief!, /Aries|Premium/);
   assert.equal(model.diamondBrief!.split("discernment, practical service, and careful refinement").length - 1, 1);
   const other = buildClarityReadingModel({ birthDate: "1990-09-18" }, access);
@@ -125,7 +126,8 @@ test("cross-system bridges require admitted astrology and deterministic date evi
   const sun = { sign: "Virgo", verificationStatus: "verified", evidence };
   const access = { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false };
   const combined = buildClarityReadingModel({ birthDate: "1990-09-17", verifiedAstrologyData: { sun } }, access);
-  assert.match(combined.diamondBrief!, /Sun in Virgo and Life Path 9/);
+  assert.doesNotMatch(combined.diamondBrief!, /Virgo|Life Path 9/);
+  assert.deepEqual(combined.diamondConnections?.[0]?.signalIds, ["sun", "life-path"]);
   assert.match(combined.diamondBrief!, /making help useful rather than limitless/);
   assert.match(combined.groundedAction, /ask whether it is wanted/);
   for (const input of [
@@ -139,4 +141,5 @@ test("cross-system bridges require admitted astrology and deterministic date evi
   const competing = buildClarityReadingModel({ birthDate: "1990-09-22", verifiedAstrologyData: { sun: { ...sun, sign: "Taurus" } } }, access);
   assert.match(competing.diamondBrief!, /Stability and freedom suggest competing priorities/);
   assert.match(competing.groundedAction, /reversible change/);
+  assert.equal(competing.diamondConnections?.[0]?.kind, "competing priorities");
 });
