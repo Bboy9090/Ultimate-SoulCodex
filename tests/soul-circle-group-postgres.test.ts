@@ -217,3 +217,25 @@ test("group HTTP lifecycle uses authenticated session identity and current selec
   assert.equal((await h.call(path,"GET",cb)).status,404);
   assert.equal((await h.call(path+"/share","PUT",cb,{revision,audienceRefs,selection})).status,404);
 });
+
+
+test("group share preview is private, exact, nonmutating and rejects stale or blocked audiences",async context=>{
+  const p=await pair();await profile(p.b);
+  const h=await httpHarness(context),ca=await h.signIn(p.a),cb=await h.signIn(p.b),cc=await h.signIn(await user());
+  const path="/"+p.group.id,body={revision:p.member.revision,audienceRefs:[p.group.memberRef],selection:{fields:["displayName","lifePath","moonSign"],displayName:"Chosen name"}};
+  const preview=await h.call(path+"/share-preview","POST",cb,body);
+  assert.equal(preview.status,200);
+  assert.deepEqual(preview.body,{revision:p.member.revision,audienceRefs:[p.group.memberRef],fields:{displayName:"Chosen name",lifePath:4},unavailableFields:["moonSign"]});
+  assert.deepEqual((await h.call(path,"GET",ca)).body.shares,[]);
+  assert.equal((await pool.query("SELECT count(*)::int AS count FROM soul_circle_group_grants WHERE group_id=$1",[p.group.id])).rows[0].count,0);
+  assert.equal((await h.call(path+"/share-preview","POST",cc,body)).status,404);
+  assert.equal((await h.call(path+"/share-preview","POST",cb,{...body,revision:body.revision-1})).status,404);
+  assert.equal((await h.call(path+"/share-preview","POST",cb,{...body,audienceRefs:[p.member.memberRef]})).status,404);
+  assert.equal((await h.call(path+"/share-preview","POST",cb,{...body,audienceRefs:[p.group.memberRef,p.group.memberRef]})).status,404);
+  assert.equal((await h.call(path+"/share-preview","POST",cb,{...body,selection:{fields:["birthDate"]}})).status,400);
+  assert.equal((await h.call(path+"/share","PUT",cb,body)).status,204);
+  assert.deepEqual((await h.call(path,"GET",ca)).body.shares,[{memberRef:p.member.memberRef,fields:preview.body.fields}]);
+  await pool.query("UPDATE soul_circle_links SET status='blocked',blocked_by_user_id=$2 WHERE id=$1",[p.link,p.a]);
+  assert.equal((await h.call(path+"/share-preview","POST",cb,body)).status,404);
+  assert.deepEqual((await h.call(path,"GET",ca)).body.shares,[]);
+});
