@@ -93,7 +93,9 @@ function buildPerspective(match: ChartPlacementMatch): FriendPerspectiveInsight 
   const key = match.key as (typeof FRIENDSHIP_KEYS)[number];
   const sameHouseText = match.sameHouse
     ? "Because the same house is active for both of you, this theme can feel unusually immediate in the same life arena."
-    : "Different houses can make the same symbolic theme land in different parts of life.";
+    : match.sameHouse === false
+      ? "Different houses can make the same symbolic theme land in different parts of life."
+      : "House comparison is unavailable; this reflection uses the shared signs only.";
 
   if (match.signal === "same sign") {
     return {
@@ -247,7 +249,10 @@ export function compareFriendCharts(yours: SharedChartPlacement[], theirs: Share
  * contribute (Free/Plus depth remains with the caller). No score or house-based
  * inference is used, and no claim is made about an actual person's behavior.
  */
-export function circleRelationshipStory(matches: readonly ChartPlacementMatch[]) {
+export const CIRCLE_RELATIONSHIP_MODES = ["friendship", "romantic", "family"] as const;
+export type CircleRelationshipMode = typeof CIRCLE_RELATIONSHIP_MODES[number];
+export function circleRelationshipStory(matches: readonly ChartPlacementMatch[], mode: CircleRelationshipMode = "friendship") {
+  if (!CIRCLE_RELATIONSHIP_MODES.includes(mode)) return null;
   const admitted=matches.filter(m=>FRIENDSHIP_KEYS.includes(m.key as typeof FRIENDSHIP_KEYS[number]));
   if(!admitted.length)return null;
   const first=admitted[0];
@@ -262,16 +267,32 @@ export function circleRelationshipStory(matches: readonly ChartPlacementMatch[])
     venus:{topic:"when you show appreciation",question:"Each of you names one small gesture that genuinely makes you feel appreciated."},
     jupiter:{topic:"when you encourage each other",question:"Choose a shared goal and agree on what encouragement would actually be helpful."},
   };
+  const modeContexts: Record<Exclude<CircleRelationshipMode,"friendship">, typeof contexts> = {
+    romantic: {
+      moon: {topic:"when either partner needs emotional support",question:"Each partner names what helps them feel heard, then asks whether the other wants closeness, space, or practical help."},
+      mercury: {topic:"when you disagree about something important",question:"Choose a calm moment to discuss one disagreement. Each partner describes their own need and paraphrases the other before proposing a solution."},
+      venus: {topic:"when you express affection and negotiate closeness",question:"Ask what gestures of affection each person welcomes. Agree on one gesture that respects both people's preferences and boundaries."},
+      jupiter: {topic:"when you imagine a future together",question:"Each partner names one personal goal and one shared goal; discuss how to support both without assuming a commitment."},
+    },
+    family: {
+      moon: {topic:"when a family member needs reassurance or space",question:"Ask what support would help right now rather than deciding for them. Respect the answer, including a request for space."},
+      mercury: {topic:"when family expectations are misunderstood",question:"Name one expectation that was never explicitly agreed upon. Discuss what each person can reasonably offer."},
+      venus: {topic:"when care is expressed through everyday responsibilities",question:"Agree on one practical gesture of care and one boundary. Do not treat care as an obligation to give more than you can."},
+      jupiter: {topic:"when you support each other's growth across different life stages",question:"Ask what encouragement is wanted instead of imposing a family role or a timeline."},
+    },
+  };
+  const selectedContexts=mode==="friendship"?contexts:modeContexts[mode];
   const pair=(m:ChartPlacementMatch)=>{
-    const c=contexts[m.key as keyof typeof contexts];
+    const c=selectedContexts[m.key as keyof typeof contexts];
     return {context:c,yours:styles[m.yours.sign],theirs:styles[m.theirs.sign]};
   };
   const anchor=shared??first, a=pair(anchor), friction=contrast??anchor, b=pair(friction);
+  const relationship=mode==="romantic"?"relationship":mode==="family"?"family connection":"friendship";
   return {
-    anchorKey:anchor.key,frictionKey:friction.key,
+    mode,anchorKey:anchor.key,frictionKey:friction.key,
     connection:shared
       ? `One possible point of recognition is ${a.context.topic}. You may both value a similar approach: you might ${a.yours}, while they might ${a.theirs}.`
-      : `You may bring different resources to the friendship ${a.context.topic}: your tendency might be to ${a.yours}, while theirs might be to ${a.theirs}. That contrast can create room for learning.`,
+      : `You may bring different resources to the ${relationship} ${a.context.topic}: your tendency might be to ${a.yours}, while theirs might be to ${a.theirs}. That contrast can create room for learning.`,
     friction:contrast
       ? `Differences may matter ${b.context.topic}. If one person's usual response is to ${b.yours} and the other's is to ${b.theirs}, neither has to be wrong for the interaction to need clarification.`
       : `Familiarity ${b.context.topic} can become assumption. Similar symbolic patterns do not mean either person knows what the other needs.`,
