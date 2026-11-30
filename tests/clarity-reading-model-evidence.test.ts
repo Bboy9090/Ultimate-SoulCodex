@@ -261,7 +261,8 @@ test("admitted Human Design authority and profile change the shared brief withou
   const hd = { status: "verified", type: "Reflector", strategy: "Wait a lunar cycle", authority: "Lunar Authority", profile: "2/5", ...hdTrust };
   const model = buildClarityReadingModel({ humanDesignData: hd });
   assert.match(model.diamondBrief!, /different days and environments/);
-  assert.match(model.diamondBrief!, /2\/5 profile/);
+  assert.doesNotMatch(model.diamondBrief!, /2\/5|Reflector|Lunar Authority/);
+  assert.equal(model.signals.find(row => row.id === "hd-profile")?.value, "2/5");
   assert.match(model.diamondBrief!, /private practice.*clarifying expectations/);
   const other = buildClarityReadingModel({ humanDesignData: { ...hd, profile: "1/3" } });
   assert.notEqual(other.diamondBrief, model.diamondBrief);
@@ -284,12 +285,18 @@ test("decision bridges combine admitted authority with actual chart or date cont
   const access = { fullNameNumerology: false, humanDesignCore: true, interpretationDepth: false };
   const profile = { birthDate: "1990-09-17", verifiedAstrologyData: { sun }, humanDesignData: hd };
   const model = buildClarityReadingModel(profile, access);
-  assert.match(model.diamondBrief!, /Sun in Virgo and Life Path 9 with Lunar Authority/);
+  assert.match(model.diamondBrief!, /Useful help does not require an immediate promise/);
+  assert.deepEqual(model.diamondConnections?.find(row => row.kind === "decision reflection")?.signalIds, ["sun","life-path","hd-authority"]);
+  assert.doesNotMatch(model.diamondBrief!, /Virgo|Life Path 9|Lunar Authority/);
   assert.match(model.groundedAction, /review your available time in two different settings/);
   const numberOnly = buildClarityReadingModel({ birthDate: profile.birthDate, humanDesignData: hd }, access);
-  assert.match(numberOnly.diamondBrief!, /Life Path 9 with Lunar Authority/);
+  assert.match(numberOnly.diamondBrief!, /Useful help does not require an immediate promise/);
+  assert.deepEqual(numberOnly.diamondConnections?.find(row => row.kind === "decision reflection")?.signalIds, ["life-path","hd-authority"]);
+  assert.doesNotMatch(numberOnly.diamondBrief!, /Virgo|Life Path 9|Lunar Authority/);
   const chartOnly = buildClarityReadingModel({ verifiedAstrologyData: { sun }, humanDesignData: hd }, access);
-  assert.match(chartOnly.diamondBrief!, /Sun in Virgo with Lunar Authority/);
+  assert.match(chartOnly.diamondBrief!, /Useful help does not require an immediate promise/);
+  assert.deepEqual(chartOnly.diamondConnections?.find(row => row.kind === "decision reflection")?.signalIds, ["sun","hd-authority"]);
+  assert.doesNotMatch(chartOnly.diamondBrief!, /Virgo|Life Path 9|Lunar Authority/);
   for (const result of [
     buildClarityReadingModel({ humanDesignData: hd }, access),
     buildClarityReadingModel({ ...profile, humanDesignData: { ...hd, verificationReceiptId: undefined } }, access),
@@ -298,5 +305,6 @@ test("decision bridges combine admitted authority with actual chart or date cont
   ]) {
     assert.doesNotMatch(result.diamondBrief!, /Useful help does not require an immediate promise/);
     assert.doesNotMatch(result.groundedAction, /two different settings/);
+    assert.equal(result.diamondConnections?.some(row => row.kind === "decision reflection"), false);
   }
 });
