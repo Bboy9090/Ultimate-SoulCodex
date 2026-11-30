@@ -1,0 +1,51 @@
+name: Soul Circle Durable Group Candidate
+on:
+  pull_request:
+    paths:
+      - "server/lib/soul-circle-group-*.ts"
+      - "governance/candidates/soul-circle-group-v1.sql"
+      - "tests/soul-circle-group-postgres.test.ts"
+      - ".github/workflows/soul-circle-durable-group-candidate.yml"
+      - "server/lib/public-profile-projection.ts"
+      - "scripts/ensure-public-share-schema.mjs"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: group_fixture
+          POSTGRES_PASSWORD: disposable_fixture_only
+          POSTGRES_DB: soulcircle_group_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U group_fixture -d soulcircle_group_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://group_fixture:disposable_fixture_only@127.0.0.1:5432/soulcircle_group_ci
+      SOUL_CIRCLE_GROUP_TEST_DB: "1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify exact head
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: npm ci --ignore-scripts
+      - run: npm run build:workspaces
+      - run: npm run check
+      - run: node scripts/ensure-public-share-schema.mjs
+      - name: Execute durable lifecycle and authorization tests
+        run: node --import tsx --test tests/soul-circle-group-postgres.test.ts

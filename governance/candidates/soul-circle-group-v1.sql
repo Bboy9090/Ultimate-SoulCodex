@@ -33,7 +33,7 @@ CREATE TABLE soul_circle_group_grants (
   expires_at timestamptz NOT NULL,
   PRIMARY KEY(group_id,subject_id),
   FOREIGN KEY(group_id,subject_id) REFERENCES soul_circle_group_members(group_id,user_id) ON DELETE CASCADE,
-  CHECK (expires_at > issued_at AND expires_at <= issued_at + interval '180 days')
+  CHECK (expires_at > issued_at AND expires_at <= issued_at + interval '4320 hours')
 );
 CREATE TABLE soul_circle_group_audiences (
   group_id uuid NOT NULL,
@@ -57,4 +57,20 @@ END $$;
 CREATE TRIGGER sc_group_membership_changed_trigger
 AFTER INSERT OR DELETE ON soul_circle_group_members
 FOR EACH ROW EXECUTE FUNCTION sc_group_membership_changed();
+-- A block removes affected group consent so lifting it cannot restore access.
+CREATE FUNCTION sc_group_friendship_blocked() RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+  DELETE FROM soul_circle_group_grants g
+  WHERE EXISTS (
+    SELECT 1 FROM soul_circle_group_audiences a
+    WHERE a.group_id=g.group_id AND a.subject_id=g.subject_id
+      AND ((a.subject_id=NEW.user_low_id AND a.audience_id=NEW.user_high_id)
+        OR (a.subject_id=NEW.user_high_id AND a.audience_id=NEW.user_low_id))
+  );
+  RETURN NULL;
+END $;
+CREATE TRIGGER sc_group_friendship_blocked_trigger
+AFTER UPDATE OF status ON soul_circle_links
+FOR EACH ROW WHEN (NEW.status = 'blocked' AND OLD.status IS DISTINCT FROM NEW.status)
+EXECUTE FUNCTION sc_group_friendship_blocked();
 COMMIT;

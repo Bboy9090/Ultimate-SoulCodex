@@ -4,7 +4,7 @@ import { hashSoulCircleInviteToken, newSoulCircleInviteToken, SOUL_CIRCLE_INVITE
 import { parseGroupSelection, projectGroupViewCandidate, type GroupSnapshot, type GroupGrant } from "./soul-circle-group-consent-candidate";
 
 type QueryResult<T>={rows:T[];rowCount:number|null};
-type Connection={query<T=Record<string,unknown>>(sql:string,params?:unknown[]):Promise<QueryResult<T>>;release():void};
+type Connection={query<T=Record<string,unknown>>(sql:string,params?:unknown[]):Promise<QueryResult<T>>;release(error?:Error):void};
 type Pool={connect():Promise<Connection>};
 type GroupKind="friends"|"partners"|"family";
 type GroupRow={id:string;creatorId:string;kind:GroupKind;revision:number};
@@ -24,15 +24,16 @@ export class DurableSoulCircleGroupCandidate {
   constructor(private pool:Pool,private clock:()=>Date=()=>new Date()){}
   private async tx<T>(fn:(c:Connection)=>Promise<T>):Promise<T>{
     const c=await this.pool.connect();
+    let releaseError:Error|undefined;
     try{
       await c.query("BEGIN");
       const result=await fn(c);
       await c.query("COMMIT");
       return result;
     }catch(error){
-      try{await c.query("ROLLBACK");}catch{/* original error wins */}
+      try{await c.query("ROLLBACK");}catch(rollbackError){releaseError=rollbackError instanceof Error?rollbackError:new Error("Group transaction rollback failed");}
       throw error;
-    }finally{c.release();}
+    }finally{c.release(releaseError);}
   }
   private now(){
     const at=this.clock();
