@@ -52,7 +52,7 @@ app.get("/__test/identity",(req,res)=>{
 });
 app.use("/candidate/groups",createSoulCircleGroupCandidateRouter({repository,enabled:()=>true,allowedOrigin:origin,resolveAccess:id=>resolveProductEntitlementForUser(storage,id)}));
 app.get("/fixture.js",(_req,res)=>res.type("application/javascript").send(readFileSync(bundle)));
-app.get("/circle.css",(_req,res)=>res.type("text/css").send(readFileSync("client/src/theme/soul-circle-cinematic-candidate.css","utf8")+"\n"+readFileSync("client/src/theme/soul-astral-instruments.css","utf8")));
-app.get("/",(_req,res)=>res.type("html").send('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/circle.css"></head><body style="margin:0;background:#07060b;color:#f5efe6"><div id="candidate-root"></div><script src="/fixture.js"></script></body></html>'));
+app.get("/circle.css",(_req,res)=>res.type("text/css").send(readFileSync(new URL("../../client/src/theme/soul-circle-cinematic-candidate.css",import.meta.url),"utf8")+"\n"+readFileSync(new URL("../../client/src/theme/soul-astral-instruments.css",import.meta.url),"utf8")));
+app.get("/",(_req,res)=>res.type("html").send('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/circle.css"></head><body style="margin:0;background:#07060b;color:#f5efe6"><div id="candidate-root"></div><script type="module" src="/fixture.js"></script></body></html>'));
 const server=app.listen(4178,"127.0.0.1",()=>console.log("Isolated Soul Circle browser host ready"));
 process.once("SIGTERM",()=>server.close(()=>void pool.end()));
