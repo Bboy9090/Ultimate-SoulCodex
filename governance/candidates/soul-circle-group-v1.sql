@@ -24,6 +24,15 @@ CREATE TABLE soul_circle_group_invites (
   PRIMARY KEY(group_id,target_id)
 );
 CREATE INDEX sc_group_invites_target_idx ON soul_circle_group_invites(target_id);
+CREATE TABLE soul_circle_group_previews (
+  group_id uuid NOT NULL,
+  subject_id varchar NOT NULL,
+  token_hash varchar(64) NOT NULL UNIQUE CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+  fingerprint varchar(64) NOT NULL CHECK (fingerprint ~ '^[0-9a-f]{64}$'),
+  expires_at timestamptz NOT NULL,
+  PRIMARY KEY(group_id,subject_id),
+  FOREIGN KEY(group_id,subject_id) REFERENCES soul_circle_group_members(group_id,user_id) ON DELETE CASCADE
+);
 CREATE TABLE soul_circle_group_grants (
   group_id uuid NOT NULL,
   subject_id varchar NOT NULL,
@@ -51,6 +60,7 @@ DECLARE gid uuid;
 BEGIN
   gid := CASE WHEN TG_OP = 'DELETE' THEN OLD.group_id ELSE NEW.group_id END;
   UPDATE soul_circle_groups SET revision=revision+1 WHERE id=gid;
+  DELETE FROM soul_circle_group_previews WHERE group_id=gid;
   DELETE FROM soul_circle_group_grants WHERE group_id=gid;
   RETURN NULL;
 END $$;
@@ -60,6 +70,10 @@ FOR EACH ROW EXECUTE FUNCTION sc_group_membership_changed();
 -- A block removes affected group consent so lifting it cannot restore access.
 CREATE FUNCTION sc_group_friendship_blocked() RETURNS trigger LANGUAGE plpgsql AS $sc_block$
 BEGIN
+  DELETE FROM soul_circle_group_previews p
+  WHERE p.subject_id IN (NEW.user_low_id,NEW.user_high_id)
+    AND EXISTS (SELECT 1 FROM soul_circle_group_members m WHERE m.group_id=p.group_id
+      AND m.user_id=CASE WHEN p.subject_id=NEW.user_low_id THEN NEW.user_high_id ELSE NEW.user_low_id END);
   DELETE FROM soul_circle_group_grants g
   WHERE EXISTS (
     SELECT 1 FROM soul_circle_group_audiences a

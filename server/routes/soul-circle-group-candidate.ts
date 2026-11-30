@@ -3,7 +3,7 @@ import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import type { DurableSoulCircleGroupCandidate } from "../lib/soul-circle-group-postgres-candidate";
 
-type Repository=Pick<DurableSoulCircleGroupCandidate,"create"|"invite"|"accept"|"cancelInvite"|"setShare"|"revoke"|"leave"|"view">;
+type Repository=Pick<DurableSoulCircleGroupCandidate,"create"|"invite"|"accept"|"cancelInvite"|"previewShare"|"setShare"|"revoke"|"leave"|"view">;
 const groupId=z.string().uuid();
 const inviteToken=z.string().min(32).max(96).regex(/^[A-Za-z0-9_-]+$/);
 const tokenBody=z.object({token:inviteToken}).strict();
@@ -15,6 +15,8 @@ const shareBody=z.object({
   audienceRefs:z.array(z.string().uuid()).min(1).max(11),
   selection:z.object({fields:z.array(z.enum(["displayName","sunSign","moonSign","risingSign","lifePath","comparisonChart"])).min(1).max(6),displayName:z.string().trim().min(1).max(80).optional()}).strict()
 }).strict();
+const confirmBody=shareBody.extend({previewToken:inviteToken}).strict();
+const sessionScope=(req:Request)=>typeof req.sessionID==="string"?req.sessionID:"";
 const actor=(req:Request):string|null=>{
   const id=(req as Request & {session?:{userId?:unknown}}).session?.userId;
   return typeof id==="string"&&id.length>0&&id.length<=128&&id.trim()===id?id:null;
@@ -75,10 +77,16 @@ export function createSoulCircleGroupCandidateRouter(deps:{repository:Repository
     if(!group.success||!body.success)return unavailable(res);
     return await deps.repository.cancelInvite(id,group.data,body.data.token)?res.status(204).end():unavailable(res);
   }));
-  router.put("/:groupId/share",safe(async(req,res,id)=>{
+  router.post("/:groupId/share-preview",safe(async(req,res,id)=>{
     const group=groupId.safeParse(req.params.groupId),body=shareBody.safeParse(req.body);
     if(!group.success)return unavailable(res);if(!body.success)return invalid(res);
-    return await deps.repository.setShare(id,group.data,body.data.revision,body.data.audienceRefs,body.data.selection)?res.status(204).end():unavailable(res);
+    const result=await deps.repository.previewShare(id,group.data,body.data.revision,body.data.audienceRefs,body.data.selection,sessionScope(req));
+    return result?res.json(result):unavailable(res);
+  }));
+  router.put("/:groupId/share",safe(async(req,res,id)=>{
+    const group=groupId.safeParse(req.params.groupId),body=confirmBody.safeParse(req.body);
+    if(!group.success)return unavailable(res);if(!body.success)return invalid(res);
+    return await deps.repository.setShare(id,group.data,body.data.revision,body.data.audienceRefs,body.data.selection,sessionScope(req),body.data.previewToken)?res.status(204).end():unavailable(res);
   }));
   router.post("/:groupId/revoke",safe(async(req,res,id)=>{
     const group=groupId.safeParse(req.params.groupId);if(!group.success)return unavailable(res);

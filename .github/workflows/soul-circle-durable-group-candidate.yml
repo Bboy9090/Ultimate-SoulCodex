@@ -6,6 +6,10 @@ on:
       - "server/routes/soul-circle-group-candidate.ts"
       - "governance/candidates/soul-circle-group-v1.sql"
       - "tests/soul-circle-group-postgres.test.ts"
+      - "tests/soul-circle-group-consent-interface.test.ts"
+      - "client/src/lib/soulCircleGroupConsentCandidate.ts"
+      - "client/src/components/SoulCircleGroupConsentCandidate.tsx"
+      - "tsconfig.json"
       - ".github/workflows/soul-circle-durable-group-candidate.yml"
       - "server/lib/public-profile-projection.ts"
       - "scripts/ensure-public-share-schema.mjs"
@@ -48,5 +52,7 @@ jobs:
       - run: npm run build:workspaces
       - run: npm run check
       - run: node scripts/ensure-public-share-schema.mjs
+      - name: Execute isolated consent interface contracts
+        run: node --import tsx --test tests/soul-circle-group-consent-interface.test.ts
       - name: Execute durable lifecycle and authorization tests
         run: node --import tsx --test tests/soul-circle-group-postgres.test.ts
