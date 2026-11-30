@@ -1,6 +1,8 @@
 import { apiFetch } from "./queryClient";
 import { ATLAS_SIGNS, type AtlasSign } from "./astrologyAtlas";
 import type { SharedChartPlacement } from "./friendChartCompatibility";
+import { personalAtlasPlacements } from "./personalAstrologyAtlas";
+import { getVerifiedPlacement } from "./placementVerification";
 
 /**
  * Client for Soul Circle (server: server/routes/soul-circle.ts, docs/SOUL_CIRCLE.md).
@@ -234,4 +236,30 @@ export function splitUpdates<T extends { read: boolean }>(items: T[], showAll: b
   const visible = showAll ? items : items.slice(0, collapsed);
   const hidden = showAll ? [] : items.slice(collapsed);
   return { visible, hiddenCount: hidden.length, hiddenUnread: hidden.filter((item) => !item.read).length };
+}
+
+
+/** A separately consented Moon sign is sufficient for a sign-only reflection.
+ * No house is invented, and disagreement between two admitted sources is withheld.
+ */
+export function circleSharedPlacements(chart: SoulCircleChart | null | undefined): SharedChartPlacement[] {
+  const rows = comparablePlacements(chart).filter(row => row.key !== "moon");
+  const moons = comparablePlacements(chart).filter(row => row.key === "moon");
+  const sign = typeof chart?.moonSign === "string" && SIGN_SET.has(chart.moonSign) ? chart.moonSign as AtlasSign : undefined;
+  if (moons.length > 1 || (moons.length === 1 && sign && moons[0].sign !== sign)) return rows;
+  if (moons.length === 1) return [...rows, moons[0]];
+  return sign ? [...rows, {key:"moon",sign}] : rows;
+}
+export function circleViewerPlacements(astrology: any): SharedChartPlacement[] {
+  const rows: SharedChartPlacement[] = personalAtlasPlacements(astrology ?? {})
+    .filter(row => row.kind !== "angle" && row.house)
+    .map(({key,sign,house}) => ({key,sign,house}));
+  const nested=getVerifiedPlacement(astrology?.planets?.moon), root=getVerifiedPlacement(astrology?.moon);
+  const moons=rows.filter(row=>row.key==="moon");
+  const others=rows.filter(row=>row.key!=="moon");
+  if(nested&&root&&nested.sign!==root.sign)return others;
+  const sign=(nested??root)?.sign;
+  if(!sign||!SIGN_SET.has(sign))return others;
+  if(moons.length===1&&moons[0].sign===sign)return rows;
+  return [...others,{key:"moon",sign:sign as AtlasSign}];
 }

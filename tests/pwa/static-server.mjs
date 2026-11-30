@@ -94,8 +94,8 @@ const server = http.createServer(async (request, response) => {
     if (method === "GET" && requestUrl.pathname.startsWith("/api/soul-circle/")) {
       const owner = /(?:^|;\s*)sc-test-owner=1(?:;|$)/.test(cookies) && !freeAccount && !guest;
       const revoked = /(?:^|;\s*)sc-test-circle-revoked=1(?:;|$)/.test(cookies);
-      const row = (id, displayName, sunSign) => ({ id, displayName, since: "2026-01-01T00:00:00Z", iShare: null, theirChart: { displayName, sunSign }, theirChartStatus: "shared", myPreview: null });
-      const rows = owner ? [row("qa-circle-first", "Owner-only Cedar", "Virgo"), row("qa-circle-second", "Owner-only Maple", "Gemini")] : freeAccount ? [row("qa-circle-free", "Free-only Ash", "Leo")] : [];
+      const row = (id, displayName, sunSign, moonSign) => ({ id, displayName, since: "2026-01-01T00:00:00Z", iShare: null, theirChart: { displayName, sunSign, moonSign }, theirChartStatus: "shared", myPreview: null });
+      const rows = (owner ? [row("qa-circle-first", "Owner-only Cedar", "Virgo", "Virgo"), row("qa-circle-second", "Owner-only Maple", "Gemini", "Leo")] : freeAccount ? [row("qa-circle-free", "Free-only Ash", "Leo", "Taurus")] : []).filter(row => !revoked || row.id !== "qa-circle-first");
       let status = 200, body;
       const path = requestUrl.pathname;
       if (!owner && !freeAccount) { status = 401; body = { code: "sign_in_required" }; }
