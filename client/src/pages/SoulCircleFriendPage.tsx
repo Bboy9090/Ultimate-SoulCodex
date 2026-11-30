@@ -5,8 +5,7 @@ import Navigation from "@/components/navigation";
 import { useActiveProfile } from "@/hooks/useActiveProfile";
 import { useProductAccess } from "@/hooks/useProductAccess";
 import { tierAllowsCapability } from "@shared/product-access";
-import { compareFriendCharts } from "@/lib/friendChartCompatibility";
-import { personalAtlasPlacements } from "@/lib/personalAstrologyAtlas";
+import { circleRelationshipStory, compareFriendCharts } from "@/lib/friendChartCompatibility";
 import {
   BIG_THREE,
   EVERYTHING_VERIFIED,
@@ -14,7 +13,8 @@ import {
   SoulCircleError,
   buildShareSelection,
   chartChips,
-  comparablePlacements,
+  circleSharedPlacements,
+  circleViewerPlacements,
   disclosedChips,
   needsVerification,
   soulCircleApi,
@@ -49,6 +49,7 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
   const deeperUnlocked = tierAllowsCapability(tier, "interpretation_depth");
 
   const [friend, setFriend] = useState<SoulCircleFriend | null>(null);
+  const [friends, setFriends] = useState<SoulCircleFriend[]>([]);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState("");
   const [fields, setFields] = useState<SoulCircleField[]>([]);
@@ -61,12 +62,15 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
   const load = useCallback(async () => {
     const version = ++requestVersion.current;
     setFriend(null);
+    setFriends([]);
     setSaved(null);
     setMissing(false);
     setError("");
     try {
-      const loaded = await soulCircleApi.getFriend(id);
+      const [loaded, rows] = await Promise.all([soulCircleApi.getFriend(id), soulCircleApi.listFriends()]);
       if (version !== requestVersion.current) return;
+      if (!Array.isArray(rows) || loaded?.id !== id || !rows.some(row => row.id === id)) { setMissing(true); return; }
+      setFriends(rows);
       setFriend(loaded);
       setFields(loaded.iShare?.fields ?? []);
       setDisplayName(loaded.myPreview?.displayName ?? "");
@@ -75,6 +79,7 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
     } catch (failure) {
       if (version !== requestVersion.current) return;
       setFriend(null);
+      setFriends([]);
       setSaved(null);
       setFields([]);
       setDisplayName("");
@@ -87,13 +92,11 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
 
   // Comparison happens here, on this device, against this person's own saved chart.
   const comparison = useMemo(() => {
-    const theirs = comparablePlacements(friend?.theirChart);
-    const mine = personalAtlasPlacements((((profile as any)?.verifiedAstrologyData ?? profile?.astrologyData) ?? {}) as any)
-      .filter((placement) => placement.kind !== "angle" && placement.house)
-      .map(({ key, sign, house }) => ({ key, sign, house }));
-    if (theirs.length === 0 || mine.length === 0) return { result: null, theirs: theirs.length, mine: mine.length };
-    return { result: compareFriendCharts(mine, theirs), theirs: theirs.length, mine: mine.length };
-  }, [friend?.theirChart, profile]);
+    const theirs = circleSharedPlacements(friend?.theirChartStatus === "shared" ? friend.theirChart : null);
+    const mine = circleViewerPlacements((profile as any)?.verifiedAstrologyData ?? profile?.astrologyData);
+    const result = compareFriendCharts(mine, theirs);
+    return { result: result.friendshipMatches.length ? result : null, theirs: theirs.length, mine: mine.length };
+  }, [friend?.theirChart, friend?.theirChartStatus, profile]);
 
   async function saveSharing() {
     setError(""); setNeedsVerify(false); setSaved(null);
@@ -119,6 +122,10 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
   const identityHref = (profile as any)?.id ? `/profile/${(profile as any).id}` : "/create";
   const visiblePerspectives = comparison.result ? (deeperUnlocked ? comparison.result.friendshipPerspectives : comparison.result.friendshipPerspectives.slice(0, 1)) : [];
   const visibleMoments = comparison.result ? (deeperUnlocked ? comparison.result.conversationMoments : comparison.result.conversationMoments.slice(0, 2)) : [];
+  const story = circleRelationshipStory(comparison.result ? (deeperUnlocked ? comparison.result.friendshipMatches : comparison.result.friendshipMatches.slice(0, 1)) : []);
+  const currentIndex = friends.findIndex(row => row.id === id);
+  const previous = currentIndex > 0 ? friends[currentIndex - 1] : undefined;
+  const next = currentIndex >= 0 ? friends[currentIndex + 1] : undefined;
 
   if (missing) {
     return (
@@ -136,8 +143,15 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
       <Navigation />
       <main className="sc-page">
         <Link href="/circle" className="text-sm text-[var(--sc-gold-bright)] no-underline">← Soul Circle</Link>
+        {friends.length > 0 && <nav aria-label="Switch friends" className="sc-panel mt-4 p-3" data-testid="circle-friend-switcher">
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold text-[var(--sc-ivory)]">Your people</h2><span className="text-xs text-[var(--sc-stone)]">{currentIndex+1} of {friends.length}</span></div>
+          <ul className="mt-2 max-h-44 space-y-1 overflow-y-auto overscroll-contain" aria-label="Friends in your circle">
+            {friends.map(row=><li key={row.id}><Link href={`/circle/${encodeURIComponent(row.id)}`} aria-current={row.id===id?"page":undefined} data-testid={`circle-switch-friend-${row.id}`} className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-gold)] ${row.id===id?"border border-[var(--sc-line-gold)] bg-white/10":"border border-transparent"}`}><span className="flex min-w-0 flex-1 flex-col"><strong className="break-words text-sm text-[var(--sc-ivory)]">{row.displayName}</strong><span className="text-xs text-[var(--sc-stone)]">{row.theirChartStatus==="shared"?"Shared results available":row.theirChartStatus==="unavailable"?"Awaiting verification":"Private"}</span></span>{row.id===id&&<span className="text-xs text-[var(--sc-gold-bright)]">Selected</span>}</Link></li>)}
+          </ul>
+          <div className="mt-2 flex flex-wrap justify-between gap-2">{previous&&<Link href={`/circle/${encodeURIComponent(previous.id)}`} className="sc-button-secondary inline-flex min-h-11">← Previous friend</Link>}{next&&<Link href={`/circle/${encodeURIComponent(next.id)}`} className="sc-button-secondary ml-auto inline-flex min-h-11">Next friend →</Link>}</div>
+        </nav>}
         <header className="pb-6 pt-3">
-          <p className="sc-eyebrow">Friend</p>
+          <p className="sc-eyebrow">You &amp; your friend</p>
           <h1 className="mt-3 font-serif text-[clamp(2rem,6vw,3.5rem)] leading-[1.02] text-[var(--sc-ivory)]" data-testid="circle-friend-name">{friend?.displayName ?? "Loading…"}</h1>
         </header>
 
@@ -150,6 +164,64 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
         <button type="button" onClick={() => void load()} className="sc-button-secondary mb-4" disabled={saving}>Refresh shared results</button>
         {friend ? (
           <div className="grid gap-5 lg:grid-cols-2">
+            <section className="sc-panel p-5 lg:col-span-2" aria-labelledby="circle-compare-title" data-testid="circle-compare">
+              <p className="sc-eyebrow">Compared on your device</p>
+              <h2 id="circle-compare-title" className="mt-2 font-serif text-2xl text-[var(--sc-ivory)]">You &amp; {friend.displayName}</h2>
+              {comparison.result ? (
+                <>
+                  {story&&<div className="mt-4 space-y-4" data-testid="circle-relationship-story">
+                    <div><h3 className="font-semibold text-[var(--sc-ivory)]">How you might click</h3><p className="mt-1 text-base leading-7 text-[var(--sc-ivory-soft)]">{story.connection}</p></div>
+                    <div><h3 className="font-semibold text-[var(--sc-ivory)]">Where you may clash</h3><p className="mt-1 text-base leading-7 text-[var(--sc-ivory-soft)]">{story.friction}</p></div>
+                    <div className="rounded-xl border border-[var(--sc-line-gold)] p-4"><h3 className="font-semibold text-[var(--sc-gold-bright)]">Try this together</h3><p className="mt-1 text-sm leading-6 text-[var(--sc-ivory-soft)]">{story.action}</p></div>
+                  </div>}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <span className="sc-trust-chip">Evidence: {comparison.result.friendshipCoverage.matched}/4 friendship placements on both charts</span>
+                    <span className="sc-trust-chip">Symbolic comparison, not a relationship rating</span>
+                  </div>
+                  <details className="mt-4"><summary className="min-h-11 cursor-pointer font-semibold text-[var(--sc-gold-bright)]">Explore your shared chart details</summary>
+                  {story&&<ul className="mt-2 space-y-1 text-sm text-[var(--sc-stone)]">{story.basis.map(row=><li key={row.key}>{row.label}: You — {row.yours}; them — {row.theirs}</li>)}</ul>}
+                  <div className="mt-4 grid gap-3 md:grid-cols-2">
+                    {visiblePerspectives.map((item) => (
+                      <article key={item.key} className="rounded-xl border border-white/10 bg-black/15 p-4">
+                        <h3 className="font-serif text-xl text-[var(--sc-ivory)]">{item.label}</h3>
+                        <p className="mt-2 text-sm leading-6 text-[var(--sc-ivory-soft)]">{item.youExperienceThem}</p>
+                        <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]">{item.theyExperienceYou}</p>
+                        <p className="mt-3 text-sm leading-6"><strong>Potential strength: </strong>{item.strength}</p>
+                        <p className="mt-2 text-sm leading-6"><strong>Possible friction: </strong>{item.watchPoint}</p>
+                        <p className="mt-2 text-sm leading-6"><strong>Try together: </strong>{item.repair}</p>
+                      </article>
+                    ))}
+                  </div>
+                  </details>
+                  {visibleMoments.length > 0 ? (
+                    <div className="mt-5" data-testid="circle-conversation-lab">
+                      <h3 className="font-serif text-xl text-[var(--sc-ivory)]">Conversation Lab: a reading worth talking about</h3>
+                      <div className="mt-3 grid gap-3 md:grid-cols-2">
+                        {visibleMoments.map((moment) => (
+                          <article key={moment.key} className="rounded-xl border border-white/10 bg-black/15 p-4">
+                            <h4 className="font-serif text-lg text-[var(--sc-ivory)]">{moment.label}</h4>
+                            <p className="mt-1 text-xs text-[var(--sc-stone)]">{moment.basis}</p>
+                            <p className="mt-3 text-base font-semibold leading-7 text-[var(--sc-gold-bright)]">{moment.question}</p>
+                            <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]">{moment.followUp}</p>
+                          </article>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                  {!deeperUnlocked && (comparison.result.friendshipPerspectives.length > visiblePerspectives.length || comparison.result.conversationMoments.length > visibleMoments.length) ? (
+                    <p className="mt-4 text-sm text-[var(--sc-stone)]">Free includes a first look. <Link href="/pricing" className="font-semibold text-[var(--sc-gold-bright)]">Soul Codex+</Link> opens the rest of the supported placements.</p>
+                  ) : null}
+                  <p className="mt-4 text-xs leading-5 text-[var(--sc-stone)]">Symbolic reflection from placements you both have verified, not a measure of the friendship or a prediction. Your own chart never leaves this device to make this comparison.</p>
+                </>
+              ) : (
+                <p className="mt-3 text-sm leading-6 text-[var(--sc-stone)]" data-testid="circle-compare-unavailable">
+                  {comparison.theirs === 0
+                    ? "A relationship reflection needs them to share a verified Moon sign or verified friendship placements with you."
+                    : comparison.mine === 0 ? <>Verify your own chart to compare shared placements. <Link href={identityHref} className="font-semibold text-[var(--sc-gold-bright)]">Verify your chart →</Link></> : "There are no matching verified friendship placements yet. Missing results are not a negative relationship judgment."}
+                </p>
+              )}
+            </section>
+
             <section className="sc-panel p-5" aria-labelledby="circle-theirs-title" data-testid="circle-theirs">
               <h2 id="circle-theirs-title" className="font-serif text-2xl text-[var(--sc-ivory)]">What they share with you</h2>
               {friend.theirChartStatus === "shared" ? (
@@ -199,58 +271,6 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
                   <p className="mt-2 text-xs text-[var(--sc-stone)]">Sharing renews every 180 days and ends if either of you leaves.</p>
                 </div>
               ) : null}
-            </section>
-
-            <section className="sc-panel p-5 lg:col-span-2" aria-labelledby="circle-compare-title" data-testid="circle-compare">
-              <p className="sc-eyebrow">Compared on your device</p>
-              <h2 id="circle-compare-title" className="mt-2 font-serif text-2xl text-[var(--sc-ivory)]">You &amp; {friend.displayName}</h2>
-              {comparison.result ? (
-                <>
-                  <p className="mt-3 text-base leading-7 text-[var(--sc-ivory-soft)]">{comparison.result.guideSummary.headline}</p>
-                  <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]">{comparison.result.guideSummary.streetTranslation}</p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <span className="sc-trust-chip">Evidence: {comparison.result.friendshipCoverage.matched}/4 friendship placements on both charts</span>
-                    <span className="sc-trust-chip">Symbolic comparison, not a relationship rating</span>
-                  </div>
-                  <div className="mt-4 grid gap-3 md:grid-cols-2">
-                    {visiblePerspectives.map((item) => (
-                      <article key={item.key} className="rounded-xl border border-white/10 bg-black/15 p-4">
-                        <h3 className="font-serif text-xl text-[var(--sc-ivory)]">{item.label}</h3>
-                        <p className="mt-2 text-sm leading-6 text-[var(--sc-ivory-soft)]">{item.youExperienceThem}</p>
-                        <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]">{item.theyExperienceYou}</p>
-                        <p className="mt-3 text-sm leading-6"><strong>Potential strength: </strong>{item.strength}</p>
-                        <p className="mt-2 text-sm leading-6"><strong>Possible friction: </strong>{item.watchPoint}</p>
-                        <p className="mt-2 text-sm leading-6"><strong>Try together: </strong>{item.repair}</p>
-                      </article>
-                    ))}
-                  </div>
-                  {visibleMoments.length > 0 ? (
-                    <div className="mt-5" data-testid="circle-conversation-lab">
-                      <h3 className="font-serif text-xl text-[var(--sc-ivory)]">Conversation Lab: a reading worth talking about</h3>
-                      <div className="mt-3 grid gap-3 md:grid-cols-2">
-                        {visibleMoments.map((moment) => (
-                          <article key={moment.key} className="rounded-xl border border-white/10 bg-black/15 p-4">
-                            <h4 className="font-serif text-lg text-[var(--sc-ivory)]">{moment.label}</h4>
-                            <p className="mt-1 text-xs text-[var(--sc-stone)]">{moment.basis}</p>
-                            <p className="mt-3 text-base font-semibold leading-7 text-[var(--sc-gold-bright)]">{moment.question}</p>
-                            <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]">{moment.followUp}</p>
-                          </article>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
-                  {!deeperUnlocked && (comparison.result.friendshipPerspectives.length > visiblePerspectives.length || comparison.result.conversationMoments.length > visibleMoments.length) ? (
-                    <p className="mt-4 text-sm text-[var(--sc-stone)]">Free includes a first look. <Link href="/pricing" className="font-semibold text-[var(--sc-gold-bright)]">Soul Codex+</Link> opens the rest of the supported placements.</p>
-                  ) : null}
-                  <p className="mt-4 text-xs leading-5 text-[var(--sc-stone)]">Symbolic reflection from placements you both have verified, not a measure of the friendship or a prediction. Your own chart never leaves this device to make this comparison.</p>
-                </>
-              ) : (
-                <p className="mt-3 text-sm leading-6 text-[var(--sc-stone)]" data-testid="circle-compare-unavailable">
-                  {comparison.theirs === 0
-                    ? "Comparison needs them to share their verified planets and houses with you."
-                    : <>Comparison needs verified planets and houses on your own chart. <Link href={identityHref} className="font-semibold text-[var(--sc-gold-bright)]">Verify your chart →</Link></>}
-                </p>
-              )}
             </section>
 
             <section className="sc-panel p-5 lg:col-span-2" aria-label="Leave or block">

@@ -162,6 +162,11 @@ A future group is distinct from a friendship. Membership alone grants no chart a
 Before enabling: durable tables, migrations and transaction/locking contract, atomic membership revision increments, invitation accept/leave/remove/block lifecycle, group-specific consent screen and preview, expiry and deletion cascades, rate limits, no-store authenticated endpoints, revalidation before response, two- and three-account integration tests including concurrent revoke/leave/block, account isolation and offline failure behavior. The candidate is not a routable feature, and no claim of production group storage or consent is made.
 
 
+## Narrative-first friend browsing candidate
+
+The friend detail view now presents a vertical, account-scoped friend switcher with current selection and previous/next navigation. Selecting a different friend remounts the private view, fetches fresh detail and membership, and clears prior results. The relationship reflection precedes sharing controls: how you may connect, where approaches may differ, and one actionable conversation. Technical placements are inspectable separately. A mutually available verified Moon sign can support a sign-only emotional-rhythm reflection even without full house sharing; contradictory or missing Moon evidence is withheld. No compatibility percentages, invented houses, new consent scopes, birth-data transmission or group activation. Existing depth restrictions remain in effect. Browser fixture acceptance includes switching between distinct friend readings, revocation and account switching; synthetic identities are not proof of real production authorization.
+
+
 ## Durable group repository candidate (not activated)
 
 The isolated repository `server/lib/soul-circle-group-postgres-candidate.ts` implements real PostgreSQL transactions for create, targeted invite, accept, cancel, field/audience-specific share, revoke, leave and read. Candidate schema `governance/candidates/soul-circle-group-v1.sql` is deliberately outside the production migration journal and startup preflight. It must not be applied to live databases until separately authorized and integrated.
