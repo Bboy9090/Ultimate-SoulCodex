@@ -5,7 +5,7 @@ import Navigation from "@/components/navigation";
 import { useActiveProfile } from "@/hooks/useActiveProfile";
 import { useProductAccess } from "@/hooks/useProductAccess";
 import { tierAllowsCapability } from "@shared/product-access";
-import { CIRCLE_RELATIONSHIP_MODES, circleRelationshipStory, compareFriendCharts, type CircleRelationshipMode } from "@/lib/friendChartCompatibility";
+import { CIRCLE_RELATIONSHIP_MODES, circleDailyReflection, circleLocalDate, circleRelationshipStory, compareFriendCharts, type CircleRelationshipMode } from "@/lib/friendChartCompatibility";
 import {
   BIG_THREE,
   EVERYTHING_VERIFIED,
@@ -51,6 +51,14 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
   const [friend, setFriend] = useState<SoulCircleFriend | null>(null);
   const [friends, setFriends] = useState<SoulCircleFriend[]>([]);
   const [mode, setMode] = useState<CircleRelationshipMode>("friendship");
+  const [today, setToday] = useState(()=>circleLocalDate(new Date()));
+  useEffect(()=>{
+    const update=()=>setToday(circleLocalDate(new Date()));
+    const timer=window.setInterval(update,60000);
+    window.addEventListener("focus",update);
+    document.addEventListener("visibilitychange",update);
+    return ()=>{window.clearInterval(timer);window.removeEventListener("focus",update);document.removeEventListener("visibilitychange",update);};
+  },[]);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState("");
   const [fields, setFields] = useState<SoulCircleField[]>([]);
@@ -123,7 +131,9 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
   const identityHref = (profile as any)?.id ? `/profile/${(profile as any).id}` : "/create";
   const visiblePerspectives = comparison.result ? (deeperUnlocked ? comparison.result.friendshipPerspectives : comparison.result.friendshipPerspectives.slice(0, 1)) : [];
   const visibleMoments = comparison.result ? (deeperUnlocked ? comparison.result.conversationMoments : comparison.result.conversationMoments.slice(0, 2)) : [];
-  const story = circleRelationshipStory(comparison.result ? (deeperUnlocked ? comparison.result.friendshipMatches : comparison.result.friendshipMatches.slice(0, 1)) : [], mode);
+  const admittedMatches = comparison.result ? (deeperUnlocked ? comparison.result.friendshipMatches : comparison.result.friendshipMatches.slice(0, 1)) : [];
+  const story = circleRelationshipStory(admittedMatches, mode);
+  const daily = circleDailyReflection(admittedMatches,mode,today);
   const currentIndex = friends.findIndex(row => row.id === id);
   const previous = currentIndex > 0 ? friends[currentIndex - 1] : undefined;
   const next = currentIndex >= 0 ? friends[currentIndex + 1] : undefined;
@@ -179,6 +189,7 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
                     <div><h3 className="font-semibold text-[var(--sc-ivory)]">Where you may clash</h3><p className="mt-1 text-base leading-7 text-[var(--sc-ivory-soft)]">{story.friction}</p></div>
                     <div className="rounded-xl border border-[var(--sc-line-gold)] p-4"><h3 className="font-semibold text-[var(--sc-gold-bright)]">Try this together</h3><p className="mt-1 text-sm leading-6 text-[var(--sc-ivory-soft)]">{story.action}</p></div>
                   </div>}
+                  {daily&&<section className="mt-5 rounded-xl border border-[var(--sc-line)] p-4" aria-label="Today’s relationship practice" data-testid="circle-daily-reflection"><p className="sc-eyebrow"><time dateTime={daily.date}>{daily.date}</time> · {daily.focus}</p><h3 className="mt-2 font-serif text-xl text-[var(--sc-ivory)]">Today’s relationship practice</h3><p className="mt-2 text-sm leading-6 text-[var(--sc-ivory-soft)]">{daily.reflection}</p><p className="mt-2 text-sm font-semibold leading-6 text-[var(--sc-gold-bright)]">{daily.action}</p><details className="mt-2"><summary className="min-h-11 cursor-pointer text-sm">Why this theme?</summary><p className="text-xs leading-5 text-[var(--sc-stone)]">{daily.basis.label}: You — {daily.basis.yours}; them — {daily.basis.theirs}. This rotates existing shared chart themes by your local calendar date, not current planetary transits or a prediction.</p></details></section>}
                   <div className="mt-3 flex flex-wrap gap-2">
                     <span className="sc-trust-chip">Evidence: {comparison.result.friendshipCoverage.matched}/4 friendship placements on both charts</span>
                     <span className="sc-trust-chip">Symbolic comparison, not a relationship rating</span>

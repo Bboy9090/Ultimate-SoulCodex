@@ -184,3 +184,7 @@ The candidate router in server/routes/soul-circle-group-candidate.ts is not moun
 ## Relationship perspectives
 
 Friendship, Romantic and Family are private user-selected reading perspectives, not inferred or shared relationship labels. Mode selection does not change the admitted source subset, entitlement, server consent or friendship. It resets on friend/account remount. Each mode changes the practical context and conversation action for the same admitted matches. Shared sign pairs appear side by side in the existing disclosure; no degree-based overlay or inter-chart aspect is claimed. Missing house comparisons explicitly remain unavailable. Existing generic conversation questions are labeled separately. Tests cover distinct mode output, same source subset, no overlap, invalid mode, missing houses and friend-switch reset. No billing or production group activation.
+
+## Daily relationship practice
+
+A private, deterministic calendar rotation over the currently admitted shared placement subset. Three practice variants per available theme, stable within the local calendar day and refreshed on focus, visibility change or the minute timer. It does not compute transits or predict a day, and makes no new requests, stores no friend data and never expands sharing or access. Missing matches suppress the practice. Same-source and different-friend tests, date/invalid/duplicate input tests, and the existing revocation browser journey cover the new surface. The mode-specific story remains separate.

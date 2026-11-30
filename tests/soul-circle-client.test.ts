@@ -20,7 +20,7 @@ import {
   splitUpdates,
   toggleField,
 } from "../client/src/lib/soulCircleClient";
-import { circleRelationshipStory, compareFriendCharts } from "../client/src/lib/friendChartCompatibility";
+import { circleDailyReflection, circleLocalDate, circleRelationshipStory, compareFriendCharts } from "../client/src/lib/friendChartCompatibility";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -213,4 +213,26 @@ test("missing houses never become a different-house claim in shared sign reflect
   assert.equal(result.friendshipMatches[0].sameHouse,null);
   assert.match(result.friendshipPerspectives[0].strength,/House comparison is unavailable/);
   assert.doesNotMatch(result.friendshipPerspectives[0].strength,/Different houses/);
+});
+
+
+test("daily reflection is stable for a date, rotates across admitted themes, and cannot expand access",()=>{
+  const matches=compareFriendCharts([{key:"moon",sign:"Virgo"},{key:"mercury",sign:"Gemini"}],[{key:"moon",sign:"Leo"},{key:"mercury",sign:"Scorpio"}]).friendshipMatches;
+  const free=matches.slice(0,1);
+  const days=Array.from({length:6},(_,i)=>"2026-11-"+String(20+i));
+  const practices=days.map(date=>circleDailyReflection(free,"friendship",date)!);
+  assert.equal(new Set(practices.map(row=>row.action)).size,3);
+  for(const practice of practices){assert.equal(practice.basis.key,"moon");assert.equal(practice.basis.theirs,"Leo");assert.equal(practice.method,"rotating-symbolic-reflection");}
+  assert.deepEqual(circleDailyReflection(free,"friendship",days[0]),practices[0]);
+  const deep=days.map(date=>circleDailyReflection(matches,"friendship",date)!);
+  assert.deepEqual(new Set(deep.map(row=>row.basis.key)),new Set(["moon","mercury"]));
+  assert.deepEqual(deep,days.map(date=>circleDailyReflection([...matches].reverse(),"friendship",date)!));
+  const other=compareFriendCharts([{key:"moon",sign:"Virgo"}],[{key:"moon",sign:"Taurus"}]).friendshipMatches;
+  assert.notEqual(circleDailyReflection(other,"friendship",days[0])?.reflection,practices[0].reflection);
+  assert.equal(circleDailyReflection([],"family",days[0]),null);
+  for(const date of ["","2026-02-30","2026-11-20T12:00:00Z"])assert.equal(circleDailyReflection(free,"friendship",date),null);
+  assert.equal(circleDailyReflection(free,"unknown" as any,days[0]),null);
+  assert.equal(circleDailyReflection([free[0],free[0]],"friendship",days[0]),null);
+  assert.equal(circleLocalDate(new Date(2026,10,29,23,59)),"2026-11-29");
+  assert.equal(circleLocalDate(new Date(2026,10,30,0,0)),"2026-11-30");
 });

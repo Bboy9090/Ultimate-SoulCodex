@@ -269,6 +269,11 @@ test("Soul Circle hides previous friend and account results, including revocatio
   await expect(story).toContainText("Where you may clash");
   await expect(story).toContainText("Try this together");
   const cedarStory = await story.innerText();
+  const daily = page.getByTestId("circle-daily-reflection");
+  await expect(daily).toBeVisible();
+  const cedarDaily = await daily.innerText();
+  await daily.getByText("Why this theme?",{exact:true}).click();
+  await expect(daily).toContainText("them — Virgo");
   const modes = page.getByTestId("circle-relationship-mode");
   await expect(modes.getByRole("radio",{name:"Friendship",exact:true})).toBeChecked();
   await modes.getByRole("radio",{name:"Romantic",exact:true}).check();
@@ -284,6 +289,10 @@ test("Soul Circle hides previous friend and account results, including revocatio
   await expect(page.getByTestId("circle-friend-name")).toHaveText("Owner-only Maple");
   await expect(page.getByTestId("circle-theirs")).toContainText("Gemini");
   await expect(story).toContainText("feel acknowledged");
+  await expect(daily).toBeVisible();
+  expect(await daily.innerText()).not.toBe(cedarDaily);
+  await daily.getByText("Why this theme?",{exact:true}).click();
+  await expect(daily).toContainText("them — Leo");
   await expect(modes.getByRole("radio",{name:"Friendship",exact:true})).toBeChecked();
   await modes.getByRole("radio",{name:"Family",exact:true}).check();
   await expect(story).toContainText("Respect the answer");
@@ -295,6 +304,7 @@ test("Soul Circle hides previous friend and account results, including revocatio
   await page.request.post("/__test/circle-revoked");
   await page.getByRole("button", { name: "Refresh shared results", exact: true }).click();
   await expect(page.getByTestId("circle-friend-missing")).toBeVisible();
+  await expect(daily).toHaveCount(0);
   await expect(page.getByText("Owner-only Cedar", { exact: true })).toHaveCount(0);
   await navigateWithinApp(page, "/settings");
   await page.getByTestId("button-logout").click();

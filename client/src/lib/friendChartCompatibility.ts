@@ -300,3 +300,39 @@ export function circleRelationshipStory(matches: readonly ChartPlacementMatch[],
     basis:admitted.map(m=>({key:m.key,label:FRIENDSHIP_LABELS[m.key as typeof FRIENDSHIP_KEYS[number]],yours:m.yours.sign,theirs:m.theirs.sign})),
   };
 }
+
+
+/** Calendar rotation of existing symbolic inputs, not a new transit forecast.
+ * Caller passes only placements admitted at the current access tier.
+ */
+export function circleDailyReflection(matches: readonly ChartPlacementMatch[], mode: CircleRelationshipMode, localDate: string) {
+  if(!CIRCLE_RELATIONSHIP_MODES.includes(mode)||typeof localDate!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(localDate))return null;
+  const ms=Date.parse(localDate+"T00:00:00Z");
+  if(!Number.isFinite(ms)||new Date(ms).toISOString().slice(0,10)!==localDate)return null;
+  const admitted=FRIENDSHIP_KEYS.flatMap(key=>{
+    const rows=matches.filter(row=>row.key===key);
+    return rows.length===1&&Object.hasOwn(ELEMENT,rows[0].yours.sign)&&Object.hasOwn(ELEMENT,rows[0].theirs.sign)?rows:[];
+  });
+  if(!admitted.length)return null;
+  const day=ms/86400000;
+  const position=((day%(admitted.length*3))+(admitted.length*3))%(admitted.length*3);
+  const match=admitted[position%admitted.length];
+  const phase=Math.floor(position/admitted.length);
+  const story=circleRelationshipStory([match],mode);
+  if(!story)return null;
+  const prompts:Record<typeof FRIENDSHIP_KEYS[number],readonly [string,string]> = {
+    moon:["Recall a time you felt supported by this person. What did they actually do that helped?","If you need support today, describe one specific need rather than expecting the other person to infer it."],
+    mercury:["Notice a difference in how you explain things. What question would help you understand their meaning?","Choose one low-stakes topic. Ask a clarifying question before offering your own explanation."],
+    venus:["Notice one gesture of care you might overlook because it differs from how you show care.","If you want to offer appreciation, ask what kind of gesture would be welcome rather than assuming."],
+    jupiter:["Recall one way this person has encouraged you. What made that encouragement useful?","Name one goal you can support without taking responsibility for the other person's progress."],
+  };
+  const key=match.key as typeof FRIENDSHIP_KEYS[number];
+  return {date:localDate,mode,focus:FRIENDSHIP_LABELS[key],basis:story.basis[0],
+    reflection:phase===1?story.friction:story.connection,
+    action:phase===0?story.action:prompts[key][phase-1],
+    method:"rotating-symbolic-reflection" as const};
+}
+export function circleLocalDate(now:Date):string {
+  if(!Number.isFinite(now.getTime()))return "";
+  return String(now.getFullYear()).padStart(4,"0")+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
+}
