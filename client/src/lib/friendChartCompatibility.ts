@@ -241,3 +241,41 @@ export function compareFriendCharts(yours: SharedChartPlacement[], theirs: Share
     friendshipCoverage: { matched: friendshipMatches.length, available: FRIENDSHIP_KEYS.length },
   };
 }
+
+
+/** Narrative-first friend reflection. Only caller-selected matched placements
+ * contribute (Free/Plus depth remains with the caller). No score or house-based
+ * inference is used, and no claim is made about an actual person's behavior.
+ */
+export function circleRelationshipStory(matches: readonly ChartPlacementMatch[]) {
+  const admitted=matches.filter(m=>FRIENDSHIP_KEYS.includes(m.key as typeof FRIENDSHIP_KEYS[number]));
+  if(!admitted.length)return null;
+  const first=admitted[0];
+  const shared=admitted.find(m=>m.signal==="same sign"||m.signal==="same element");
+  const contrast=admitted.find(m=>m.signal==="different sign pattern"||m.signal==="same mode");
+  const styles:Record<AtlasSign,string>={
+    Aries:"respond directly and get moving",Taurus:"take time and look for stability",Gemini:"talk through possibilities",Cancer:"look for emotional reassurance",Leo:"express themselves and feel acknowledged",Virgo:"notice details and find a practical solution",Libra:"hear both sides and seek agreement",Scorpio:"look for depth before opening up",Sagittarius:"seek perspective and freedom",Capricorn:"make a plan and establish reliability",Aquarius:"think independently and explore alternatives",Pisces:"make room for feelings and imagination"
+  };
+  const contexts:Record<typeof FRIENDSHIP_KEYS[number],{topic:string;question:string}>={
+    moon:{topic:"when one of you needs support",question:"Ask whether they want help solving the problem, reassurance, or simply someone to listen."},
+    mercury:{topic:"when you are talking something through",question:"Before responding, each person explains what they understood the other to mean."},
+    venus:{topic:"when you show appreciation",question:"Each of you names one small gesture that genuinely makes you feel appreciated."},
+    jupiter:{topic:"when you encourage each other",question:"Choose a shared goal and agree on what encouragement would actually be helpful."},
+  };
+  const pair=(m:ChartPlacementMatch)=>{
+    const c=contexts[m.key as keyof typeof contexts];
+    return {context:c,yours:styles[m.yours.sign],theirs:styles[m.theirs.sign]};
+  };
+  const anchor=shared??first, a=pair(anchor), friction=contrast??anchor, b=pair(friction);
+  return {
+    anchorKey:anchor.key,frictionKey:friction.key,
+    connection:shared
+      ? `One possible point of recognition is ${a.context.topic}. You may both value a similar approach: you might ${a.yours}, while they might ${a.theirs}.`
+      : `You may bring different resources to the friendship ${a.context.topic}: your tendency might be to ${a.yours}, while theirs might be to ${a.theirs}. That contrast can create room for learning.`,
+    friction:contrast
+      ? `Differences may matter ${b.context.topic}. If one person's usual response is to ${b.yours} and the other's is to ${b.theirs}, neither has to be wrong for the interaction to need clarification.`
+      : `Familiarity ${b.context.topic} can become assumption. Similar symbolic patterns do not mean either person knows what the other needs.`,
+    action:b.context.question,
+    basis:admitted.map(m=>({key:m.key,label:FRIENDSHIP_LABELS[m.key as typeof FRIENDSHIP_KEYS[number]],yours:m.yours.sign,theirs:m.theirs.sign})),
+  };
+}

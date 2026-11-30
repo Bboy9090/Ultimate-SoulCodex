@@ -9,6 +9,8 @@ import {
   buildShareSelection,
   chartChips,
   comparablePlacements,
+  circleSharedPlacements,
+  circleViewerPlacements,
   disclosedChips,
   explainSoulCircleError,
   inviteMessage,
@@ -18,7 +20,7 @@ import {
   splitUpdates,
   toggleField,
 } from "../client/src/lib/soulCircleClient";
-import { compareFriendCharts } from "../client/src/lib/friendChartCompatibility";
+import { circleRelationshipStory, compareFriendCharts } from "../client/src/lib/friendChartCompatibility";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -157,4 +159,31 @@ test("circle private views remount on account and friend changes and suppress un
   for (const page of [list, friend, entry]) assert.ok(page.includes('account.isError || account.isFetching'));
   assert.ok(friend.includes('setFriend(null);'));
   assert.ok(list.includes('setUpdates({ unread: 0, items: [] });'));
+});
+
+test("Circle admits explicitly shared Moon without inventing a house, and rejects conflicting or unknown signs",()=>{
+  assert.deepEqual(circleSharedPlacements({moonSign:"Virgo"}),[{key:"moon",sign:"Virgo"}]);
+  assert.deepEqual(circleSharedPlacements({sunSign:"Virgo"}),[]);
+  assert.deepEqual(circleSharedPlacements({moonSign:"Unknown"}),[]);
+  assert.deepEqual(circleSharedPlacements({moonSign:"Virgo",comparisonChart:[{key:"moon",sign:"Leo",house:1}]}),[]);
+  assert.deepEqual(circleSharedPlacements({moonSign:"Virgo",comparisonChart:[{key:"moon",sign:"Virgo",house:1}]}),[{key:"moon",sign:"Virgo",house:1}]);
+});
+test("Circle local Moon requires evidence and no contradictory admitted placement",()=>{
+  const verified=(sign:string)=>({sign,verificationStatus:"verified",evidence:{source:"fixture",engine:"fixture",calculatedAt:"2026-01-01T00:00:00Z"}});
+  assert.deepEqual(circleViewerPlacements({moon:verified("Virgo")}),[{key:"moon",sign:"Virgo"}]);
+  assert.deepEqual(circleViewerPlacements({moon:{sign:"Virgo",verificationStatus:"verified"}}),[]);
+  assert.deepEqual(circleViewerPlacements({moon:verified("Virgo"),planets:{moon:verified("Leo")}}),[]);
+});
+test("relationship story varies by shared placement, withholds no-overlap, and follows caller-selected depth",()=>{
+  const mine=[{key:"moon",sign:"Virgo" as const},{key:"mercury",sign:"Gemini" as const}];
+  const cedar=compareFriendCharts(mine,[{key:"moon",sign:"Virgo"},{key:"mercury",sign:"Scorpio"}]);
+  const maple=compareFriendCharts(mine,[{key:"moon",sign:"Leo"}]);
+  const first=circleRelationshipStory(cedar.friendshipMatches.slice(0,1))!;
+  const second=circleRelationshipStory(maple.friendshipMatches)!;
+  assert.notEqual(first.connection,second.connection);
+  assert.notEqual(first.friction,second.friction);
+  assert.deepEqual(first.basis.map(row=>row.key),["moon"]);
+  assert.equal(circleRelationshipStory(cedar.friendshipMatches)?.frictionKey,"mercury");
+  assert.equal(circleRelationshipStory(compareFriendCharts(mine,[{key:"sun",sign:"Leo"}]).friendshipMatches),null);
+  assert.doesNotMatch(JSON.stringify(first),/House |100\/100|soulmate/i);
 });
