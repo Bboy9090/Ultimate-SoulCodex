@@ -15,7 +15,7 @@ test("cinematic circle interaction, theme filtering, consent refresh and reduced
  await page.getByRole("button",{name:"All themes"}).click();
  mkdirSync("artifacts/soul-circle-cinematic",{recursive:true});
  await page.screenshot({path:"artifacts/soul-circle-cinematic/"+info.project.name+"-overview.png",fullPage:true,animations:"disabled"});
- await page.getByRole("button",{name:/Alex fixture/}).click();
+ await page.getByRole("button",{name:"Select connection 1 on map"}).click();
  await expect(page.getByRole("heading",{name:"Alex fixture"})).toBeVisible();
  await page.getByRole("button",{name:"Next member"}).click();
  await expect(page.getByRole("heading",{name:"Alex fixture"})).toHaveCount(0);

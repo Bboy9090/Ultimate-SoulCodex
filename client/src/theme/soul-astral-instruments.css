@@ -38,3 +38,32 @@
 @media(min-width:700px){.sca-instrument-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.sca-months{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.sca-seal-turn,.sca-instrument *{animation:none!important;transition:none!important}}
 html[data-cosmic-motion="still"] .sca-seal-turn,html[data-cosmic-motion="still"] .sca-instrument *,html[data-cosmic-motion="still"] .scx-shell *{animation:none!important;transition:none!important}
+
+/* Immersive chapters and consent-bound navigation. Motion is finite, never on old private content. */
+.scj-journey,.scj-full{display:grid;gap:16px;min-width:0}
+.scj-header{display:grid;gap:16px;padding:clamp(16px,4vw,30px);border:1px solid #806092;border-radius:24px;background:radial-gradient(ellipse at 92% 10%,#4c3269,transparent 65%),#160f22;color:#f5efe6}
+.scj-header h2{font-family:Georgia,serif;font-size:clamp(30px,5vw,46px);font-weight:400;line-height:1.12;margin:8px 0}
+.scj-header p{color:#e4d9ed;line-height:1.55}
+.scj-mode,.scj-step-controls{display:flex;gap:8px;flex-wrap:wrap}
+.scj-mode button,.scj-step-controls button,.scj-rail button{color:#f5efe6;background:#21172e;border:1px solid #765c8e;min-height:44px;border-radius:12px;padding:10px 13px;cursor:pointer;display:flex;align-items:center;gap:8px;font:inherit;min-width:0;text-align:left}
+.scj-mode button[aria-pressed="true"],.scj-rail button[aria-current="step"]{background:linear-gradient(135deg,#594072,#2d2040);border-color:#efd08d;color:#fff0ce;box-shadow:0 0 20px #c49af42a}
+.scj-rail{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px}
+.scj-rail button{min-height:72px;overflow-wrap:anywhere}
+.scj-rail-icon{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:50%;background:#4d3565;color:#efd08d}
+.scj-rail small{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:#ddc3f4;margin-bottom:3px}
+.scj-journey-position{font-size:13px;color:#ddc3f4}
+.scj-step-controls{justify-content:space-between}
+.scj-step-controls button:disabled{opacity:.45;cursor:not-allowed}
+.scj-journey button:focus-visible,.scj-node:focus-visible{outline:2px solid #efd08d;outline-offset:3px}
+.scj-scene{min-width:0;animation:scj-open .42s cubic-bezier(.22,1,.36,1) both}
+@keyframes scj-open{from{opacity:.65;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.scj-map-panel{display:grid;gap:10px;border:1px solid #705789;border-radius:24px;padding:14px;background:radial-gradient(circle at center,#37264c,#0f0b18);min-width:0}
+.scj-map{position:relative;aspect-ratio:1;width:100%;max-width:440px;margin:auto}
+.scj-map>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.scj-node{position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;padding:0;display:grid;place-items:center;border:1px solid #ac8bc5;border-radius:50%;background:#241936;color:#f5efe6;cursor:pointer;font-weight:700;box-shadow:0 0 14px #c59aff27}
+.scj-node[aria-pressed="true"]{background:#efd08d;color:#20142f;border-color:#fff0cf;box-shadow:0 0 20px #efd08d66}
+.scj-center{left:50%;top:50%;width:54px;height:54px}
+.scj-dial-hit{cursor:pointer}
+@media(max-width:430px){.scj-map{max-width:260px}.scj-node{width:44px;height:44px}.scj-center{width:48px;height:48px}}
+@media(prefers-reduced-motion:reduce){.scj-scene{animation:none!important}}
+html[data-cosmic-motion="still"] .scj-scene{animation:none!important}

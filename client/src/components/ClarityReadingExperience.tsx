@@ -1,3 +1,4 @@
+import {SoulJourneyNavigator} from "./SoulJourneyNavigator";
 import {AstralSeal,EvidenceConstellation} from "./SoulAtlasInstruments";
 import PlanetaryDepthPanel from "./PlanetaryDepthPanel";
 import { useId, useMemo, useState } from "react";
@@ -317,16 +318,10 @@ export default function ClarityReadingExperience({ profileId, profileName, model
             {model.protectiveFunction}
           </aside>
         )}
-        {chapters.map((chapter) => (
-          <DepthChapterCard
-            key={chapter.id}
-            chapter={chapter}
-            depth={effectiveDepth}
-            fit={fits[chapter.id]}
-            feedbackSaved={feedbackSaved}
-            onFit={(fit) => recordFit(chapter.id, fit)}
-          />
-        ))}
+        <SoulJourneyNavigator key={profileId} chapters={chapters} renderChapter={(id)=>{
+          const chapter=chapters.find(c=>c.id===id);
+          return chapter?<DepthChapterCard key={chapter.id} chapter={chapter} depth={effectiveDepth} fit={fits[chapter.id]} feedbackSaved={feedbackSaved} onFit={(fit)=>recordFit(chapter.id,fit)}/>:null;
+        }}/>
       </section>
 
       <section aria-labelledby="evidence-title" className="rounded-2xl border border-[var(--sc-line)] bg-white/[0.035] p-5 sm:p-6">

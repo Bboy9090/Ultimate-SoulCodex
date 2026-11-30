@@ -1,3 +1,4 @@
+import {CircleConstellationMap} from "./SoulJourneyNavigator";
 import React,{useEffect,useState} from "react";
 import {getGroupMemberOptions,parseGroupListPage,type GroupExplorerTransport,type GroupListItem,type GroupListPage} from "../lib/soulCircleGroupExplorerCandidate";
 import {buildPrivateMemberReflection,parseGroupReadingSnapshot} from "../lib/soulCircleGroupSynthesisCandidate";
@@ -68,6 +69,7 @@ function GroupContent({accountScope,group,transport,target,choose}:{accountScope
   const index=options.findIndex(o=>o.memberRef===target);
   const reading=target?buildPrivateMemberReflection(load.value,scope,target):null;
   return <>
+    <CircleConstellationMap members={options} selected={target} onSelect={choose}/>
     <nav aria-label="Circle member navigation" className="scx-nav">
       <p className="scx-kicker">Explore your connections</p>
       <button type="button" className="scx-tile" aria-current={target===null?"true":undefined} onClick={()=>choose(null)}><CircleGlyph/><span>Circle overview<small>Shared patterns</small></span><CircleArrow/></button>

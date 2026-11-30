@@ -36,7 +36,7 @@ export function EvidenceConstellation({signals}:{signals:readonly ClaritySignal[
           <circle cx="150" cy="150" r="131" fill="none" stroke="#775d98" strokeWidth=".6"/>
           <circle cx="150" cy="150" r="102" fill="none" stroke="#e8cb91" strokeOpacity=".35" strokeDasharray="2 6"/>
           <circle cx="150" cy="150" r="68" fill="none" stroke="#a78acf" strokeOpacity=".5"/>
-          {visible.map((s,i)=>{const p=point(i,visible.length,102);return <g key={s.id}><line x1="150" y1="150" x2={p.x} y2={p.y} stroke={tone[s.confidence]} opacity={s.id===focused.id?1:.28}/><circle cx={p.x} cy={p.y} r={s.id===focused.id?18:14} fill="#20162f" stroke={tone[s.confidence]} strokeWidth={s.id===focused.id?2:1}/><text x={p.x} y={p.y+4} fontSize="11" textAnchor="middle" fill="#f8f2ff">{current*pageSize+i+1}</text></g>})}
+          {visible.map((s,i)=>{const p=point(i,visible.length,102);return <g key={s.id}><line x1="150" y1="150" x2={p.x} y2={p.y} stroke={tone[s.confidence]} opacity={s.id===focused.id?1:.28}/><circle cx={p.x} cy={p.y} r={s.id===focused.id?18:14} fill="#20162f" stroke={tone[s.confidence]} strokeWidth={s.id===focused.id?2:1}/><text x={p.x} y={p.y+4} fontSize="11" textAnchor="middle" fill="#f8f2ff">{current*pageSize+i+1}</text><circle className="scj-dial-hit" data-testid={"evidence-node-"+i} cx={p.x} cy={p.y} r="22" fill="transparent" onClick={()=>setSelected(s.id)}/></g>})}
           <circle cx="150" cy="150" r="42" fill="#231735" stroke="#dfc084"/>
           <path d="M150 126 157 143 174 150 157 157 150 174 143 157 126 150 143 143Z" fill="#efd08d"/>
         </svg>
@@ -66,7 +66,7 @@ export function CalendarCycleInstrument({year,personalYear,currentMonth,months}:
         <svg viewBox="0 0 300 300" className="sca-wheel" aria-hidden="true" focusable="false">
           <circle cx="150" cy="150" r="126" fill="none" stroke="#96784e" strokeWidth=".8"/>
           <circle cx="150" cy="150" r="94" fill="none" stroke="#b897de" strokeOpacity=".4" strokeDasharray="2 5"/>
-          {months.map((m,i)=>{const p=point(i,12,111);return <g key={m.month}><circle cx={p.x} cy={p.y} r={m.month===active.month?19:15} fill={m.month===active.month?"#e6c17e":"#231b36"} stroke={m.month===currentMonth?"#8de6d0":"#8b72a9"} strokeWidth={m.month===currentMonth?2:1}/><text x={p.x} y={p.y+4} fill={m.month===active.month?"#20122d":"#e9ddf3"} textAnchor="middle" fontSize="10">{monthNames[i]}</text></g>})}
+          {months.map((m,i)=>{const p=point(i,12,111);return <g key={m.month}><circle cx={p.x} cy={p.y} r={m.month===active.month?19:15} fill={m.month===active.month?"#e6c17e":"#231b36"} stroke={m.month===currentMonth?"#8de6d0":"#8b72a9"} strokeWidth={m.month===currentMonth?2:1}/><text x={p.x} y={p.y+4} fill={m.month===active.month?"#20122d":"#e9ddf3"} textAnchor="middle" fontSize="10">{monthNames[i]}</text><circle className="scj-dial-hit" data-testid={"cycle-node-"+m.month} cx={p.x} cy={p.y} r="22" fill="transparent" onClick={()=>setChosen(m.month)}/></g>})}
           <circle cx="150" cy="150" r="62" fill="#20172f" stroke="#e8c884"/>
           <text x="150" y="151" textAnchor="middle" fontSize="42" fontFamily="Georgia,serif" fill="#efd08d">{active.value}</text><text x="150" y="171" textAnchor="middle" fill="#e9d5f8" fontSize="10">PERSONAL MONTH</text>
         </svg>
