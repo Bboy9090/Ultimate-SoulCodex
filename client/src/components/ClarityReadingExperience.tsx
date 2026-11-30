@@ -232,6 +232,41 @@ export default function ClarityReadingExperience({ profileId, profileName, model
         )}
       </section>
 
+      <details className="group sc-panel mb-6 p-4 sm:p-6" data-testid="reading-systems-inspector">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg font-semibold text-[var(--sc-ivory)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-gold)]">Explore your systems and charts<ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0 text-[var(--sc-gold)] group-open:rotate-180" /></summary>
+        <div className="mt-4 space-y-4">
+          <p className="text-sm leading-6 text-[var(--sc-stone)]">These are the admitted results for this saved profile. Calculations and symbolic interpretations are different kinds of information.</p>
+          <div className="grid gap-3 sm:grid-cols-3" aria-label="Core system results">
+            {[
+              { label: "Western Astrology", ids: ["sun", "moon", "rising"] },
+              { label: "Numerology", ids: ["life-path", "expression", "soul-urge"] },
+              { label: "Human Design", ids: ["hd-type", "hd-strategy", "hd-authority", "hd-profile"] },
+            ].map(group => {
+              const rows = group.ids.flatMap(id => model.signals.filter(signal => signal.id === id));
+              return <section key={group.label} aria-label={group.label} className="rounded-xl border border-[var(--sc-line)] p-4">
+                <h3 className="font-semibold">{group.label}</h3>
+                {rows.length ? <dl className="mt-3 space-y-3">{rows.map(signal => <div key={signal.id}><dt className="text-xs text-[var(--sc-stone)]">{signal.label}</dt><dd className="break-words font-medium">{signal.value}</dd><dd className="text-xs text-[var(--sc-stone)]">{signal.confidence} · {signal.source}</dd></div>)}</dl> : <p className="mt-3 text-sm text-[var(--sc-stone)]">No admitted results available in this reading.</p>}
+              </section>;
+            })}
+          </div>
+          <Link href={getProfilePath(profileId)} className="sc-button-secondary inline-flex min-h-11">Open this profile's full charts and evidence</Link>
+        {Boolean(model.planetaryReadings?.length) && <section className="mt-4 grid gap-4 sm:grid-cols-2" aria-label="Your planetary placement readings">
+        <p className="sm:col-span-2 text-sm leading-6 text-[var(--sc-stone)]">Read shared sign and house themes together, then explore how each planet expresses a different function. These are symbolic reflections, not measured personality traits.</p>
+        {model.concentrations?.map(group => <article key={group.label} className="sc-panel p-4"><h2 className="font-semibold">{group.label}</h2><p className="mt-2 text-sm leading-6">{group.explanation}</p></article>)}
+        {model.planetaryReadings?.map((reading) => <article key={reading.key} className="sc-panel p-5">
+          <p className="sc-eyebrow">{reading.evidence}</p><h2 className="mt-3 font-serif text-2xl">{reading.title}</h2>
+          <p className="mt-3 text-sm leading-7 text-[var(--sc-ivory-soft)]">{reading.meaning}</p>
+          <p className="mt-3 text-sm leading-7">{reading.gift}</p><p className="mt-3 text-sm leading-7">{reading.tension}</p>
+          <h3 className="mt-4 font-semibold">One placement-specific practice</h3><p className="mt-2 text-sm leading-7">{reading.action}</p>
+          {reading.depth && <PlanetaryDepthPanel depth={reading.depth} />}
+        </article>)}
+      </section>}
+
+      {Boolean(model.planetaryReadings?.length) && !model.planetaryReadings?.some((reading) => reading.depth) && <PlanetaryDepthPanel />}
+
+        </div>
+      </details>
+
       <section aria-label="Reading depth" className="mb-6 rounded-2xl border border-[var(--sc-line)] bg-white/[0.035] p-4">
         <p className="mb-3 text-sm font-semibold text-[var(--sc-ivory-soft)]">Choose how far to go</p>
         <div className="grid gap-2 sm:grid-cols-3" role="group" aria-label="Choose reading depth">
@@ -258,20 +293,6 @@ export default function ClarityReadingExperience({ profileId, profileName, model
           </div>
         ) : null}
       </section>
-
-      {Boolean(model.planetaryReadings?.length) && <details className="sc-panel mb-6 p-4"><summary className="cursor-pointer min-h-11 font-semibold">Explore your planets and houses</summary><section className="mt-4 grid gap-4 sm:grid-cols-2" aria-label="Your planetary placement readings">
-        <p className="sm:col-span-2 text-sm leading-6 text-[var(--sc-stone)]">Read shared sign and house themes together, then explore how each planet expresses a different function. These are symbolic reflections, not measured personality traits.</p>
-        {model.concentrations?.map(group => <article key={group.label} className="sc-panel p-4"><h2 className="font-semibold">{group.label}</h2><p className="mt-2 text-sm leading-6">{group.explanation}</p></article>)}
-        {model.planetaryReadings?.map((reading) => <article key={reading.key} className="sc-panel p-5">
-          <p className="sc-eyebrow">{reading.evidence}</p><h2 className="mt-3 font-serif text-2xl">{reading.title}</h2>
-          <p className="mt-3 text-sm leading-7 text-[var(--sc-ivory-soft)]">{reading.meaning}</p>
-          <p className="mt-3 text-sm leading-7">{reading.gift}</p><p className="mt-3 text-sm leading-7">{reading.tension}</p>
-          <h3 className="mt-4 font-semibold">One placement-specific practice</h3><p className="mt-2 text-sm leading-7">{reading.action}</p>
-          {reading.depth && <PlanetaryDepthPanel depth={reading.depth} />}
-        </article>)}
-      </section></details>}
-
-      {Boolean(model.planetaryReadings?.length) && !model.planetaryReadings?.some((reading) => reading.depth) && <PlanetaryDepthPanel />}
 
       <section aria-label="Human-depth reading chapters" className="mb-6 grid gap-5">
         {model.protectiveFunctionAvailable === false && (
