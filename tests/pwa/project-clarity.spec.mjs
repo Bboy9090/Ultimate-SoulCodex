@@ -117,8 +117,10 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
   await page.getByRole("link", { name: "Open the full Free reading", exact: true }).click();
   const inspector = page.getByTestId("reading-systems-inspector");
   await expect(inspector.locator('[aria-label="Western Astrology"]')).toBeHidden();
-  await inspector.locator("summary").first().focus();
+  await inspector.getByRole("button", { name: "Explore your systems and charts", exact: true }).focus();
   await page.keyboard.press("Enter");
+  await expect(inspector.getByRole("button", { name: "Explore your systems and charts", exact: true })).toHaveAttribute("aria-expanded", "true");
+  await expect(inspector.getByRole("region", { name: "Western Astrology", exact: true })).toBeVisible();
   await expect(inspector.getByRole("region", { name: "Western Astrology", exact: true })).toContainText("Virgo");
   const numbers = inspector.getByRole("region", { name: "Numerology", exact: true });
   await expect(numbers).toContainText("Life Path");
@@ -195,9 +197,11 @@ test("reading feedback remains separate across two saved profiles and reload", a
   await navigateWithinApp(page, firstReading);
   const inspector = page.getByTestId("reading-systems-inspector");
   const openInspector = async (lifePath, profilePath) => {
-    await expect(inspector.locator("summary").first()).toBeVisible();
+    await expect(inspector.getByRole("button", { name: "Explore your systems and charts", exact: true })).toBeVisible();
     await expect(inspector.getByTestId("system-result-life-path")).toBeHidden();
-    await inspector.locator("summary").first().click();
+    await inspector.getByRole("button", { name: "Explore your systems and charts", exact: true }).click();
+    await expect(inspector.getByRole("button", { name: "Explore your systems and charts", exact: true })).toHaveAttribute("aria-expanded", "true");
+    await expect(inspector.getByTestId("system-result-life-path")).toBeVisible();
     await expect(inspector.getByTestId("system-result-life-path").locator("dd").first()).toHaveText(lifePath);
     await expect(inspector.getByRole("link", { name: "Open this profile\u0027s full charts and evidence" })).toHaveAttribute("href", profilePath);
   };
