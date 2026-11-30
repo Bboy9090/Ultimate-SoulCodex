@@ -155,7 +155,7 @@ export const SOUL_CODEX_PRODUCTION_SYSTEM_REGISTRY: readonly SoulCodexRegistryEn
     state: "unavailable",
     mayInfluenceUltimateCodex: false,
     evidenceContract: "not production-governed",
-    rule: "Legacy gift/purpose placeholders are not evidence.",
+    rule: "Commercial rights and complete qualified content are not established. Legacy gift/purpose placeholders and assessment-based spiritual rankings are excluded.",
   },
   {
     id: "i-ching",
