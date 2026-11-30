@@ -606,6 +606,46 @@ export function buildClarityReadingModel(
   if (authorityPrompt) hdParts.push(`For decisions, ${authorityPrompt}.`);
   if (profilePrompt) hdParts.push(`The ${hdProfile} profile adds a learning theme: ${profilePrompt}.`);
   if (hdParts.length) briefParts.push(hdParts.join(" ") + " Use these as optional symbolic experiments, not rules that override facts, safety or urgent needs.");
+  // Explicit editorial bridges between distinct admitted systems. Agreement here
+  // describes the meanings assigned by traditions, never independent validation.
+  const bridgeRules: { signs: AtlasSign[]; numbers: number[]; reflection: string; action: string }[] = [
+    { signs: ["Virgo", "Capricorn"], numbers: [4, 22], reflection: "The chart's practical orientation and the number's building theme meet in making a useful result dependable. The tradeoff is maintaining a system after its purpose has changed.", action: "Choose one deliverable, define a useful stopping point, and review whether further refinement changes the outcome." },
+    { signs: ["Virgo", "Cancer", "Pisces"], numbers: [6, 9, 33], reflection: "Practical or emotional care and the number's contribution theme meet in making help useful rather than limitless. A strength becomes a cost when somebody else's unfinished needs determine your workload.", action: "Choose one act of help, ask whether it is wanted, agree on its limit, and stop when that agreement is fulfilled." },
+    { signs: ["Aries", "Leo"], numbers: [1, 8], reflection: "Initiative and personal agency meet in taking responsibility for a visible result. The tradeoff is letting recognition or control replace the purpose of the work.", action: "Choose one decision you own, ask who else is affected, and measure the result rather than the recognition." },
+    { signs: ["Gemini", "Sagittarius", "Aquarius"], numbers: [3, 5], reflection: "Exploration and expressive freedom meet in discovering alternatives worth communicating. The tradeoff is opening more possibilities than you can test or finish.", action: "Select one promising idea, test it on a small scale, and decide what to finish before opening another." },
+    { signs: ["Taurus", "Capricorn"], numbers: [5], reflection: "Stability and freedom suggest competing priorities: keeping what works while leaving room to change. Neither theme establishes which one you actually prefer.", action: "Protect one existing commitment and make one reversible change within it; review what the experiment improves." },
+    { signs: ["Libra", "Cancer"], numbers: [1], reflection: "Connection and self-direction suggest a practical tension between making your own choice and accounting for someone else's needs.", action: "State your own preference and ask for the other person's preference before negotiating a clear agreement." },
+  ];
+  const admittedAstrology = [sunSignal, moonSignal, risingSignal].filter((row): row is ClaritySignal => Boolean(row));
+  const bridge = lifePathTheme && bridgeRules.flatMap(rule => {
+    const matched = admittedAstrology.find(row => rule.signs.includes(row.value as AtlasSign));
+    return matched && lifePath && rule.numbers.includes(lifePath) ? [{ ...rule, matched }] : [];
+  })[0];
+  // Do not claim overlap when only one system is present, or infer behavior
+  // from a shared symbolic theme. Keep the source labels beside the reflection.
+  const crossSystemReflection = bridge
+    ? `${bridge.matched.label} in ${bridge.matched.value} and Life Path ${lifePath}: ${bridge.reflection} This is symbolic overlap, not evidence of your behavior.`
+    : undefined;
+  if (crossSystemReflection) briefParts.push(crossSystemReflection);
+  // The authority signal has already passed the existing admission gate.
+  // Combine its decision theme with a specific admitted context, not a type guess.
+  const decisionBridges: { authority: string; signs: AtlasSign[]; numbers: number[]; reflection: string; action: string }[] = [
+    { authority: "lunar authority", signs: ["Virgo", "Capricorn"], numbers: [6, 9, 33], reflection: "The contribution or practical-service theme can be explored alongside the option to reconsider commitments over time. Useful help does not require an immediate promise.", action: "For one non-urgent request, state when you will answer, review your available time in two different settings, and agree only to a manageable commitment." },
+    { authority: "emotional authority", signs: ["Aries", "Leo"], numbers: [1, 8], reflection: "Initiative and reconsideration suggest two useful approaches: begin a reversible step now, but revisit a consequential commitment after the initial intensity changes.", action: "Separate one reversible next step from a consequential commitment; check the latter again when you feel settled and compare the facts." },
+    { authority: "sacral authority", signs: ["Gemini", "Sagittarius", "Aquarius"], numbers: [3, 5], reflection: "Exploration and sustained engagement meet in testing which interesting possibilities deserve continued effort rather than treating every new option as a commitment.", action: "Try one small experiment, check your available capacity and actual interest afterward, then decide whether to continue." },
+    { authority: "mental authority", signs: ["Virgo", "Scorpio"], numbers: [4, 7], reflection: "Investigation and a sounding board can complement each other: private analysis can prepare a conversation that exposes assumptions without transferring responsibility for the decision.", action: "Write one assumption and one question, discuss them with a trusted person, then check the evidence yourself." },
+  ];
+  const decisionBridge = authorityPrompt ? decisionBridges.flatMap(rule => {
+    if (rule.authority !== hdAuthority) return [];
+    const placement = admittedAstrology.find(row => rule.signs.includes(row.value as AtlasSign));
+    const numberMatched = Boolean(lifePathTheme && lifePath && rule.numbers.includes(lifePath));
+    if (!placement && !numberMatched) return [];
+    return [{ ...rule, context: [placement ? `${placement.label} in ${placement.value}` : null, numberMatched ? `Life Path ${lifePath}` : null].filter(Boolean).join(" and ") }];
+  })[0] : undefined;
+  if (decisionBridge) {
+    const authorityLabel = signals.find(row => row.id === "hd-authority")?.value;
+    briefParts.push(`${decisionBridge.context} with ${authorityLabel}: ${decisionBridge.reflection} This is an optional symbolic reflection, not a prediction or a reason to delay urgent action.`);
+  }
   const concentrations: { label: string; explanation: string }[] = [];
   for (const sign of ATLAS_SIGNS) {
     const group = planetaryReadings.filter(row => row.sign === sign);
@@ -640,7 +680,7 @@ export function buildClarityReadingModel(
           sectionText(depth.action),
           profile.dailyGuidance,
         ) ?? identityReading?.action ?? (lifePathTheme ? `Choose one manageable action connected to ${lifePathTheme.drive}; set a stopping point and record the result.` : DEFAULT_ACTION)
-      : identityReading?.action ?? (lifePathTheme ? `For a Life Path ${lifePath} reflection, choose one commitment connected to ${lifePathTheme.drive}. Set one clear limit, take one observable step, and review the result without taking on every unfinished need.` : DEFAULT_ACTION),
+      : decisionBridge?.action ?? bridge?.action ?? identityReading?.action ?? (lifePathTheme ? `For a Life Path ${lifePath} reflection, choose one commitment connected to ${lifePathTheme.drive}. Set one clear limit, take one observable step, and review the result without taking on every unfinished need.` : DEFAULT_ACTION),
     signals,
     planetaryReadings,
     limitations,

@@ -25,12 +25,13 @@ test("Offline profile passes current entitlement into cached-profile synthesis",
 });
 
 
-test("Offline profile projects legacy cached biography and guidance by interpretation tier", () => {
-  assert.match(offline, /canSeeInterpretationDepth/);
-  assert.match(offline, /visibleDailyGuidance = canSeeInterpretationDepth \? profile\.dailyGuidance : freeGuidance/);
-  assert.match(offline, /visibleBiography = canSeeInterpretationDepth[\s\S]*profile\.biography[\s\S]*ultimateCodex\.identitySignature/);
+test("Offline biography and guidance use the current entitlement-scoped reading model", () => {
+  assert.match(offline, /currentReading = canSeeInterpretationDepth \|\| canSeeFullNumerology/);
+  assert.match(offline, /buildClarityReadingModel\(reconciledProfile, \{ fullNameNumerology: canSeeFullNumerology, humanDesignCore: canSeeHumanDesignCore, interpretationDepth: canSeeInterpretationDepth \}\)/);
+  assert.match(offline, /visibleDailyGuidance = currentReading\.groundedAction/);
+  assert.match(offline, /visibleBiography = currentReading\.diamondBrief \?\? currentReading\.summary/);
   assert.match(offline, /\{visibleBiography\}/);
-  assert.doesNotMatch(offline, />\{profile\.biography\}<\/p>/);
+  assert.doesNotMatch(offline, /profile\.biography|profile\.dailyGuidance/);
 });
 
 

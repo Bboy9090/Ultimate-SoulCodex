@@ -188,11 +188,12 @@ export default function OfflineProfilePage() {
   const readingHref = `/reading/${profile.id}`;
   const freeReading = buildClarityReadingModel(reconciledProfile, { fullNameNumerology: false, humanDesignCore: canSeeHumanDesignCore, interpretationDepth: false });
   const freeGuidance = freeReading.groundedAction;
-  const visibleDailyGuidance = canSeeInterpretationDepth ? profile.dailyGuidance : freeGuidance;
+  const currentReading = canSeeInterpretationDepth || canSeeFullNumerology
+    ? buildClarityReadingModel(reconciledProfile, { fullNameNumerology: canSeeFullNumerology, humanDesignCore: canSeeHumanDesignCore, interpretationDepth: canSeeInterpretationDepth })
+    : freeReading;
+  const visibleDailyGuidance = currentReading.groundedAction;
   const dailyGuidance = splitDailyGuidance(visibleDailyGuidance);
-  const visibleBiography = canSeeInterpretationDepth
-    ? profile.biography
-    : freeReading.diamondBrief ?? freeReading.summary;
+  const visibleBiography = currentReading.diamondBrief ?? currentReading.summary;
   const identityTitle =
     ultimateCodex.derivedArchetype ??
     (ultimateCodex.coverage !== "insufficient"

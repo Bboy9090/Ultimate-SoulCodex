@@ -276,3 +276,27 @@ test("admitted Human Design authority and profile change the shared brief withou
   const restricted = buildClarityReadingModel({ humanDesignData: hd }, { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false });
   assert.doesNotMatch(restricted.diamondBrief!, /2\/5|different days and environments|Reflector/);
 });
+
+
+test("decision bridges combine admitted authority with actual chart or date context", () => {
+  const hd = { status: "verified", type: "Reflector", strategy: "Wait a lunar cycle", authority: "Lunar Authority", profile: "2/5", ...hdTrust };
+  const sun = { sign: "Virgo", verificationStatus: "verified", evidence: placementEvidence };
+  const access = { fullNameNumerology: false, humanDesignCore: true, interpretationDepth: false };
+  const profile = { birthDate: "1990-09-17", verifiedAstrologyData: { sun }, humanDesignData: hd };
+  const model = buildClarityReadingModel(profile, access);
+  assert.match(model.diamondBrief!, /Sun in Virgo and Life Path 9 with Lunar Authority/);
+  assert.match(model.groundedAction, /review your available time in two different settings/);
+  const numberOnly = buildClarityReadingModel({ birthDate: profile.birthDate, humanDesignData: hd }, access);
+  assert.match(numberOnly.diamondBrief!, /Life Path 9 with Lunar Authority/);
+  const chartOnly = buildClarityReadingModel({ verifiedAstrologyData: { sun }, humanDesignData: hd }, access);
+  assert.match(chartOnly.diamondBrief!, /Sun in Virgo with Lunar Authority/);
+  for (const result of [
+    buildClarityReadingModel({ humanDesignData: hd }, access),
+    buildClarityReadingModel({ ...profile, humanDesignData: { ...hd, verificationReceiptId: undefined } }, access),
+    buildClarityReadingModel(profile, { ...access, humanDesignCore: false }),
+    buildClarityReadingModel({ humanDesignData: hd, verifiedAstrologyData: { sun: { sign: "Virgo" } }, numerologyData: { lifePath: 9 } }, access),
+  ]) {
+    assert.doesNotMatch(result.diamondBrief!, /Useful help does not require an immediate promise/);
+    assert.doesNotMatch(result.groundedAction, /two different settings/);
+  }
+});
