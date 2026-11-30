@@ -2,7 +2,7 @@ import React, {useEffect,useRef,useState} from "react";
 import {acceptGroupConsentPreview,buildGroupConsentRequest,canConfirmGroupConsent,groupConsentFields,identifyGroupRecipients,type GroupConsentField,type GroupConsentPreview,type GroupConsentRequest,type GroupConsentTransport,type GroupRecipient,type IdentifiedRecipient} from "../lib/soulCircleGroupConsentCandidate";
 
 const labels:Record<GroupConsentField,string>={displayName:"Display name",sunSign:"Sun sign",moonSign:"Moon sign",risingSign:"Rising sign",lifePath:"Life Path",comparisonChart:"Available chart placements"};
-type Props={accountScope:string|null;groupId:string;revision:number;members:readonly GroupRecipient[];eligibleRefs:readonly string[];friendLabels:ReadonlyMap<string,string>;transport:GroupConsentTransport};
+type Props={accountScope:string|null;groupId:string;revision:number;members:readonly GroupRecipient[];eligibleRefs:readonly string[];friendLabels:ReadonlyMap<string,string>;transport:GroupConsentTransport;onConfirmed?:()=>void};
 // The host must provide a fresh, authenticated group snapshot and scoped friend labels,
 // and unmount immediately on sign-out, account switch or stale/offline membership.
 // This candidate is intentionally not imported by App.tsx.
@@ -11,7 +11,7 @@ export function SoulCircleGroupConsentCandidate(props:Props){
   const recipients=identifyGroupRecipients(props.members,props.eligibleRefs,props.friendLabels);
   return <ConsentForm key={JSON.stringify([props.accountScope,props.groupId,props.revision,recipients])} {...props} recipients={recipients}/>;
 }
-function ConsentForm({groupId,revision,recipients,transport}:Props&{recipients:IdentifiedRecipient[]}){
+function ConsentForm({groupId,revision,recipients,transport,onConfirmed}:Props&{recipients:IdentifiedRecipient[]}){
   const [selectedRefs,setRefs]=useState<string[]>([]);
   const [fields,setFields]=useState<GroupConsentField[]>([]);
   const [name,setName]=useState("");
@@ -40,7 +40,7 @@ function ConsentForm({groupId,revision,recipients,transport}:Props&{recipients:I
         if(!preview?.result.previewToken)throw new Error("Preview required");
         await transport.share(groupId,request,preview.result.previewToken,controller.signal);
         if(controller.signal.aborted)return;
-        setRefs([]);setFields([]);setName("");setStatus("Group sharing confirmed by the server.");
+        setRefs([]);setFields([]);setName("");setStatus("Group sharing confirmed by the server.");onConfirmed?.();
       }
     }catch{
       if(!controller.signal.aborted)setError(action==="preview"?"Preview unavailable. Refresh your group and try again.":"Sharing could not be confirmed. Refresh your group before trying again.");
@@ -48,7 +48,7 @@ function ConsentForm({groupId,revision,recipients,transport}:Props&{recipients:I
       if(active.current===controller){active.current=null;setBusy(false);}
     }
   }
-  return <section className="space-y-4 min-w-0" aria-label="Group sharing consent">
+  return <section className="space-y-4 min-w-0 scx-panel" aria-label="Group sharing consent">
     <h2 className="text-xl font-semibold">Choose what to share</h2>
     <p>Only selected people can receive the selected fields. Joining a group shares nothing automatically.</p>
     <fieldset disabled={busy} className="space-y-2"><legend className="font-medium">Recipients</legend>

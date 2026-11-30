@@ -1,3 +1,4 @@
+import {SoulCircleGroupManagementCandidate} from "./SoulCircleGroupManagementCandidate";
 import {buildGroupMemberComparison,parseGroupExperience,type GroupViewerContext} from "../lib/soulCircleGroupMemberComparisonCandidate";
 import {SoulCircleGroupMemberComparisonCandidate} from "./SoulCircleGroupMemberComparisonCandidate";
 import {CircleConstellationMap} from "./SoulJourneyNavigator";
@@ -84,15 +85,18 @@ function GroupPage({after,transport,choose,next,previous,pageNumber}:{after:stri
   {load.value.nextCursor&&<button type="button" className="min-h-11" onClick={()=>next(load.value.nextCursor!)}>Next page</button>}</>;
 }
 function GroupDetail({accountScope,group,transport,back,viewer}:{accountScope:string;group:GroupListItem;transport:GroupExplorerTransport;back:()=>void;viewer:GroupViewerContext|null}){
-  const [target,setTarget]=useState<string|null>(null),[refresh,setRefresh]=useState(0);
+  const [target,setTarget]=useState<string|null>(null),[refresh,setRefresh]=useState(0),[notice,setNotice]=useState("");
+  const changed=(message:string)=>{setNotice(message);setRefresh(n=>n+1);};
   return <section className="scx-stack" aria-label={kindLabels[group.kind]+" circle"}>
     <p className="scx-muted">Private results refresh automatically while this page is active. A failed refresh hides the reading.</p>
     <div className="scx-toolbar"><button type="button" className="scx-control" onClick={back}>Back to circles</button><button type="button" className="scx-control" onClick={()=>setRefresh(n=>n+1)}>Refresh reading</button></div>
     <CircleHero eyebrow="Soul Circle / Private space" title={kindLabels[group.kind]+" circle"} description="Explore the shared patterns, then get to know each connection." kind={group.kind}/>
-    <GroupContent key={JSON.stringify([target,refresh])} accountScope={accountScope} group={group} transport={transport} target={target} choose={setTarget} viewer={viewer}/>
+    {notice&&<p role="status" className="scx-panel">{notice}</p>}
+    <GroupContent key={JSON.stringify([target,refresh])} accountScope={accountScope} group={group} transport={transport} target={target} choose={setTarget} viewer={viewer} onChanged={changed} onLeft={back}/>
   </section>;
 }
-function GroupContent({accountScope,group,transport,target,choose,viewer}:{accountScope:string;group:GroupListItem;transport:GroupExplorerTransport;target:string|null;choose:(ref:string|null)=>void;viewer:GroupViewerContext|null}){
+function GroupContent({accountScope,group,transport,target,choose,viewer,onChanged,onLeft}:{accountScope:string;group:GroupListItem;transport:GroupExplorerTransport;target:string|null;choose:(ref:string|null)=>void;viewer:GroupViewerContext|null;onChanged:(message:string)=>void;onLeft:()=>void}){
+  const [manage,setManage]=useState(false);
   const scope={groupId:group.id,myMemberRef:group.myMemberRef,revision:group.revision};
   const load=useFresh(async signal=>{
     if(transport.experience)return parseGroupExperience(await transport.experience(group.id,signal),scope,accountScope);
@@ -106,7 +110,9 @@ function GroupContent({accountScope,group,transport,target,choose,viewer}:{accou
   const index=options.findIndex(o=>o.memberRef===target);
   const reading=target?buildPrivateMemberReflection(load.value.snapshot,scope,target):null;
   const comparison=target?buildGroupMemberComparison(load.value.snapshot,scope,target,accountScope,transport.experience?load.value.viewer:viewer):null;
+  if(transport.experience&&transport.management&&manage)return <><button type="button" className="scx-control" onClick={()=>setManage(false)}>Return to circle reading</button><SoulCircleGroupManagementCandidate accountScope={accountScope} groupId={group.id} revision={group.revision} members={load.value.snapshot.audienceMembers} eligibleRefs={load.value.snapshot.eligibleAudienceRefs} transport={transport.management} onChanged={onChanged} onLeft={onLeft}/></>;
   return <>
+    {transport.experience&&transport.management&&<button type="button" className="scx-control" onClick={()=>setManage(true)}>Manage my sharing</button>}
     <CircleConstellationMap members={options} selected={target} onSelect={choose}/>
     <nav aria-label="Circle member navigation" className="scx-nav">
       <p className="scx-kicker">Explore your connections</p>

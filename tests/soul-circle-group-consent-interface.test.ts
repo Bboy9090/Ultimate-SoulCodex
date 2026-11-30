@@ -43,3 +43,12 @@ test("isolated screen initially shows no selected field, no confirmation, and no
   assert.doesNotMatch(html,/checked=""|Confirm sharing/);assert.match(html,/disabled=""[^>]*>Preview selected sharing/);
   assert.equal(renderToStaticMarkup(React.createElement(SoulCircleGroupConsentCandidate,{...props,accountScope:null})),"");
 });
+
+test("withdraw and leave require exact same-origin JSON mutation and 204 receipt",async()=>{
+ const signal=new AbortController().signal,calls:unknown[]=[];
+ const ok=createGroupConsentTransport("/candidate/groups",async(input,init)=>{calls.push({input,init});return new Response(null,{status:204});});
+ await ok.revoke(c,signal);await ok.leave(c,signal);
+ assert.deepEqual(calls,["revoke","leave"].map(action=>({input:"/candidate/groups/"+c+"/"+action,init:{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json"},body:"{}",signal}})));
+ const bad=createGroupConsentTransport("/candidate/groups",async()=>new Response(null,{status:200}));
+ await assert.rejects(bad.revoke(c,signal));await assert.rejects(bad.leave(c,signal));await assert.rejects(ok.revoke("invalid",signal));
+});

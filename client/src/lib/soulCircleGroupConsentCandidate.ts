@@ -50,16 +50,22 @@ export type GroupConsentTransport={
   preview:(groupId:string,request:GroupConsentRequest,signal:AbortSignal)=>Promise<unknown>;
   share:(groupId:string,request:GroupConsentRequest,previewToken:string,signal:AbortSignal)=>Promise<void>;
 };
+export type GroupManagementTransport=GroupConsentTransport&{
+  revoke:(groupId:string,signal:AbortSignal)=>Promise<void>;
+  leave:(groupId:string,signal:AbortSignal)=>Promise<void>;
+};
 // No implicit production URL. Only a caller explicitly mounting the candidate can supply its path.
-export function createGroupConsentTransport(basePath:string,send:typeof fetch=fetch):GroupConsentTransport{
+export function createGroupConsentTransport(basePath:string,send:typeof fetch=fetch):GroupManagementTransport{
   if(!/^\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+$/.test(basePath))throw new Error("Invalid candidate path");
-  const call=async(id:string,suffix:string,method:string,body:GroupConsentRequest&{previewToken?:string},signal:AbortSignal)=>{
+  const call=async(id:string,suffix:string,method:string,body:unknown,signal:AbortSignal)=>{
     if(!uuid.safeParse(id).success)throw new Error("Invalid group");
     return send(basePath+"/"+id+suffix,{method,credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal});
   };
   return {
     async preview(id,body,signal){const response=await call(id,"/share-preview","POST",body,signal);if(response.status!==200)throw new Error("Group preview unavailable");return response.json();},
-    async share(id,body,previewToken,signal){if(!/^[A-Za-z0-9_-]{32,96}$/.test(previewToken))throw new Error("Invalid preview token");const response=await call(id,"/share","PUT",{...body,previewToken},signal);if(response.status!==204)throw new Error("Group consent not confirmed");}
+    async share(id,body,previewToken,signal){if(!/^[A-Za-z0-9_-]{32,96}$/.test(previewToken))throw new Error("Invalid preview token");const response=await call(id,"/share","PUT",{...body,previewToken},signal);if(response.status!==204)throw new Error("Group consent not confirmed");},
+    async revoke(id,signal){const response=await call(id,"/revoke","POST",{},signal);if(response.status!==204)throw new Error("Revocation not confirmed");},
+    async leave(id,signal){const response=await call(id,"/leave","POST",{},signal);if(response.status!==204)throw new Error("Leave not confirmed");}
   };
 }
 

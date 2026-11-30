@@ -67,3 +67,35 @@ test("automatic private expiration clears remote revocation and ignores a late r
  await page.evaluate(()=>window.dispatchEvent(new Event("pageshow")));
  await expect(page.locator(".scx-shell")).toHaveCount(0);
 });
+
+test("authenticated management previews exact consent, confirms, withdraws and leaves",async({page})=>{
+ await page.setContent('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#07060b"><div id="candidate-root"></div></body></html>');
+ await page.addStyleTag({path:"client/src/theme/soul-circle-cinematic-candidate.css"});
+ await page.addStyleTag({path:"client/src/theme/soul-astral-instruments.css"});
+ await page.addScriptTag({path:process.env.SOUL_CIRCLE_CANDIDATE_BUNDLE});
+ await page.getByRole("button",{name:"Fixture authenticated management"}).click();
+ await page.getByRole("button",{name:/Friends circle 1/}).click();
+ await page.getByRole("button",{name:"Manage my sharing"}).click();
+ const consent=page.getByRole("region",{name:"Group sharing consent"});
+ await expect(consent.getByRole("button",{name:"Preview selected sharing"})).toBeDisabled();
+ await consent.getByRole("checkbox",{name:"Alex fixture",exact:true}).check();
+ await consent.getByRole("checkbox",{name:"Life Path",exact:true}).check();
+ await consent.getByRole("button",{name:"Preview selected sharing"}).click();
+ await expect(consent.getByText("Recipients: Alex fixture")).toBeVisible();
+ await expect(consent.getByRole("button",{name:"Confirm sharing"})).toBeDisabled();
+ await consent.getByRole("checkbox",{name:"I consent to these recipients and fields."}).check();
+ await consent.getByRole("button",{name:"Confirm sharing"}).click();
+ await expect(page.getByText("Group sharing confirmed by the server.",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Manage my sharing"}).click();
+ await page.getByRole("button",{name:"Withdraw sharing",exact:true}).click();
+ await expect(page.getByRole("button",{name:"Confirm withdrawal"})).toBeDisabled();
+ await page.getByRole("checkbox",{name:"I understand and want to proceed."}).check();
+ await page.getByRole("button",{name:"Confirm withdrawal"}).click();
+ await expect(page.getByText("Withdrawal confirmed by the server.",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Manage my sharing"}).click();
+ await page.getByRole("button",{name:"Leave circle",exact:true}).click();
+ await page.getByRole("checkbox",{name:"I understand and want to proceed."}).check();
+ await page.getByRole("button",{name:"Confirm leaving"}).click();
+ await expect(page.getByText("No circles on this page.")).toBeVisible();
+ await expect(page.getByRole("region",{name:"Manage circle sharing"})).toHaveCount(0);
+});
