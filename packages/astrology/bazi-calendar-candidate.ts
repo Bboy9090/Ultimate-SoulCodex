@@ -1,4 +1,4 @@
-import { SunPosition } from "astronomy-engine";
+import { SunPosition, Body, HourAngle, Observer } from "astronomy-engine";
 
 /**
  * BAZI-CIVIL-JIE-CANDIDATE-v1. No production caller or registry promotion.
@@ -86,4 +86,48 @@ export function calculateBaziCandidate(input:BaziCandidateInput) {
     civilDate,dayDate,solarLongitude:longitude,year,month,day,hour:hourPillar,
     dayMaster:{stem:day.stem,element:day.stemElement,polarity:day.polarity},visibleElementCounts,
     limitations:["Candidate only; not admitted to authoritative synthesis.","Visible stem/branch element counts are not an elemental strength assessment.","True solar time and lunisolar conversion are not implemented."]};
+}
+
+/**
+ * Explicit, separate apparent-solar-clock candidate. Longitude is east-positive.
+ * The civil instant and IANA zone still resolve the original birth event.
+ * We use the observer's apparent solar hour angle; the local mean date selects
+ * the nearest apparent date. This is NOT a conversion of lunar calendar dates.
+ */
+export const BAZI_SOLAR_CLOCK_POLICY = "BAZI-APPARENT-SOLAR-JIE-CANDIDATE-v1";
+export const SOLAR_CLOCK_GUARD_SECONDS = 120;
+export function calculateBaziSolarClockCandidate(input:BaziCandidateInput & { latitude:number; longitude:number }) {
+  if(!Number.isFinite(input.latitude)||Math.abs(input.latitude)>60||!Number.isFinite(input.longitude)||input.longitude< -180||input.longitude>=180)throw new RangeError("Solar clock requires explicit latitude within ±60° and longitude in [-180,180)");
+  const base=calculateBaziCandidate(input);
+  const instant=new Date(base.input.birthInstantUtc);
+  const meanMs=instant.getTime()+input.longitude*240000;
+  const meanHours=mod(meanMs,DAY_MS)/3600000;
+  const apparentHours=mod(12+HourAngle(Body.Sun,instant,new Observer(input.latitude,input.longitude,0)),24);
+  const equationOfTimeSeconds=(mod(apparentHours-meanHours+12,24)-12)*3600;
+  if(!Number.isFinite(equationOfTimeSeconds)||Math.abs(equationOfTimeSeconds)>1800)throw new RangeError("Apparent solar clock unresolved");
+  const apparentMs=Math.round(meanMs+equationOfTimeSeconds*1000);
+  const apparent=new Date(apparentMs);
+  const clockDate=apparent.toISOString().slice(0,10);
+  const clockDateMs=civilDateMs(clockDate);
+  const hours=mod(apparentMs,DAY_MS)/3600000;
+  const guard=SOLAR_CLOCK_GUARD_SECONDS/3600;
+  const dayPhase=mod(hours-(input.dayBoundary==="zi-hour"?23:0),24);
+  const hourPhase=mod(hours+1,2);
+  const dayUnresolved=Math.min(dayPhase,24-dayPhase)<=guard;
+  const hourUnresolved=Math.min(hourPhase,2-hourPhase)<=guard;
+  const dayDate=input.dayBoundary==="zi-hour"&&hours>=23?new Date(clockDateMs+DAY_MS).toISOString().slice(0,10):clockDate;
+  const day=dayUnresolved?null:sexagenaryCivilDay(dayDate);
+  const hourBranch=Math.floor((hours+1)/2)%12;
+  const hour=day&&!hourUnresolved?pillar((day.stemIndex%5*2+hourBranch)%10,hourBranch):null;
+  const year=base.year,month=base.month;
+  const visibleElementCounts=year&&month&&day&&hour?Object.fromEntries(ELEMENTS.map(e=>[e,[year,month,day,hour].reduce((sum,p)=>sum+Number(p.stemElement===e)+Number(p.branchElement===e),0)])):null;
+  return {policyId:BAZI_SOLAR_CLOCK_POLICY,qualified:false as const,
+    status:base.status==="solar-boundary-unresolved"||dayUnresolved||hourUnresolved?"boundary-unresolved" as const:"calculated-candidate" as const,
+    input:{...base.input,clock:"apparent-solar" as const,latitude:input.latitude,longitude:input.longitude},
+    civilDate:base.civilDate,clockDate,dayDate:day?dayDate:null,
+    localMeanDateTime:new Date(meanMs).toISOString().slice(0,-1),
+    apparentLocalDateTime:apparent.toISOString().slice(0,-1),
+    equationOfTimeSeconds,solarLongitude:base.solarLongitude,year,month,day,hour,
+    dayMaster:day?{stem:day.stem,element:day.stemElement,polarity:day.polarity}:null,visibleElementCounts,
+    limitations:["Candidate only; not admitted to authoritative synthesis.","Apparent clock uses an explicit longitude and sea-level observer; no timezone or longitude guessing.","Within two minutes of an apparent day or hour boundary the corresponding output is withheld; guard not comprehensively qualified.","Lunisolar date conversion is not implemented."]};
 }
