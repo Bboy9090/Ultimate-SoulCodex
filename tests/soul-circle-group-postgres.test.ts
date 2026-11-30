@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import express from "express";
+import session from "express-session";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
+import { createSoulCircleGroupCandidateRouter } from "../server/routes/soul-circle-group-candidate";
 import { readFileSync } from "node:fs";
 import { after,before,beforeEach,test } from "node:test";
 import { DurableSoulCircleGroupCandidate } from "../server/lib/soul-circle-group-postgres-candidate";
@@ -141,4 +146,74 @@ test("creator and member caps are enforced, and non-members cannot invite or mut
   }
   const extra=await user(),link=await friends(p.a,extra);
   assert.equal(await repo.invite(p.a,p.group.id,link),null);
+});
+
+
+// Real loopback HTTP, cookie sessions and PostgreSQL. The sign-in endpoint below
+// is an explicitly isolated fixture, not the deployed authentication system.
+async function httpHarness(context:import("node:test").TestContext){
+  const app=express(),state={enabled:true};
+  app.use(session({secret:randomUUID(),resave:false,saveUninitialized:false,cookie:{httpOnly:true,sameSite:"strict"}}));
+  app.post("/test-login",express.json(),(req,res)=>{
+    (req.session as typeof req.session & {userId:string}).userId=req.body.fixtureUserId;
+    req.session.save(error=>error?res.sendStatus(500):res.sendStatus(204));
+  });
+  const server=app.listen(0,"127.0.0.1");
+  await once(server,"listening");
+  const origin="http://127.0.0.1:"+(server.address() as AddressInfo).port;
+  app.use("/groups",createSoulCircleGroupCandidateRouter({repository:repo,enabled:()=>state.enabled,allowedOrigin:origin}));
+  context.after(()=>new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve())));
+  async function signIn(id:string){
+    const res=await fetch(origin+"/test-login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fixtureUserId:id})});
+    assert.equal(res.status,204);
+    const cookie=res.headers.get("set-cookie");assert.ok(cookie);return cookie.split(";")[0];
+  }
+  async function call(path:string,method="GET",cookie="",body?:unknown,source=origin){
+    const res=await fetch(origin+"/groups"+path,{method,headers:{Cookie:cookie,Origin:source,...(body===undefined?{}:{"Content-Type":"application/json"})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+    assert.equal(res.headers.get("cache-control"),"private, no-store, max-age=0");
+    assert.equal(res.headers.get("referrer-policy"),"no-referrer");
+    return {status:res.status,body:res.status===204?null:await res.json()};
+  }
+  return {signIn,call,state};
+}
+test("group HTTP boundary requires a session, enabled durable service, exact origin and strict request shape",async context=>{
+  const h=await httpHarness(context),a=await user(),cookie=await h.signIn(a);
+  assert.equal((await h.call("/","POST","",{kind:"friends"})).status,401);
+  h.state.enabled=false;
+  assert.equal((await h.call("/","POST",cookie,{kind:"friends"})).status,503);
+  h.state.enabled=true;
+  assert.equal((await h.call("/","POST",cookie,{kind:"friends"},"https://untrusted.invalid")).status,403);
+  assert.equal((await h.call("/","POST",cookie)).status,415);
+  assert.equal((await h.call("/","POST",cookie,{kind:"friends",userId:"forged"})).status,400);
+  assert.equal((await h.call("/","POST",cookie,{kind:"unknown"})).status,400);
+  assert.equal((await pool.query("SELECT count(*)::int AS count FROM soul_circle_groups WHERE creator_id=$1",[a])).rows[0].count,0);
+});
+test("group HTTP lifecycle uses authenticated session identity and current selected audience",async context=>{
+  const h=await httpHarness(context);
+  const a=await user(),b=await user(),c=await user(),link=await friends(a,b);
+  const ca=await h.signIn(a),cb=await h.signIn(b),cc=await h.signIn(c);
+  const created=await h.call("/","POST",ca,{kind:"family"});
+  assert.equal(created.status,201);
+  const path="/"+created.body.id;
+  const invite=await h.call(path+"/invite","POST",ca,{friendshipId:link});
+  assert.equal(invite.status,201);
+  const token=invite.body.token;
+  for(const cookie of [cb,cc])assert.equal((await h.call(path,"GET",cookie)).status,404);
+  assert.equal((await h.call(path+"/accept","POST",cc,{token})).status,404);
+  const joined=await h.call(path+"/accept","POST",cb,{token});assert.equal(joined.status,200);
+  assert.equal((await h.call(path+"/accept","POST",cb,{token})).status,404);
+  await profile(b);
+  const audienceRefs=[created.body.memberRef],revision=joined.body.revision;
+  assert.equal((await h.call(path+"/share","PUT",cb,{revision:revision-1,audienceRefs,selection})).status,404);
+  assert.equal((await h.call(path+"/share","PUT",cb,{revision,audienceRefs,selection:{fields:["birthDate"]}})).status,400);
+  assert.equal((await h.call(path+"/share","PUT",cb,{revision,audienceRefs,selection})).status,204);
+  const view=await h.call(path,"GET",ca);assert.equal(view.status,200);
+  assert.deepEqual(view.body.shares,[{memberRef:joined.body.memberRef,fields:{displayName:"Chosen name",lifePath:4}}]);
+  assert.ok(!JSON.stringify(view.body).includes(b));assert.ok(!JSON.stringify(view.body).includes(token));
+  assert.equal((await h.call(path,"GET",cc)).status,404);
+  assert.equal((await h.call(path+"/revoke","POST",cb,{})).status,204);
+  assert.deepEqual((await h.call(path,"GET",ca)).body.shares,[]);
+  assert.equal((await h.call(path+"/leave","POST",cb,{})).status,204);
+  assert.equal((await h.call(path,"GET",cb)).status,404);
+  assert.equal((await h.call(path+"/share","PUT",cb,{revision,audienceRefs,selection})).status,404);
 });

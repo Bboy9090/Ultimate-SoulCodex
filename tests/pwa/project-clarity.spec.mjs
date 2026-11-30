@@ -276,7 +276,7 @@ test("Soul Circle hides previous friend and account results, including revocatio
   await modes.getByRole("radio",{name:"Family",exact:true}).check();
   await expect(story).toContainText("Respect the answer");
   await modes.getByRole("radio",{name:"Friendship",exact:true}).check();
-  await expect(story).toHaveText(cedarStory.replace(/\s+/g," ").trim());
+  await expect(story).toHaveText(cedarStory, { useInnerText: true });
   const switcher = page.getByTestId("circle-friend-switcher");
   await expect(switcher.getByTestId("circle-switch-friend-qa-circle-first")).toHaveAttribute("aria-current","page");
   await switcher.getByTestId("circle-switch-friend-qa-circle-second").click();
