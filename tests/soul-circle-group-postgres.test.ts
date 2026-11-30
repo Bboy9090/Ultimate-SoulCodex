@@ -65,7 +65,8 @@ test("explicit audience receives only selected current values and private identi
   const p=await pair();await grant(p);
   const view=await repo.view(p.a,p.group.id);
   assert.deepEqual(view?.shares,[{memberRef:p.member.memberRef,fields:{displayName:"Chosen name",lifePath:4}}]);
-  assert.doesNotMatch(JSON.stringify(view),/Private legal name|birthDate|numerologyData|99/);
+  // Exact allowlist, including the legitimate opaque UUIDs; random IDs may contain "99".
+  assert.deepEqual(view,{id:p.group.id,kind:"friends",revision:p.member.revision,myMemberRef:p.group.memberRef,eligibleAudienceRefs:[p.member.memberRef],audienceMembers:[{memberRef:p.member.memberRef,friendshipId:p.link,displayName:"Chosen name"}],shares:[{memberRef:p.member.memberRef,fields:{displayName:"Chosen name",lifePath:4}}]});
   assert.ok(!JSON.stringify(view).includes(p.b));
   assert.deepEqual((await repo.view(p.b,p.group.id))?.shares,[]);
   assert.equal(await repo.setShare(p.b,p.group.id,p.member.revision,[p.group.memberRef],{fields:["archetypeTitle"]}),false);
