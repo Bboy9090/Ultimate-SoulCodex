@@ -37,7 +37,8 @@ function ConsentForm({groupId,revision,recipients,transport}:Props&{recipients:I
         setPreview({request,result});
         setStatus("Preview ready. Nothing has been shared.");
       }else{
-        await transport.share(groupId,request,controller.signal);
+        if(!preview?.result.previewToken)throw new Error("Preview required");
+        await transport.share(groupId,request,preview.result.previewToken,controller.signal);
         if(controller.signal.aborted)return;
         setRefs([]);setFields([]);setName("");setStatus("Group sharing confirmed by the server.");
       }
@@ -63,7 +64,7 @@ function ConsentForm({groupId,revision,recipients,transport}:Props&{recipients:I
       <h3 className="font-semibold">What they can see right now</h3>
       <p>Recipients: {recipients.filter(m=>preview.request.audienceRefs.includes(m.memberRef)).map(m=>m.label).join(", ")}</p>
       <dl>{groupConsentFields.filter(f=>Object.hasOwn(preview.result.fields,f)).map(f=><React.Fragment key={f}><dt className="font-medium">{labels[f]}</dt><dd>{f==="comparisonChart"?<ul>{preview.result.fields.comparisonChart?.map(p=><li key={p.key}>{p.key}: {p.sign}, house {p.house}</li>)}</ul>:String(preview.result.fields[f])}</dd></React.Fragment>)}</dl>
-      {preview.result.unavailableFields.length>0?<p>Not currently available: {preview.result.unavailableFields.map(f=>labels[f]).join(", ")}. Deselect unavailable information and preview again.</p>:<><p>These values can change when your verified profile changes. Sharing replaces your previous group selection, expires after 180 days, and can be revoked. Membership changes invalidate it.</p><label className="flex items-center gap-2 min-h-11"><input type="checkbox" checked={ack} disabled={busy} onChange={e=>setAck(e.target.checked)}/>I consent to these recipients and fields.</label></>}
+      {preview.result.unavailableFields.length>0?<p>Not currently available: {preview.result.unavailableFields.map(f=>labels[f]).join(", ")}. Deselect unavailable information and preview again.</p>:<><p>Confirm within five minutes. Changes before confirmation require a fresh preview. After sharing, these values can change when your verified profile changes. Sharing replaces your previous group selection, expires after 180 days, and can be revoked. Membership changes invalidate it.</p><label className="flex items-center gap-2 min-h-11"><input type="checkbox" checked={ack} disabled={busy} onChange={e=>setAck(e.target.checked)}/>I consent to these recipients and fields.</label></>}
       <button type="button" className="border rounded px-4 min-h-11 disabled:opacity-50" disabled={busy||!ack||!canConfirmGroupConsent(request,preview)} onClick={()=>void run("share")}>Confirm sharing</button>
     </div>}
     <p role="status" aria-live="polite">{busy?"Contacting server…":status}</p>

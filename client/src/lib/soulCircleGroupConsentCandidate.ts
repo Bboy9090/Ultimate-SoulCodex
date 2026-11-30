@@ -7,7 +7,7 @@ const uuid=z.string().uuid();
 const sign=z.enum(["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"]);
 const placement=z.object({key:z.enum(["sun","moon","mercury","venus","mars","jupiter","saturn","uranus","neptune","pluto","northNode","southNode","chiron"]),sign,house:z.number().int().min(1).max(12)}).strict();
 const projected=z.object({displayName:z.string().trim().min(1).max(80).optional(),sunSign:sign.optional(),moonSign:sign.optional(),risingSign:sign.optional(),lifePath:z.number().int().refine(n=>(n>=1&&n<=9)||[11,22,33].includes(n)).optional(),comparisonChart:z.array(placement).min(1).max(13).refine(a=>new Set(a.map(p=>p.key)).size===a.length).optional()}).strict();
-const previewSchema=z.object({revision:z.number().int().positive(),audienceRefs:z.array(uuid),fields:projected,unavailableFields:z.array(field)}).strict();
+const previewSchema=z.object({revision:z.number().int().positive(),audienceRefs:z.array(uuid),fields:projected,unavailableFields:z.array(field),previewToken:z.string().regex(/^[A-Za-z0-9_-]{32,96}$/).nullable()}).strict();
 export type GroupConsentPreview=z.infer<typeof previewSchema>;
 export type GroupRecipient={memberRef:string;friendshipId?:string;displayName?:string};
 export type IdentifiedRecipient={memberRef:string;label:string|null};
@@ -39,25 +39,26 @@ export function acceptGroupConsentPreview(request:GroupConsentRequest,raw:unknow
   const keys=[...Object.keys(p.fields),...p.unavailableFields];
   if(keys.length!==request.selection.fields.length||new Set(keys).size!==keys.length||keys.some(k=>!request.selection.fields.includes(k as GroupConsentField)))return null;
   if(p.fields.displayName!==undefined&&p.fields.displayName!==request.selection.displayName)return null;
+  if((p.unavailableFields.length===0)!==(p.previewToken!==null))return null;
   return p;
 }
 export function canConfirmGroupConsent(request:GroupConsentRequest|null,preview:{request:GroupConsentRequest;result:GroupConsentPreview}|null):boolean{
-  return !!request&&!!preview&&JSON.stringify(request)===JSON.stringify(preview.request)&&preview.result.unavailableFields.length===0&&Object.keys(preview.result.fields).length>0;
+  return !!request&&!!preview&&JSON.stringify(request)===JSON.stringify(preview.request)&&preview.result.previewToken!==null&&preview.result.unavailableFields.length===0&&Object.keys(preview.result.fields).length>0;
 }
 
 export type GroupConsentTransport={
   preview:(groupId:string,request:GroupConsentRequest,signal:AbortSignal)=>Promise<unknown>;
-  share:(groupId:string,request:GroupConsentRequest,signal:AbortSignal)=>Promise<void>;
+  share:(groupId:string,request:GroupConsentRequest,previewToken:string,signal:AbortSignal)=>Promise<void>;
 };
 // No implicit production URL. Only a caller explicitly mounting the candidate can supply its path.
 export function createGroupConsentTransport(basePath:string,send:typeof fetch=fetch):GroupConsentTransport{
   if(!/^\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+$/.test(basePath))throw new Error("Invalid candidate path");
-  const call=async(id:string,suffix:string,method:string,body:GroupConsentRequest,signal:AbortSignal)=>{
+  const call=async(id:string,suffix:string,method:string,body:GroupConsentRequest&{previewToken?:string},signal:AbortSignal)=>{
     if(!uuid.safeParse(id).success)throw new Error("Invalid group");
     return send(basePath+"/"+id+suffix,{method,credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal});
   };
   return {
     async preview(id,body,signal){const response=await call(id,"/share-preview","POST",body,signal);if(response.status!==200)throw new Error("Group preview unavailable");return response.json();},
-    async share(id,body,signal){const response=await call(id,"/share","PUT",body,signal);if(response.status!==204)throw new Error("Group consent not confirmed");}
+    async share(id,body,previewToken,signal){if(!/^[A-Za-z0-9_-]{32,96}$/.test(previewToken))throw new Error("Invalid preview token");const response=await call(id,"/share","PUT",{...body,previewToken},signal);if(response.status!==204)throw new Error("Group consent not confirmed");}
   };
 }

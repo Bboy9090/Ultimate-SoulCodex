@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { Profile } from "@shared/schema";
 import { hashSoulCircleInviteToken, newSoulCircleInviteToken, projectSharedChart, SOUL_CIRCLE_INVITE_TTL_MS, SOUL_CIRCLE_SHARE_TTL_MS } from "./soul-circle";
 import { parseGroupSelection, projectGroupViewCandidate, type GroupSnapshot, type GroupGrant } from "./soul-circle-group-consent-candidate";
@@ -13,6 +13,9 @@ type Link={id:string;low:string;high:string;status:string};
 const idOk=(x:unknown):x is string=>typeof x==="string"&&x.length>0&&x.length<=128&&x.trim()===x;
 const uuid=(x:unknown):x is string=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 const MAX_MEMBERS=12;
+const PREVIEW_TTL_MS=5*60*1000;
+const tokenOk=(x:unknown):x is string=>typeof x==="string"&&/^[A-Za-z0-9_-]{32,96}$/.test(x);
+const previewDigest=(token:string,scope:string,revision:number,refs:string[],selection:unknown,fields:unknown)=>createHash("sha256").update(JSON.stringify([token,scope,revision,[...refs].sort(),selection,fields])).digest("hex");
 
 /** Candidate-only repository. All actor IDs must come from authenticated server sessions.
  * No routes, migration automation or production storage registration.
@@ -127,23 +130,34 @@ export class DurableSoulCircleGroupCandidate {
     return rows.length===1?rows[0]:undefined;
   }
   /** Same audience checks and projection used by committed sharing. Preview never writes a grant. */
-  async previewShare(actor:string,groupId:string,revision:number,audienceRefs:string[],rawSelection:unknown){
+  async previewShare(actor:string,groupId:string,revision:number,audienceRefs:string[],rawSelection:unknown,sessionScope:string){
     const selection=parseGroupSelection(rawSelection);
-    if(!idOk(actor)||!uuid(groupId)||!Number.isSafeInteger(revision)||!selection||!Array.isArray(audienceRefs)||!audienceRefs.length||audienceRefs.length>=MAX_MEMBERS||Array.from(audienceRefs).some(x=>!uuid(x))||new Set(audienceRefs).size!==audienceRefs.length)return null;
+    if(!idOk(actor)||!idOk(sessionScope)||!uuid(groupId)||!Number.isSafeInteger(revision)||!selection||!Array.isArray(audienceRefs)||!audienceRefs.length||audienceRefs.length>=MAX_MEMBERS||Array.from(audienceRefs).some(x=>!uuid(x))||new Set(audienceRefs).size!==audienceRefs.length)return null;
     return this.tx(async c=>{
       const targets=await this.selectedAudience(c,actor,groupId,revision,audienceRefs);
       if(!targets)return null;
       const fields=projectSharedChart(await this.uniqueProfile(c,actor),selection)??{};
-      return {revision,audienceRefs:targets.map(m=>m.memberRef),fields,unavailableFields:selection.fields.filter(key=>!Object.hasOwn(fields,key))};
+      const unavailableFields=selection.fields.filter(key=>!Object.hasOwn(fields,key));
+      await c.query("DELETE FROM soul_circle_group_previews WHERE group_id=$1 AND subject_id=$2",[groupId,actor]);
+      let previewToken:string|null=null;
+      if(unavailableFields.length===0&&Object.keys(fields).length>0){
+        previewToken=newSoulCircleInviteToken();
+        await c.query("INSERT INTO soul_circle_group_previews(group_id,subject_id,token_hash,fingerprint,expires_at) VALUES($1,$2,$3,$4,$5)",[groupId,actor,hashSoulCircleInviteToken(previewToken),previewDigest(previewToken,sessionScope,revision,audienceRefs,selection,fields),new Date(this.now().getTime()+PREVIEW_TTL_MS)]);
+      }
+      return {revision,audienceRefs:targets.map(m=>m.memberRef),fields,unavailableFields,previewToken};
     });
   }
-  async setShare(actor:string,groupId:string,revision:number,audienceRefs:string[],rawSelection:unknown){
+  async setShare(actor:string,groupId:string,revision:number,audienceRefs:string[],rawSelection:unknown,sessionScope:string,previewToken:string){
     const selection=parseGroupSelection(rawSelection);
-    if(!idOk(actor)||!uuid(groupId)||!Number.isSafeInteger(revision)||!selection||!Array.isArray(audienceRefs)||!audienceRefs.length||audienceRefs.length>=MAX_MEMBERS||Array.from(audienceRefs).some(x=>!uuid(x))||new Set(audienceRefs).size!==audienceRefs.length)return false;
+    if(!idOk(actor)||!idOk(sessionScope)||!tokenOk(previewToken)||!uuid(groupId)||!Number.isSafeInteger(revision)||!selection||!Array.isArray(audienceRefs)||!audienceRefs.length||audienceRefs.length>=MAX_MEMBERS||Array.from(audienceRefs).some(x=>!uuid(x))||new Set(audienceRefs).size!==audienceRefs.length)return false;
     return this.tx(async c=>{
       const targets=await this.selectedAudience(c,actor,groupId,revision,audienceRefs);
       if(!targets)return false;
       const at=this.now(),expires=new Date(at.getTime()+SOUL_CIRCLE_SHARE_TTL_MS);
+      const fields=projectSharedChart(await this.uniqueProfile(c,actor),selection)??{};
+      if(!Object.keys(fields).length||selection.fields.some(key=>!Object.hasOwn(fields,key)))return false;
+      const consumed=await c.query("DELETE FROM soul_circle_group_previews WHERE group_id=$1 AND subject_id=$2 AND token_hash=$3 AND fingerprint=$4 AND expires_at>$5",[groupId,actor,hashSoulCircleInviteToken(previewToken),previewDigest(previewToken,sessionScope,revision,audienceRefs,selection,fields),at]);
+      if(consumed.rowCount!==1)return false;
       await c.query("DELETE FROM soul_circle_group_grants WHERE group_id=$1 AND subject_id=$2",[groupId,actor]);
       await c.query("INSERT INTO soul_circle_group_grants(group_id,subject_id,revision,selection,issued_at,expires_at) VALUES($1,$2,$3,$4::jsonb,$5,$6)",[groupId,actor,revision,JSON.stringify(selection),at,expires]);
       for(const target of targets)await c.query("INSERT INTO soul_circle_group_audiences(group_id,subject_id,audience_id) VALUES($1,$2,$3)",[groupId,actor,target.userId]);
@@ -154,6 +168,7 @@ export class DurableSoulCircleGroupCandidate {
     if(!idOk(actor)||!uuid(groupId))return false;
     return this.tx(async c=>{
       if(!await this.locked(c,groupId)||!(await this.members(c,groupId)).some(x=>x.userId===actor))return false;
+      await c.query("DELETE FROM soul_circle_group_previews WHERE group_id=$1 AND subject_id=$2",[groupId,actor]);
       await c.query("DELETE FROM soul_circle_group_grants WHERE group_id=$1 AND subject_id=$2",[groupId,actor]);
       return true;
     });

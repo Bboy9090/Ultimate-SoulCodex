@@ -18,12 +18,12 @@ test("only unambiguous current recipients can be selected",()=>{
 });
 test("preview must match the exact selection and no unavailable field can be confirmed",()=>{
   const request=buildGroupConsentRequest(2,recipients,[a],["lifePath","moonSign"],"");assert.ok(request);
-  const raw={revision:2,audienceRefs:[a],fields:{lifePath:4},unavailableFields:["moonSign"]};
+  const raw={revision:2,audienceRefs:[a],fields:{lifePath:4},unavailableFields:["moonSign"],previewToken:null};
   const result=acceptGroupConsentPreview(request,raw);assert.ok(result);
   assert.equal(canConfirmGroupConsent(request,{request,result}),false);
   for(const invalid of [{...raw,revision:3},{...raw,audienceRefs:[b]},{...raw,fields:{lifePath:4,birthDate:"private"}},{...raw,unavailableFields:[]},{...raw,fields:{lifePath:99}},{...raw,unavailableFields:["moonSign","moonSign"]}])assert.equal(acceptGroupConsentPreview(request,invalid),null);
   const narrowed=buildGroupConsentRequest(2,recipients,[a],["lifePath"],"");assert.ok(narrowed);
-  const next=acceptGroupConsentPreview(narrowed,{...raw,unavailableFields:[]});assert.ok(next);
+  const next=acceptGroupConsentPreview(narrowed,{...raw,unavailableFields:[],previewToken:"x".repeat(43)});assert.ok(next);
   assert.equal(canConfirmGroupConsent(narrowed,{request:narrowed,result:next}),true);
   assert.equal(canConfirmGroupConsent(request,{request:narrowed,result:next}),false);
 });
@@ -33,8 +33,8 @@ test("transport requires explicit relative path, avoids caching and checks actua
   const signal=new AbortController().signal;
   const calls:unknown[]=[];
   const transport=createGroupConsentTransport("/candidate/groups",async(input,init)=>{calls.push({input,init});return new Response(null,{status:403});});
-  await assert.rejects(transport.share(c,request,signal));
-  assert.deepEqual(calls,[{input:"/candidate/groups/"+c+"/share",init:{method:"PUT",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json"},body:JSON.stringify(request),signal}}]);
+  await assert.rejects(transport.share(c,request,"x".repeat(43),signal));
+  assert.deepEqual(calls,[{input:"/candidate/groups/"+c+"/share",init:{method:"PUT",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json"},body:JSON.stringify({...request,previewToken:"x".repeat(43)}),signal}}]);
 });
 test("isolated screen initially shows no selected field, no confirmation, and no unidentified recipient control",()=>{
   const props={accountScope:"fixture",groupId:c,revision:2,members,eligibleRefs:[a,b,c],friendLabels:friends,transport:createGroupConsentTransport("/candidate/groups")};
