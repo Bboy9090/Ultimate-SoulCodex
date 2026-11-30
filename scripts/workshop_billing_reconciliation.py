@@ -30,7 +30,7 @@ def reconcile(records):
         ref=record["transactionRef"]
         if not isinstance(ref,str) or not ref.strip() or len(ref)>512:
             raise ValueError("invalid transaction reference")
-        if record["provider"] not in ("stripe","apple","google_play") or record["plan"] not in ("monthly","annual") or record["accessStatus"] not in STATUSES:
+        if any(not isinstance(record[k],str) for k in ("provider","plan","accessStatus")) or record["provider"] not in ("stripe","apple","google_play") or record["plan"] not in ("monthly","annual") or record["accessStatus"] not in STATUSES:
             raise ValueError("unsupported lifecycle metadata")
         key=(record["provider"],env,ref)
         if key in seen:
