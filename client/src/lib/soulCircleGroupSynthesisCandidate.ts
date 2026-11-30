@@ -37,13 +37,20 @@ export type GroupReading={status:"available"|"insufficient";themes:GroupTheme[];
  * Host must fetch a fresh authenticated snapshot and discard it on scope change/offline.
  * No profile, name, user ID, cache, network request, or entitlement mutation in this engine.
  */
-export function buildGroupReadingCandidate(raw:unknown,scope:GroupReadingScope):GroupReading|null{
+export function parseGroupReadingSnapshot(raw:unknown,scope:GroupReadingScope){
   const parsed=snapshot.safeParse(raw);
   if(!parsed.success)return null;
   const v=parsed.data;
   if(v.id!==scope.groupId||v.myMemberRef!==scope.myMemberRef||v.revision!==scope.revision)return null;
   const allowed=new Set(v.eligibleAudienceRefs),members=new Set(v.audienceMembers.map(m=>m.memberRef)),shared=new Set(v.shares.map(m=>m.memberRef));
   if(allowed.size!==v.eligibleAudienceRefs.length||members.size!==v.audienceMembers.length||members.size!==allowed.size||shared.size!==v.shares.length||allowed.has(v.myMemberRef)||[...members].some(id=>!allowed.has(id))||[...shared].some(id=>!allowed.has(id)))return null;
+  // The only group-sourced name must match the viewer's authorized projection.
+  if(v.audienceMembers.some(m=>m.displayName!==v.shares.find(s=>s.memberRef===m.memberRef)?.fields.displayName))return null;
+  return v;
+}
+export function buildGroupReadingCandidate(raw:unknown,scope:GroupReadingScope):GroupReading|null{
+  const v=parseGroupReadingSnapshot(raw,scope);
+  if(!v)return null;
   const output:GroupTheme[]=[],used=new Set<string>();
   for(const dimension of Object.keys(themes) as Dimension[]){
     const values=v.shares.flatMap(row=>{
@@ -68,4 +75,17 @@ export function buildGroupReadingCandidate(raw:unknown,scope:GroupReadingScope):
     output.push({dimension,...themes[dimension],contributors:values.length,evidence,pattern,reflection});
   }
   return {status:output.length?"available":"insufficient",themes:output,contributors:used.size};
+}
+
+export function buildPrivateMemberReflection(raw:unknown,scope:GroupReadingScope,memberRef:string){
+  const v=parseGroupReadingSnapshot(raw,scope);
+  if(!v||!v.eligibleAudienceRefs.includes(memberRef))return null;
+  const fields=v.shares.find(s=>s.memberRef===memberRef)?.fields;
+  const reflections=fields?(Object.keys(themes) as Dimension[]).flatMap(dimension=>{
+    const value=dimension==="lifePath"?fields.lifePath:admittedSign(fields,dimension);
+    if(value===undefined)return [];
+    const reflection=dimension==="lifePath"?"This numerology value is a symbolic conversation starter, not a verdict on their goals.":("This sign is symbolically associated with "+styles[elements[value as Sign]]+". Ask whether that fits their lived experience.");
+    return [{dimension,label:themes[dimension].label,value:String(value),reflection,question:themes[dimension].question,practice:themes[dimension].practice}];
+  }):[];
+  return {status:reflections.length?"available" as const:"insufficient" as const,reflections};
 }

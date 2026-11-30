@@ -1,3 +1,5 @@
+import {parseGroupListPage,getGroupMemberOptions} from "../client/src/lib/soulCircleGroupExplorerCandidate";
+import {buildPrivateMemberReflection} from "../client/src/lib/soulCircleGroupSynthesisCandidate";
 import {buildGroupReadingCandidate} from "../client/src/lib/soulCircleGroupSynthesisCandidate";
 import {acceptGroupConsentPreview,buildGroupConsentRequest,canConfirmGroupConsent,identifyGroupRecipients} from "../client/src/lib/soulCircleGroupConsentCandidate";
 import assert from "node:assert/strict";
@@ -363,4 +365,38 @@ test("private group synthesis uses real authorized projections and disappears on
   assert.equal((await read(cc,third.memberRef))?.status,"insufficient");
   assert.equal((await h.call(path+"/revoke","POST",cb,{})).status,204);
   assert.deepEqual(await read(ca,p.group.memberRef),{status:"insufficient",themes:[],contributors:0});
+});
+test("membership discovery and selected member reflections isolate viewers and refresh after revocation and leave",async context=>{
+ const p=await pair(),other=await user();
+ const personal=await repo.create(p.a,"family");assert.ok(personal);
+ await profile(p.b);assert.equal(await reviewedShare(p.b,p.group.id,p.member.revision,[p.group.memberRef],selection),true);
+ const h=await httpHarness(context),ca=await h.signIn(p.a),cb=await h.signIn(p.b),co=await h.signIn(other);
+ const list=async(cookie:string)=>{const res=await h.call("/","GET",cookie);assert.equal(res.status,200);const page=parseGroupListPage(res.body,null);assert.ok(page);return page;};
+ assert.deepEqual((await list(ca)).items.map(x=>x.id).sort(),[personal.id,p.group.id].sort());
+ assert.deepEqual((await list(cb)).items,[{id:p.group.id,kind:"friends",revision:p.member.revision,myMemberRef:p.member.memberRef}]);
+ assert.deepEqual(await list(co),{items:[],nextCursor:null});
+ assert.equal((await h.call("/","GET","")).status,401);
+ assert.equal((await h.call("/?after=invalid","GET",ca)).status,400);
+ const row=(await list(ca)).items.find(x=>x.id===p.group.id)!;
+ const scope={groupId:row.id,revision:row.revision,myMemberRef:row.myMemberRef},path="/"+row.id;
+ const first=await h.call(path,"GET",ca);assert.equal(first.status,200);
+ assert.deepEqual(getGroupMemberOptions(first.body,scope),[{memberRef:p.member.memberRef,label:"Chosen name"}]);
+ assert.deepEqual(buildPrivateMemberReflection(first.body,scope,p.member.memberRef)?.reflections.map(x=>x.value),["4"]);
+ assert.equal((await h.call(path+"/revoke","POST",cb,{})).status,204);
+ const refreshed=await h.call(path,"GET",ca);
+ assert.deepEqual(buildPrivateMemberReflection(refreshed.body,scope,p.member.memberRef),{status:"insufficient",reflections:[]});
+ assert.equal((await h.call(path+"/leave","POST",cb,{})).status,204);
+ assert.deepEqual(await list(cb),{items:[],nextCursor:null});
+ assert.equal(getGroupMemberOptions((await h.call(path,"GET",ca)).body,scope),null);
+});
+test("membership discovery uses bounded keyset pages with no duplicate or foreign rows",async()=>{
+ const member=await user(),expected:string[]=[];
+ for(let i=0;i<26;i++){
+   const creator=await user(),link=await friends(creator,member),group=await repo.create(creator,"friends");assert.ok(group);
+   const invite=await repo.invite(creator,group.id,link);assert.ok(invite);
+   assert.ok(await repo.accept(member,group.id,invite.token));expected.push(group.id);
+ }
+ const first=await repo.list(member);assert.ok(first);assert.equal(first.items.length,25);assert.ok(first.nextCursor);
+ const second=await repo.list(member,first.nextCursor);assert.ok(second);assert.equal(second.items.length,1);assert.equal(second.nextCursor,null);
+ assert.deepEqual([...first.items,...second.items].map(x=>x.id),expected.sort());
 });

@@ -12,6 +12,9 @@ on:
       - "tests/soul-circle-group-synthesis.test.ts"
       - "client/src/lib/soulCircleGroupSynthesisCandidate.ts"
       - "client/src/components/SoulCircleGroupReadingCandidate.tsx"
+      - "client/src/lib/soulCircleGroupExplorerCandidate.ts"
+      - "client/src/components/SoulCircleGroupExplorerCandidate.tsx"
+      - "tests/soul-circle-group-explorer.test.ts"
       - "tsconfig.json"
       - ".github/workflows/soul-circle-durable-group-candidate.yml"
       - "server/lib/public-profile-projection.ts"
@@ -59,5 +62,7 @@ jobs:
         run: node --import tsx --test tests/soul-circle-group-consent-interface.test.ts
       - name: Execute isolated group synthesis contracts
         run: node --import tsx --test tests/soul-circle-group-synthesis.test.ts
+      - name: Execute isolated group explorer contracts
+        run: node --import tsx --test tests/soul-circle-group-explorer.test.ts
       - name: Execute durable lifecycle and authorization tests
         run: node --import tsx --test tests/soul-circle-group-postgres.test.ts

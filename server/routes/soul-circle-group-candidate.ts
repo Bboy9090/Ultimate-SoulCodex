@@ -3,7 +3,7 @@ import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import type { DurableSoulCircleGroupCandidate } from "../lib/soul-circle-group-postgres-candidate";
 
-type Repository=Pick<DurableSoulCircleGroupCandidate,"create"|"invite"|"accept"|"cancelInvite"|"previewShare"|"setShare"|"revoke"|"leave"|"view">;
+type Repository=Pick<DurableSoulCircleGroupCandidate,"create"|"invite"|"accept"|"cancelInvite"|"previewShare"|"setShare"|"revoke"|"leave"|"view"|"list">;
 const groupId=z.string().uuid();
 const inviteToken=z.string().min(32).max(96).regex(/^[A-Za-z0-9_-]+$/);
 const tokenBody=z.object({token:inviteToken}).strict();
@@ -54,6 +54,12 @@ export function createSoulCircleGroupCandidateRouter(deps:{repository:Repository
     const body=createBody.safeParse(req.body);if(!body.success)return invalid(res);
     const result=await deps.repository.create(id,body.data.kind);
     return result?res.status(201).json(result):unavailable(res);
+  }));
+  router.get("/",safe(async(req,res,id)=>{
+    const query=z.object({after:groupId.optional()}).strict().safeParse(req.query);
+    if(!query.success)return invalid(res);
+    const result=await deps.repository.list(id,query.data.after??null);
+    return result?res.json(result):unavailable(res);
   }));
   router.get("/:groupId",safe(async(req,res,id)=>{
     const group=groupId.safeParse(req.params.groupId);if(!group.success)return unavailable(res);

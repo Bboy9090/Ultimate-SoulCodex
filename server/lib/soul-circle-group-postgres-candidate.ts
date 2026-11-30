@@ -182,6 +182,15 @@ export class DurableSoulCircleGroupCandidate {
       return true;
     });
   }
+  /** Membership-only discovery. No other member, creator, grant or profile fields. */
+  async list(actor:string,after:string|null=null){
+    if(!idOk(actor)||(after!==null&&!uuid(after)))return null;
+    return this.tx(async c=>{
+      const rows=(await c.query<{id:string;kind:GroupKind;revision:number;myMemberRef:string}>('SELECT g.id,g.kind,g.revision,m.member_ref AS "myMemberRef" FROM soul_circle_group_members m JOIN soul_circle_groups g ON g.id=m.group_id WHERE m.user_id=$1 AND ($2::uuid IS NULL OR g.id>$2::uuid) ORDER BY g.id LIMIT 26',[actor,after])).rows;
+      const items=rows.slice(0,25);
+      return {items,nextCursor:rows.length>25?items[24].id:null};
+    });
+  }
   async view(actor:string,groupId:string){
     if(!idOk(actor)||!uuid(groupId))return null;
     return this.tx(async c=>{
