@@ -238,16 +238,24 @@ export default function ClarityReadingExperience({ profileId, profileName, model
           <p className="text-sm leading-6 text-[var(--sc-stone)]">These are the admitted results for this saved profile. Calculations and symbolic interpretations are different kinds of information.</p>
           <div className="grid gap-3 sm:grid-cols-3" aria-label="Core system results">
             {[
-              { label: "Western Astrology", ids: ["sun", "moon", "rising"] },
-              { label: "Numerology", ids: ["life-path", "expression", "soul-urge"] },
-              { label: "Human Design", ids: ["hd-type", "hd-strategy", "hd-authority", "hd-profile"] },
-            ].map(group => {
-              const rows = group.ids.flatMap(id => model.signals.filter(signal => signal.id === id));
-              return <section key={group.label} aria-label={group.label} className="rounded-xl border border-[var(--sc-line)] p-4">
+              { label: "Western Astrology", fields: [["sun", "Sun"], ["moon", "Moon"], ["rising", "Rising"]] },
+              { label: "Numerology", fields: [["life-path", "Life Path"], ["expression", "Expression"], ["soul-urge", "Soul Urge"]] },
+              { label: "Human Design", fields: [["hd-type", "Type"], ["hd-strategy", "Strategy"], ["hd-authority", "Authority"], ["hd-profile", "Profile"]] },
+            ].map(group => (
+              <section key={group.label} aria-label={group.label} className="rounded-xl border border-[var(--sc-line)] p-4">
                 <h3 className="font-semibold">{group.label}</h3>
-                {rows.length ? <dl className="mt-3 space-y-3">{rows.map(signal => <div key={signal.id}><dt className="text-xs text-[var(--sc-stone)]">{signal.label}</dt><dd className="break-words font-medium">{signal.value}</dd><dd className="text-xs text-[var(--sc-stone)]">{signal.confidence} · {signal.source}</dd></div>)}</dl> : <p className="mt-3 text-sm text-[var(--sc-stone)]">No admitted results available in this reading.</p>}
-              </section>;
-            })}
+                <dl className="mt-3 space-y-3">
+                  {group.fields.map(([id, label]) => {
+                    const signal = model.signals.find(row => row.id === id);
+                    return <div key={id} data-testid={`system-result-${id}`}>
+                      <dt className="text-xs text-[var(--sc-stone)]">{label}</dt>
+                      <dd className="break-words font-medium">{signal ? signal.value : "Not available in this reading"}</dd>
+                      {signal && <dd className="text-xs text-[var(--sc-stone)]">{signal.confidence} · {signal.source}</dd>}
+                    </div>;
+                  })}
+                </dl>
+              </section>
+            ))}
           </div>
           <Link href={getProfilePath(profileId)} className="sc-button-secondary inline-flex min-h-11">Open this profile's full charts and evidence</Link>
         {Boolean(model.planetaryReadings?.length) && <section className="mt-4 grid gap-4 sm:grid-cols-2" aria-label="Your planetary placement readings">
