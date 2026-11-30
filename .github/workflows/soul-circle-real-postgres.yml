@@ -1,0 +1,78 @@
+name: Soul Circle Real Browser PostgreSQL Qualification
+on:
+  pull_request:
+    paths:
+      - "client/src/components/SoulCircle*Candidate.tsx"
+      - "client/src/lib/soulCircleGroup*Candidate.ts"
+      - "client/src/components/SoulJourneyNavigator.tsx"
+      - "client/src/theme/soul-*candidate.css"
+      - "client/src/theme/soul-astral-instruments.css"
+      - "server/lib/soul-circle*.ts"
+      - "server/lib/public-profile-projection.ts"
+      - "server/lib/durable-entitlements.ts"
+      - "server/routes/soul-circle-group-candidate.ts"
+      - "server/storage.ts"
+      - "governance/candidates/soul-circle-group-v1.sql"
+      - "scripts/ensure-public-share-schema.mjs"
+      - "tests/pwa/soul-circle-real*"
+      - ".github/workflows/soul-circle-real-postgres.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: group_fixture
+          POSTGRES_PASSWORD: disposable_fixture_only
+          POSTGRES_DB: soulcircle_group_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U group_fixture -d soulcircle_group_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://group_fixture:disposable_fixture_only@127.0.0.1:5432/soulcircle_group_ci
+      SOUL_CIRCLE_GROUP_TEST_DB: "1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Exact source
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: npm ci --ignore-scripts
+      - run: npm run build:workspaces
+      - run: npm run check
+      - run: node scripts/ensure-public-share-schema.mjs
+      - name: Install isolated browser tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/soul-real-tools" --ignore-scripts --no-audit --no-fund @playwright/test@1.54.1
+          mkdir -p node_modules/@playwright
+          ln -s "$RUNNER_TEMP/soul-real-tools/node_modules/@playwright/test" node_modules/@playwright/test
+          "$RUNNER_TEMP/soul-real-tools/node_modules/.bin/playwright" install --with-deps chromium webkit
+          git diff --exit-code -- package.json package-lock.json
+      - name: Bundle real candidate transport and explorer
+        run: ./node_modules/.bin/esbuild tests/pwa/soul-circle-real-harness.tsx --bundle --platform=browser --format=iife --jsx=automatic --outfile="$RUNNER_TEMP/soul-circle-real.js"
+      - name: Real browser and durable database qualification
+        run: SOUL_CIRCLE_REAL_BUNDLE="$RUNNER_TEMP/soul-circle-real.js" "$RUNNER_TEMP/soul-real-tools/node_modules/.bin/playwright" test --config=tests/pwa/soul-circle-real.config.mjs
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: soul-circle-real-${{ github.sha }}
+          path: |
+            artifacts/soul-circle-real
+            test-results
+          if-no-files-found: warn
+          retention-days: 14
