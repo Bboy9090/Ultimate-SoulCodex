@@ -27,7 +27,8 @@ test("malformed, cross-scope, duplicate, self and ineligible projections fail cl
   for(const invalid of [{...good,revision:2},{...good,id:id(9)},{...good,myMemberRef:id(9)},{...good,eligibleAudienceRefs:[a,b,b]},{...good,shares:[...good.shares,good.shares[0]]},{...good,shares:[{memberRef:id(9),fields:{lifePath:4}}]},{...good,shares:[{memberRef:scope.myMemberRef,fields:{lifePath:4}}]},{...good,shares:[{memberRef:a,fields:{lifePath:99}}]},{...good,shares:[{memberRef:a,fields:{birthDate:"private"}}]}])assert.equal(buildGroupReadingCandidate(invalid,scope),null);
 });
 test("SSR is private, symbolic, missing-data aware and does not expose chosen names",()=>{
-  const raw=view([{memberRef:a,fields:{displayName:"Private chosen name",lifePath:4}},{memberRef:b,fields:{lifePath:5}}]);
+  const base=view([{memberRef:a,fields:{displayName:"Private chosen name",lifePath:4}},{memberRef:b,fields:{lifePath:5}}]);
+  const raw={...base,audienceMembers:base.audienceMembers.map(m=>m.memberRef===a?{...m,displayName:"Private chosen name"}:m)};
   const props={accountScope:"fixture",scope,snapshot:raw};
   const html=renderToStaticMarkup(React.createElement(SoulCircleGroupReadingCandidate,props));
   assert.match(html,/Private symbolic reflection/);assert.match(html,/Life priorities reflection/);

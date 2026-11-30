@@ -5,16 +5,16 @@ import {SoulCircleGroupReadingCandidate} from "./SoulCircleGroupReadingCandidate
 const kindLabels={friends:"Friends",partners:"Partners",family:"Family"} as const;
 type Load<T>={state:"loading"}|{state:"error"}|{state:"ready";value:T};
 function useFresh<T>(read:(signal:AbortSignal)=>Promise<T|null>,dependency:unknown){
-  const [load,setLoad]=useState<Load<T>>({state:"loading"});
+  const [result,setResult]=useState<{dependency:unknown;load:Load<T>}>({dependency,load:{state:"loading"}});
   useEffect(()=>{
     const controller=new AbortController();
-    setLoad({state:"loading"});
+    setResult({dependency,load:{state:"loading"}});
     void Promise.resolve().then(()=>read(controller.signal)).then(value=>{
-      if(!controller.signal.aborted)setLoad(value===null?{state:"error"}:{state:"ready",value});
-    }).catch(()=>{if(!controller.signal.aborted)setLoad({state:"error"});});
+      if(!controller.signal.aborted)setResult({dependency,load:value===null?{state:"error"}:{state:"ready",value}});
+    }).catch(()=>{if(!controller.signal.aborted)setResult({dependency,load:{state:"error"}});});
     return ()=>controller.abort();
   },[dependency]);
-  return load;
+  return result.dependency===dependency?result.load:{state:"loading" as const};
 }
 // No production mount. The caller supplies actual account scope and a stable same-origin transport.
 export function SoulCircleGroupExplorerCandidate({accountScope,transport}:{accountScope:string|null;transport:GroupExplorerTransport}){
