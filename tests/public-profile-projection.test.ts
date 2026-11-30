@@ -205,3 +205,18 @@ test("public share rejects a chart bound to a different birth time", () => {
   const result = buildPublicProfileProjection(changed, { fields: ["risingSign", "sunSign", "comparisonChart"] });
   assert.deepEqual(result.fields, {});
 });
+
+
+test("public and Circle Life Path recomputes current birth date, never trusts stored numeric cache",()=>{
+  const stale={...profile,numerologyData:{lifePath:99}};
+  assert.equal(buildPublicProfileProjection(stale,{fields:["lifePath"]}).fields.lifePath,9);
+  const changed={...stale,birthDate:new Date("1990-09-18T00:00:00.000Z")};
+  assert.equal(buildPublicProfileProjection(changed,{fields:["lifePath"]}).fields.lifePath,1);
+  for(const birthDate of [null,undefined,new Date(NaN),"1990-02-30","1990-09-17junk"]){
+    assert.equal(buildPublicProfileProjection({...stale,birthDate} as Profile,{fields:["lifePath"]}).fields.lifePath,undefined);
+  }
+});
+test("public sign rejects invalid vocabulary even when a stored placement claims verification",()=>{
+  const invalid={...profile,astrologyData:{...profile.astrologyData,sun:verified("NotASign")}};
+  assert.equal(buildPublicProfileProjection(invalid,{fields:["sunSign"]}).fields.sunSign,undefined);
+});
