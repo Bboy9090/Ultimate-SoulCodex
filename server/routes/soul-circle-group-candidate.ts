@@ -5,7 +5,7 @@ import {verifiedProductTier} from "@shared/product-access";
 import type {ProductEntitlement} from "../lib/product-entitlement";
 import type { DurableSoulCircleGroupCandidate } from "../lib/soul-circle-group-postgres-candidate";
 
-type Repository=Pick<DurableSoulCircleGroupCandidate,"create"|"invite"|"accept"|"cancelInvite"|"previewShare"|"setShare"|"revoke"|"leave"|"view"|"list"|"viewerProjection">;
+type Repository=Pick<DurableSoulCircleGroupCandidate,"create"|"invite"|"accept"|"cancelInvite"|"previewShare"|"setShare"|"revoke"|"leave"|"view"|"list"|"viewerProjection"|"inviteOptions">;
 const groupId=z.string().uuid();
 const inviteToken=z.string().min(32).max(96).regex(/^[A-Za-z0-9_-]+$/);
 const tokenBody=z.object({token:inviteToken}).strict();
@@ -78,6 +78,13 @@ export function createSoulCircleGroupCandidateRouter(deps:{repository:Repository
   router.get("/:groupId",safe(async(req,res,id)=>{
     const group=groupId.safeParse(req.params.groupId);if(!group.success)return unavailable(res);
     const result=await deps.repository.view(id,group.data);
+    return result?res.json(result):unavailable(res);
+  }));
+  router.get("/:groupId/invite-options",safe(async(req,res,id)=>{
+    const group=groupId.safeParse(req.params.groupId);
+    if(!group.success)return unavailable(res);
+    if(Object.keys(req.query).length)return invalid(res);
+    const result=await deps.repository.inviteOptions(id,group.data);
     return result?res.json(result):unavailable(res);
   }));
   router.post("/:groupId/invite",safe(async(req,res,id)=>{

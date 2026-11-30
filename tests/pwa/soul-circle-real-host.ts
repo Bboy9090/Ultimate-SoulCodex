@@ -33,6 +33,7 @@ app.post("/__test/scenario",async(_req,res,next)=>{
   }));
   const [a,b,outsider]=roles,link=randomUUID(),[low,high]=[a.id,b.id].sort();
   await pool.query("INSERT INTO soul_circle_links(id,user_low_id,user_high_id,status) VALUES($1,$2,$3,'active')",[link,low,high]);
+  await pool.query("INSERT INTO soul_circle_shares(owner_user_id,friend_user_id,selection,expires_at) VALUES($1,$2,$3::jsonb,now()+interval '1 day')",[b.id,a.id,JSON.stringify({fields:["displayName"],displayName:"Cedar fixture"})]);
   res.json({a,b,outsider,link});
  }catch(error){next(error);}
 });

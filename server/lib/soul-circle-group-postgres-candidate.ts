@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Profile } from "@shared/schema";
-import { hashSoulCircleInviteToken, newSoulCircleInviteToken, projectSharedChart, SOUL_CIRCLE_INVITE_TTL_MS, SOUL_CIRCLE_SHARE_TTL_MS } from "./soul-circle";
+import { hashSoulCircleInviteToken, newSoulCircleInviteToken, parseStoredSelection, projectSharedChart, SOUL_CIRCLE_INVITE_TTL_MS, SOUL_CIRCLE_SHARE_TTL_MS } from "./soul-circle";
 import { parseGroupSelection, projectGroupViewCandidate, type GroupSnapshot, type GroupGrant } from "./soul-circle-group-consent-candidate";
 
 type QueryResult<T>={rows:T[];rowCount:number|null};
@@ -68,6 +68,30 @@ export class DurableSoulCircleGroupCandidate {
       await c.query("INSERT INTO soul_circle_groups(id,creator_id,kind) VALUES($1,$2,$3)",[id,actor,kind]);
       await c.query("INSERT INTO soul_circle_group_members(group_id,user_id,member_ref) VALUES($1,$2,$3)",[id,actor,memberRef]);
       return {id,memberRef,revision:1};
+    });
+  }
+  /** Owner-only choices, with names previously consented to this viewer on the active pairwise link. */
+  async inviteOptions(actor:string,groupId:string){
+    if(!idOk(actor)||!uuid(groupId))return null;
+    return this.tx(async c=>{
+      const g=await this.locked(c,groupId);
+      if(!g||g.creatorId!==actor)return null;
+      const members=await this.members(c,groupId);
+      if(!members.some(m=>m.userId===actor))return null;
+      if(members.length>=MAX_MEMBERS)return {accountScope:actor,groupId,options:[]};
+      const rows=(await c.query<{friendshipId:string;selection:unknown}>(`SELECT l.id AS "friendshipId", s.selection
+        FROM soul_circle_links l JOIN soul_circle_shares s ON s.owner_user_id=CASE WHEN l.user_low_id=$1 THEN l.user_high_id ELSE l.user_low_id END
+        AND s.friend_user_id=$1 AND s.revoked_at IS NULL AND s.expires_at>$3
+        WHERE l.status='active' AND (l.user_low_id=$1 OR l.user_high_id=$1)
+        AND NOT EXISTS (SELECT 1 FROM soul_circle_group_members m WHERE m.group_id=$2 AND m.user_id=s.owner_user_id)
+        ORDER BY l.id LIMIT 101`,[actor,groupId,this.now()])).rows;
+      if(rows.length>100)return null;
+      const named=rows.flatMap(row=>{
+        const s=parseStoredSelection(row.selection);
+        return s?.fields.includes("displayName")&&s.displayName&&s.displayName.normalize("NFKC").toLocaleLowerCase("en-US")!=="soul circle friend"?[{friendshipId:row.friendshipId,label:s.displayName}]:[];
+      });
+      const key=(label:string)=>label.normalize("NFKC").toLocaleLowerCase("en-US");
+      return {accountScope:actor,groupId,options:named.filter(row=>named.filter(other=>key(other.label)===key(row.label)).length===1)};
     });
   }
   async invite(actor:string,groupId:string,friendshipId:string){

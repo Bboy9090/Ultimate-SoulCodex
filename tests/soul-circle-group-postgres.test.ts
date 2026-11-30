@@ -432,3 +432,17 @@ test("authenticated experience returns only own minimized projection and current
  assert.equal((await h.call("/"+p.group.id+"/revoke","POST",cb,{})).status,204);
  const revoked=await h.call(path,"GET",ca);assert.deepEqual(revoked.body.snapshot.shares,[]);
 });
+
+test("invite choices are creator scoped and only admit live unambiguous pairwise names",async context=>{
+ const a=await user(),b=await user(),c=await user(),d=await user(),g=await repo.create(a,"friends");assert.ok(g);
+ const lb=await friends(a,b),lc=await friends(a,c);await friends(a,d);
+ const add=async(owner:string,label:string)=>pool.query("INSERT INTO soul_circle_shares(owner_user_id,friend_user_id,selection,expires_at) VALUES($1,$2,$3::jsonb,$4)",[owner,a,JSON.stringify({fields:["displayName"],displayName:label}),new Date(clock.now.getTime()+86400000)]);
+ await add(b,"Named friend");await add(c," named friend ");
+ const h=await httpHarness(context),ca=await h.signIn(a),cb=await h.signIn(b),path="/"+g.id+"/invite-options";
+ assert.equal((await h.call(path,"GET",cb)).status,404);
+ assert.deepEqual((await h.call(path,"GET",ca)).body.options,[]);
+ await pool.query("UPDATE soul_circle_shares SET revoked_at=$1 WHERE owner_user_id=$2 AND friend_user_id=$3",[clock.now,c,a]);
+ assert.deepEqual((await h.call(path,"GET",ca)).body,{accountScope:a,groupId:g.id,options:[{friendshipId:lb,label:"Named friend"}]});
+ await pool.query("UPDATE soul_circle_links SET status='blocked' WHERE id=$1",[lb]);
+ assert.deepEqual((await h.call(path,"GET",ca)).body.options,[]);
+});

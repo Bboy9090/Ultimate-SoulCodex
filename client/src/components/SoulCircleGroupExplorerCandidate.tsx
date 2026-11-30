@@ -1,3 +1,4 @@
+import {SoulCircleGroupEnrollmentCandidate,SoulCircleGroupInviteCandidate} from "./SoulCircleGroupEnrollmentCandidate";
 import {SoulCircleGroupManagementCandidate} from "./SoulCircleGroupManagementCandidate";
 import {buildGroupMemberComparison,parseGroupExperience,type GroupViewerContext} from "../lib/soulCircleGroupMemberComparisonCandidate";
 import {SoulCircleGroupMemberComparisonCandidate} from "./SoulCircleGroupMemberComparisonCandidate";
@@ -65,11 +66,13 @@ export function SoulCircleGroupExplorerCandidate({accountScope,transport,viewer=
   return <div className="scx-shell"><Explorer key={JSON.stringify([accountScope,epoch])} accountScope={accountScope} transport={transport} viewer={viewer}/></div>;
 }
 function Explorer({accountScope,transport,viewer}:{accountScope:string;transport:GroupExplorerTransport;viewer:GroupViewerContext|null}){
-  const [trail,setTrail]=useState<(string|null)[]>([null]),[chosen,setChosen]=useState<GroupListItem|null>(null),[refresh,setRefresh]=useState(0);
+  const [trail,setTrail]=useState<(string|null)[]>([null]),[chosen,setChosen]=useState<GroupListItem|null>(null),[refresh,setRefresh]=useState(0),[notice,setNotice]=useState("");
   const after=trail[trail.length-1];
   if(chosen)return <GroupDetail key={chosen.id} accountScope={accountScope} group={chosen} transport={transport} viewer={viewer} back={()=>{setChosen(null);setRefresh(v=>v+1);}}/>;
   return <section aria-label="My circles" className="scx-stack">
     <CircleHero eyebrow="Soul Circle / Explore" title="Your circles" description="Different lives. Shared ground. Explore the connections that matter." />
+    {notice&&<p role="status" className="scx-panel">{notice}</p>}
+    {transport.enrollment&&<SoulCircleGroupEnrollmentCandidate transport={transport.enrollment} onChanged={message=>{setNotice(message);setTrail([null]);setRefresh(v=>v+1);}}/>}
     <button type="button" className="scx-control" onClick={()=>{setTrail([null]);setRefresh(v=>v+1);}}>Refresh circles</button>
     <GroupPage key={JSON.stringify([after,refresh])} after={after} transport={transport} choose={setChosen} next={cursor=>setTrail(t=>[...t,cursor])} previous={trail.length>1?()=>setTrail(t=>t.slice(0,-1)):null} pageNumber={trail.length}/>
   </section>;
@@ -96,7 +99,7 @@ function GroupDetail({accountScope,group,transport,back,viewer}:{accountScope:st
   </section>;
 }
 function GroupContent({accountScope,group,transport,target,choose,viewer,onChanged,onLeft}:{accountScope:string;group:GroupListItem;transport:GroupExplorerTransport;target:string|null;choose:(ref:string|null)=>void;viewer:GroupViewerContext|null;onChanged:(message:string)=>void;onLeft:()=>void}){
-  const [manage,setManage]=useState(false);
+  const [manage,setManage]=useState(false),[invite,setInvite]=useState(false);
   const scope={groupId:group.id,myMemberRef:group.myMemberRef,revision:group.revision};
   const load=useFresh(async signal=>{
     if(transport.experience)return parseGroupExperience(await transport.experience(group.id,signal),scope,accountScope);
@@ -110,8 +113,10 @@ function GroupContent({accountScope,group,transport,target,choose,viewer,onChang
   const index=options.findIndex(o=>o.memberRef===target);
   const reading=target?buildPrivateMemberReflection(load.value.snapshot,scope,target):null;
   const comparison=target?buildGroupMemberComparison(load.value.snapshot,scope,target,accountScope,transport.experience?load.value.viewer:viewer):null;
+  if(transport.experience&&transport.enrollment&&invite)return <><button type="button" className="scx-control" onClick={()=>setInvite(false)}>Return to circle reading</button><SoulCircleGroupInviteCandidate accountScope={accountScope} groupId={group.id} transport={transport.enrollment}/></>;
   if(transport.experience&&transport.management&&manage)return <><button type="button" className="scx-control" onClick={()=>setManage(false)}>Return to circle reading</button><SoulCircleGroupManagementCandidate accountScope={accountScope} groupId={group.id} revision={group.revision} members={load.value.snapshot.audienceMembers} eligibleRefs={load.value.snapshot.eligibleAudienceRefs} transport={transport.management} onChanged={onChanged} onLeft={onLeft}/></>;
   return <>
+    {transport.experience&&transport.enrollment&&<button type="button" className="scx-control" onClick={()=>setInvite(true)}>Invite to circle</button>}
     {transport.experience&&transport.management&&<button type="button" className="scx-control" onClick={()=>setManage(true)}>Manage my sharing</button>}
     <CircleConstellationMap members={options} selected={target} onSelect={choose}/>
     <nav aria-label="Circle member navigation" className="scx-nav">
