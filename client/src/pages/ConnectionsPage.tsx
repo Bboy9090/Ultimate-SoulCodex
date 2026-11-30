@@ -1,3 +1,4 @@
+import {AstralSeal} from "@/components/SoulAtlasInstruments";
 import { FormEvent, useEffect, useState } from "react";
 import { Link } from "wouter";
 import { BookOpen, HeartHandshake, LockKeyhole, Mail, MessageCircle, PlusCircle, Search, Share2, UserRoundPlus } from "lucide-react";
@@ -115,7 +116,7 @@ export default function ConnectionsPage() {
   }
   return <div className="sc-app-shell"><Navigation /><main className="sc-page mx-auto max-w-4xl pb-24">
     <SoulReveal>
-    <header className="mb-7"><p className="sc-eyebrow">Connections</p><h1 className="sc-display mt-4 text-4xl sm:text-6xl">Your people. Their consent. A clearer comparison.</h1><p className="sc-lede mt-4">Choose friends or family from your contacts, invite them to Soul Codex, and compare only the chart details each person chooses to share.</p></header>
+    <header className="sca-stage mb-7 border border-[var(--sc-line-gold)] p-6 sm:p-9"><AstralSeal kind="connection"/><p className="sc-eyebrow">Connections</p><h1 className="sc-display mt-4 text-4xl sm:text-6xl">Your people. Their consent. A clearer comparison.</h1><p className="sc-lede mt-4">Choose friends or family from your contacts, invite them to Soul Codex, and compare only the chart details each person chooses to share.</p></header>
     <SoulCircleEntryCard />
     </SoulReveal>
     <SoulReveal>
