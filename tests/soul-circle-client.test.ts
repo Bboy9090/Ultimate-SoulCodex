@@ -187,3 +187,30 @@ test("relationship story varies by shared placement, withholds no-overlap, and f
   assert.equal(circleRelationshipStory(compareFriendCharts(mine,[{key:"sun",sign:"Leo"}]).friendshipMatches),null);
   assert.doesNotMatch(JSON.stringify(first),/House |100\/100|soulmate/i);
 });
+
+
+test("relationship perspectives change the reflection and action without expanding source access",()=>{
+  const result=compareFriendCharts([{key:"moon",sign:"Virgo"},{key:"mercury",sign:"Gemini"}],[{key:"moon",sign:"Leo"},{key:"mercury",sign:"Scorpio"}]);
+  const allowed=result.friendshipMatches.slice(0,1);
+  const friendship=circleRelationshipStory(allowed,"friendship")!;
+  const romantic=circleRelationshipStory(allowed,"romantic")!;
+  const family=circleRelationshipStory(allowed,"family")!;
+  for(const story of [friendship,romantic,family]){
+    assert.deepEqual(story.basis,friendship.basis);
+    assert.equal(story.anchorKey,"moon");
+    assert.equal(story.frictionKey,"moon");
+    assert.doesNotMatch(story.connection,/soulmate|guaranteed|marriage prediction/i);
+  }
+  assert.equal(new Set([friendship.action,romantic.action,family.action]).size,3);
+  assert.equal(new Set([friendship.connection,romantic.connection,family.connection]).size,3);
+  assert.match(romantic.action,/closeness, space/);
+  assert.match(family.action,/Respect the answer/);
+  assert.equal(circleRelationshipStory([],"romantic"),null);
+  assert.equal(circleRelationshipStory(allowed,"unknown" as any),null);
+});
+test("missing houses never become a different-house claim in shared sign reflections",()=>{
+  const result=compareFriendCharts([{key:"moon",sign:"Virgo"}],[{key:"moon",sign:"Virgo",house:4}]);
+  assert.equal(result.friendshipMatches[0].sameHouse,null);
+  assert.match(result.friendshipPerspectives[0].strength,/House comparison is unavailable/);
+  assert.doesNotMatch(result.friendshipPerspectives[0].strength,/Different houses/);
+});
