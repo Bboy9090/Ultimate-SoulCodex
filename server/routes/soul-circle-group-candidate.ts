@@ -3,7 +3,7 @@ import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import type { DurableSoulCircleGroupCandidate } from "../lib/soul-circle-group-postgres-candidate";
 
-type Repository=Pick<DurableSoulCircleGroupCandidate,"create"|"invite"|"accept"|"cancelInvite"|"setShare"|"revoke"|"leave"|"view">;
+type Repository=Pick<DurableSoulCircleGroupCandidate,"create"|"invite"|"accept"|"cancelInvite"|"previewShare"|"setShare"|"revoke"|"leave"|"view">;
 const groupId=z.string().uuid();
 const inviteToken=z.string().min(32).max(96).regex(/^[A-Za-z0-9_-]+$/);
 const tokenBody=z.object({token:inviteToken}).strict();
@@ -74,6 +74,12 @@ export function createSoulCircleGroupCandidateRouter(deps:{repository:Repository
     const group=groupId.safeParse(req.params.groupId),body=tokenBody.safeParse(req.body);
     if(!group.success||!body.success)return unavailable(res);
     return await deps.repository.cancelInvite(id,group.data,body.data.token)?res.status(204).end():unavailable(res);
+  }));
+  router.post("/:groupId/share-preview",safe(async(req,res,id)=>{
+    const group=groupId.safeParse(req.params.groupId),body=shareBody.safeParse(req.body);
+    if(!group.success)return unavailable(res);if(!body.success)return invalid(res);
+    const result=await deps.repository.previewShare(id,group.data,body.data.revision,body.data.audienceRefs,body.data.selection);
+    return result?res.json(result):unavailable(res);
   }));
   router.put("/:groupId/share",safe(async(req,res,id)=>{
     const group=groupId.safeParse(req.params.groupId),body=shareBody.safeParse(req.body);
