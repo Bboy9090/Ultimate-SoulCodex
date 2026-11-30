@@ -1,3 +1,4 @@
+@import "./theme/soul-circle-cinematic-candidate.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
