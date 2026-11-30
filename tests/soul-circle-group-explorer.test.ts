@@ -1,3 +1,4 @@
+import {parseGroupExperience} from "../client/src/lib/soulCircleGroupMemberComparisonCandidate";
 import {GROUP_PRIVATE_FRESHNESS_MS,GROUP_PRIVATE_REQUEST_TIMEOUT_MS,groupFreshnessRemaining} from "../client/src/lib/soulCircleGroupFreshnessCandidate";
 import {buildGroupMemberComparison} from "../client/src/lib/soulCircleGroupMemberComparisonCandidate";
 import assert from "node:assert/strict";
@@ -71,4 +72,14 @@ test("private freshness uses request-start budget and fails closed on invalid cl
  assert.equal(groupFreshnessRemaining(1000,11000),20000);
  assert.equal(groupFreshnessRemaining(1000,31000),0);
  for(const [a,b] of [[1,0],[-1,0],[NaN,10],[1,Infinity]])assert.equal(groupFreshnessRemaining(a,b),0);
+});
+
+test("experience envelope fails closed on foreign account, extra private fields, stale scope and invalid tier",()=>{
+ const raw={accountScope:"owner",snapshot:view(),viewerFields:{lifePath:9},tier:"free"};
+ assert.equal(parseGroupExperience(raw,scope,"owner")?.viewer?.ownedFields?.lifePath,9);
+ assert.equal(parseGroupExperience(raw,scope,"other"),null);
+ assert.equal(parseGroupExperience({...raw,viewerFields:{lifePath:9,birthDate:"2000-01-01"}},scope,"owner"),null);
+ assert.equal(parseGroupExperience({...raw,tier:"admin"},scope,"owner"),null);
+ assert.equal(parseGroupExperience(raw,{...scope,revision:4},"owner"),null);
+ assert.equal(parseGroupExperience({...raw,viewerFields:null},scope,"owner")?.viewer,null);
 });

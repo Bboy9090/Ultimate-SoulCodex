@@ -1,9 +1,11 @@
 import express, { type Request, type Response, type NextFunction } from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
+import {verifiedProductTier} from "@shared/product-access";
+import type {ProductEntitlement} from "../lib/product-entitlement";
 import type { DurableSoulCircleGroupCandidate } from "../lib/soul-circle-group-postgres-candidate";
 
-type Repository=Pick<DurableSoulCircleGroupCandidate,"create"|"invite"|"accept"|"cancelInvite"|"previewShare"|"setShare"|"revoke"|"leave"|"view"|"list">;
+type Repository=Pick<DurableSoulCircleGroupCandidate,"create"|"invite"|"accept"|"cancelInvite"|"previewShare"|"setShare"|"revoke"|"leave"|"view"|"list"|"viewerProjection">;
 const groupId=z.string().uuid();
 const inviteToken=z.string().min(32).max(96).regex(/^[A-Za-z0-9_-]+$/);
 const tokenBody=z.object({token:inviteToken}).strict();
@@ -28,7 +30,7 @@ const invalid=(res:Response)=>res.status(400).json({code:"invalid_group_request"
  * CSRF, consent UI, operational rate limiting and release gates are approved.
  * The supplied origin is explicit trusted configuration, not request Host.
  */
-export function createSoulCircleGroupCandidateRouter(deps:{repository:Repository;enabled:()=>boolean;allowedOrigin:string}){
+export function createSoulCircleGroupCandidateRouter(deps:{repository:Repository;enabled:()=>boolean;allowedOrigin:string;resolveAccess?:(actor:string)=>Promise<ProductEntitlement>}){
   const origin=new URL(deps.allowedOrigin);
   if(!["http:","https:"].includes(origin.protocol)||origin.origin!==deps.allowedOrigin)throw new Error("Explicit exact origin required");
   const router=express.Router();
@@ -60,6 +62,18 @@ export function createSoulCircleGroupCandidateRouter(deps:{repository:Repository
     if(!query.success)return invalid(res);
     const result=await deps.repository.list(id,query.data.after??null);
     return result?res.json(result):unavailable(res);
+  }));
+  // One authorized refresh contains the member snapshot and minimized own inputs.
+  // Access is resolved by the canonical server entitlement resolver supplied by the host.
+  router.get("/:groupId/experience",safe(async(req,res,id)=>{
+    const group=groupId.safeParse(req.params.groupId);
+    if(!group.success)return unavailable(res);
+    if(Object.keys(req.query).length)return invalid(res);
+    if(!deps.resolveAccess)return res.status(503).json({code:"group_access_unavailable"});
+    const view=await deps.repository.view(id,group.data);
+    if(!view)return unavailable(res);
+    const [projection,access]=await Promise.all([deps.repository.viewerProjection(id),deps.resolveAccess(id)]);
+    return res.json({accountScope:id,snapshot:view,viewerFields:projection,tier:verifiedProductTier(access)});
   }));
   router.get("/:groupId",safe(async(req,res,id)=>{
     const group=groupId.safeParse(req.params.groupId);if(!group.success)return unavailable(res);

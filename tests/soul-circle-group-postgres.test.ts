@@ -1,3 +1,6 @@
+import {resolveProductEntitlementForUser} from "../server/lib/product-entitlement";
+import {PostgresStorage} from "../server/storage";
+import {parseGroupExperience} from "../client/src/lib/soulCircleGroupMemberComparisonCandidate";
 import {buildGroupMemberComparison} from "../client/src/lib/soulCircleGroupMemberComparisonCandidate";
 import {parseGroupListPage,getGroupMemberOptions} from "../client/src/lib/soulCircleGroupExplorerCandidate";
 import {buildPrivateMemberReflection} from "../client/src/lib/soulCircleGroupSynthesisCandidate";
@@ -175,7 +178,7 @@ async function httpHarness(context:import("node:test").TestContext){
   const server=app.listen(0,"127.0.0.1");
   await once(server,"listening");
   const origin="http://127.0.0.1:"+(server.address() as AddressInfo).port;
-  app.use("/groups",createSoulCircleGroupCandidateRouter({repository:repo,enabled:()=>state.enabled,allowedOrigin:origin}));
+  app.use("/groups",createSoulCircleGroupCandidateRouter({repository:repo,enabled:()=>state.enabled,allowedOrigin:origin,resolveAccess:actor=>resolveProductEntitlementForUser(new PostgresStorage(),actor)}));
   context.after(()=>new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve())));
   async function signIn(id:string){
     const res=await fetch(origin+"/test-login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fixtureUserId:id})});
@@ -404,4 +407,28 @@ test("membership discovery uses bounded keyset pages with no duplicate or foreig
  const first=await repo.list(member);assert.ok(first);assert.equal(first.items.length,25);assert.ok(first.nextCursor);
  const second=await repo.list(member,first.nextCursor);assert.ok(second);assert.equal(second.items.length,1);assert.equal(second.nextCursor,null);
  assert.deepEqual([...first.items,...second.items].map(x=>x.id),expected.sort());
+});
+
+test("authenticated experience returns only own minimized projection and current server access",async context=>{
+ const p=await pair(),outsider=await user();
+ await profile(p.a);await profile(p.b);
+ await pool.query("UPDATE soul_profiles SET birth_date='2000-01-02' WHERE user_id=$1",[p.a]);
+ assert.equal(await reviewedShare(p.b,p.group.id,p.member.revision,[p.group.memberRef],selection),true);
+ const h=await httpHarness(context),ca=await h.signIn(p.a),cb=await h.signIn(p.b),co=await h.signIn(outsider);
+ const path="/"+p.group.id+"/experience";
+ assert.equal((await h.call(path)).status,401);
+ assert.equal((await h.call(path,"GET",co)).status,404);
+ assert.equal((await h.call(path+"?userId="+p.b,"GET",ca)).status,400);
+ const own=await h.call(path,"GET",ca);assert.equal(own.status,200);
+ assert.deepEqual(own.body.viewerFields,{lifePath:5});assert.equal(own.body.accountScope,p.a);assert.equal(own.body.tier,"free");
+ assert.deepEqual(Object.keys(own.body).sort(),["accountScope","snapshot","tier","viewerFields"]);
+ const scope={groupId:p.group.id,myMemberRef:p.group.memberRef,revision:p.member.revision};
+ const parsed=parseGroupExperience(own.body,scope,p.a);assert.ok(parsed);
+ assert.deepEqual(buildGroupMemberComparison(parsed.snapshot,scope,p.member.memberRef,p.a,parsed.viewer)?.themes.map(t=>[t.key,t.yours,t.theirs]),[["lifePath","5","4"]]);
+ assert.equal(parseGroupExperience(own.body,scope,p.b),null);
+ const other=await h.call(path,"GET",cb);assert.equal(other.status,200);assert.deepEqual(other.body.viewerFields,{lifePath:4});assert.deepEqual(other.body.snapshot.shares,[]);
+ await profile(p.a);
+ const ambiguous=await h.call(path,"GET",ca);assert.equal(ambiguous.status,200);assert.equal(ambiguous.body.viewerFields,null);
+ assert.equal((await h.call("/"+p.group.id+"/revoke","POST",cb,{})).status,204);
+ const revoked=await h.call(path,"GET",ca);assert.deepEqual(revoked.body.snapshot.shares,[]);
 });

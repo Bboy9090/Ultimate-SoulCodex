@@ -1,4 +1,6 @@
 import {calcLifePath} from "@soulcodex/core";
+import {z} from "zod";
+import {groupProjectedFieldsSchema} from "./soulCircleGroupConsentCandidate";
 import {tierAllowsCapability,type SoulCodexTier} from "../../../shared/product-access";
 import {circleViewerPlacements} from "./soulCircleClient";
 import {compareFriendCharts,circleRelationshipStory,type SharedChartPlacement,type CircleRelationshipMode} from "./friendChartCompatibility";
@@ -7,7 +9,18 @@ import {parseGroupReadingSnapshot,type GroupReadingScope} from "./soulCircleGrou
 /** Host must bind this local profile to the currently authenticated account.
  * The scope check prevents accidental reuse across accounts; it does not itself authenticate a profile.
  */
-export type GroupViewerContext={accountScope:string;astrology:unknown;birthDate?:string;tier:SoulCodexTier};
+const viewerFieldsSchema=groupProjectedFieldsSchema.pick({moonSign:true,comparisonChart:true,lifePath:true}).strict();
+type ViewerFields=z.infer<typeof viewerFieldsSchema>;
+export type GroupViewerContext={accountScope:string;astrology:unknown;birthDate?:string;tier:SoulCodexTier;ownedFields?:ViewerFields};
+const envelope=z.object({accountScope:z.string().min(1).max(128),snapshot:z.unknown(),viewerFields:viewerFieldsSchema.nullable(),tier:z.enum(["free","plus"])}).strict();
+export function parseGroupExperience(raw:unknown,scope:GroupReadingScope,accountScope:string){
+ const parsed=envelope.safeParse(raw);
+ if(!parsed.success||parsed.data.accountScope!==accountScope)return null;
+ const snapshot=parseGroupReadingSnapshot(parsed.data.snapshot,scope);
+ if(!snapshot)return null;
+ const viewer:GroupViewerContext|null=parsed.data.viewerFields===null?null:{accountScope,astrology:null,tier:parsed.data.tier,ownedFields:parsed.data.viewerFields};
+ return {snapshot,viewer};
+}
 export type MemberConnectionTheme={key:string;label:string;yours:string;theirs:string;connection:string;friction:string;action:string};
 const keys=["moon","mercury","venus","jupiter"] as const;
 function lifePath(date:unknown){
@@ -31,7 +44,13 @@ export function buildGroupMemberComparison(raw:unknown,scope:GroupReadingScope,m
      const sign=direct??chart;
      return sign?[{key,sign}]:[];
    });
-   const mine=circleViewerPlacements(viewer.astrology);
+   const mine:SharedChartPlacement[]=viewer.ownedFields?keys.flatMap(key=>{
+     const direct=key==="moon"?viewer.ownedFields?.moonSign:undefined;
+     const chart=viewer.ownedFields?.comparisonChart?.find(p=>p.key===key)?.sign;
+     if(direct&&chart&&direct!==chart)return [];
+     const sign=direct??chart;
+     return sign?[{key,sign}]:[];
+   }):circleViewerPlacements(viewer.astrology);
    for(const key of keys){
      const own=mine.filter(p=>p.key===key),other=theirs.find(p=>p.key===key);
      if(own.length!==1||!other)continue;
@@ -40,7 +59,7 @@ export function buildGroupMemberComparison(raw:unknown,scope:GroupReadingScope,m
      const story=circleRelationshipStory(result.friendshipMatches,mode);
      if(story)themes.push({...story.basis[0],connection:story.connection,friction:story.friction,action:story.action});
    }
-   const own=lifePath(viewer.birthDate);
+   const own=viewer.ownedFields?viewer.ownedFields.lifePath:lifePath(viewer.birthDate);
    if(own!==undefined&&fields.lifePath!==undefined){
      const same=own===fields.lifePath;
      themes.push({key:"lifePath",label:"Personal priorities",yours:String(own),theirs:String(fields.lifePath),

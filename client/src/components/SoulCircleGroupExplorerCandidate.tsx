@@ -1,4 +1,4 @@
-import {buildGroupMemberComparison,type GroupViewerContext} from "../lib/soulCircleGroupMemberComparisonCandidate";
+import {buildGroupMemberComparison,parseGroupExperience,type GroupViewerContext} from "../lib/soulCircleGroupMemberComparisonCandidate";
 import {SoulCircleGroupMemberComparisonCandidate} from "./SoulCircleGroupMemberComparisonCandidate";
 import {CircleConstellationMap} from "./SoulJourneyNavigator";
 import React,{useEffect,useLayoutEffect,useState} from "react";
@@ -94,14 +94,18 @@ function GroupDetail({accountScope,group,transport,back,viewer}:{accountScope:st
 }
 function GroupContent({accountScope,group,transport,target,choose,viewer}:{accountScope:string;group:GroupListItem;transport:GroupExplorerTransport;target:string|null;choose:(ref:string|null)=>void;viewer:GroupViewerContext|null}){
   const scope={groupId:group.id,myMemberRef:group.myMemberRef,revision:group.revision};
-  const load=useFresh(async signal=>parseGroupReadingSnapshot(await transport.view(group.id,signal),scope),transport);
+  const load=useFresh(async signal=>{
+    if(transport.experience)return parseGroupExperience(await transport.experience(group.id,signal),scope,accountScope);
+    const snapshot=parseGroupReadingSnapshot(await transport.view(group.id,signal),scope);
+    return snapshot?{snapshot,viewer:null}:null;
+  },transport);
   if(load.state==="loading")return <CircleLoading>Refreshing private reading…</CircleLoading>;
   if(load.state==="error")return <p role="alert">Circle or membership changed. Return to your circles to reload.</p>;
-  const options=getGroupMemberOptions(load.value,scope);
+  const options=getGroupMemberOptions(load.value.snapshot,scope);
   if(!options)return <p role="alert">Member list unavailable.</p>;
   const index=options.findIndex(o=>o.memberRef===target);
-  const reading=target?buildPrivateMemberReflection(load.value,scope,target):null;
-  const comparison=target?buildGroupMemberComparison(load.value,scope,target,accountScope,viewer):null;
+  const reading=target?buildPrivateMemberReflection(load.value.snapshot,scope,target):null;
+  const comparison=target?buildGroupMemberComparison(load.value.snapshot,scope,target,accountScope,transport.experience?load.value.viewer:viewer):null;
   return <>
     <CircleConstellationMap members={options} selected={target} onSelect={choose}/>
     <nav aria-label="Circle member navigation" className="scx-nav">
@@ -110,7 +114,7 @@ function GroupContent({accountScope,group,transport,target,choose,viewer}:{accou
       <ul className="scx-member-list">{options.map((o,i)=><li key={o.memberRef}><button type="button" className="scx-tile" aria-current={target===o.memberRef?"true":undefined} onClick={()=>choose(o.memberRef)}><span className="scx-avatar" aria-hidden="true">{String(i+1).padStart(2,"0")}</span><span>{o.label}<small>Private reflection</small></span><CircleArrow/></button></li>)}</ul>
       {target&&<div className="scx-toolbar"><button type="button" className="scx-control" disabled={index<=0} onClick={()=>choose(options[index-1].memberRef)}>Previous member</button><button type="button" className="scx-control" disabled={index<0||index>=options.length-1} onClick={()=>choose(options[index+1].memberRef)}>Next member</button></div>}
     </nav>
-    {target===null?<SoulCircleGroupReadingCandidate accountScope={accountScope} scope={scope} snapshot={load.value}/>:!reading||index<0?<p role="status">This member is no longer available.</p>:<article className="scx-stack scx-reveal">
+    {target===null?<SoulCircleGroupReadingCandidate accountScope={accountScope} scope={scope} snapshot={load.value.snapshot}/>:!reading||index<0?<p role="status">This member is no longer available.</p>:<article className="scx-stack scx-reveal">
       <header className="scx-panel scx-member-heading"><p className="scx-kicker">Connection {String(index+1).padStart(2,"0")} / {options.length}</p><h2>{options[index].label}</h2><p>Understand a different perspective.</p></header>
       <CirclePrivateNote>Only information this person currently shares with you. This is a symbolic reflection, not a compatibility assessment.</CirclePrivateNote>
       {comparison&&<SoulCircleGroupMemberComparisonCandidate reading={comparison}/>}

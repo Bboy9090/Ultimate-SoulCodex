@@ -129,6 +129,16 @@ export class DurableSoulCircleGroupCandidate {
     const rows=(await c.query<Profile>('SELECT id,user_id AS "userId",birth_date AS "birthDate",birth_time AS "birthTime",timezone,latitude,longitude,astrology_data AS "astrologyData" FROM soul_profiles WHERE user_id=$1 LIMIT 2 FOR SHARE',[userId])).rows;
     return rows.length===1?rows[0]:undefined;
   }
+  /** Only the authenticated actor's unique account-owned row. No guest profile,
+   * profile ID, raw birth data or cached numerology is returned. */
+  async viewerProjection(actor:string){
+    if(!idOk(actor))return null;
+    return this.tx(async c=>{
+      const profile=await this.uniqueProfile(c,actor);
+      if(!profile||profile.userId!==actor)return null;
+      return projectSharedChart(profile,{fields:["moonSign","comparisonChart","lifePath"]})??{};
+    });
+  }
   /** Same audience checks and projection used by committed sharing. Preview never writes a grant. */
   async previewShare(actor:string,groupId:string,revision:number,audienceRefs:string[],rawSelection:unknown,sessionScope:string){
     const selection=parseGroupSelection(rawSelection);
