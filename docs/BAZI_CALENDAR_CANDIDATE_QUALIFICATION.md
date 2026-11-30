@@ -15,3 +15,15 @@ Reference fixtures (public calendar dates, not private profiles):
 - Astronomy Engine JavaScript method: https://github.com/cosinekitty/astronomy/blob/master/source/js/README.md
 
 Reference tests cover arithmetic, selected solar boundaries, calendar conventions, historical day references and missing/invalid inputs. Independent comprehensive term-instant comparisons, historical IANA boundary corpus, true solar time, unknown-time range admission, lunar calendar conversion if offered, and caller/provenance integration remain blockers. Do not use this candidate to generate personality content or claim full Four Pillars qualification. No dependency, billing, store, or synthesis changes.
+
+## Additional candidate: apparent solar clock and independent annual corpus
+
+The original civil-clock method remains unchanged. The additional explicit apparent-solar-clock candidate uses the Sun's observer hour angle (12h + local apparent hour angle) as described by USNO, https://aa.usno.navy.mil/faq/eqtime, and Astronomy Engine's HourAngle function. Longitude is east-positive, range [-180,180), latitude ±60°, sea-level observer. Local mean time selects the nearest apparent date; no guessed timezone or UTC offset. The result records both civil and apparent clock conventions. A two-minute guard withholds uncertain day/hour boundaries. The selected day-rollover convention applies to the selected clock, not to both at once.
+
+24 independent jie instants from official HKO annual tables, each tested three hours before, at the rounded published minute, and three hours after:
+- https://www.hko.gov.hk/en/gts/astron2015/Solar_Term_2015.htm
+- https://www.hko.gov.hk/en/gts/astron2016/Solar_Term_2016.htm
+
+Eight numerical apparent-clock reference cases generated independently using installed Swiss Ephemeris 2.10.03 Python binding: swe.julday(UTC Gregorian date), swe.time_equ(jd)*86400 seconds, add longitude*240 seconds. Includes 1901, 1949, 2000, 2024, 2099 and date-line cases. Test tolerance 15 seconds; no Swiss runtime dependency. This validates selected numerical samples, not historical timezone accuracy or all day/hour boundaries.
+
+The two candidates both retain qualified:false. No production registry promotion, profile migration, unknown-time inference or lunisolar date conversion.

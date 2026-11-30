@@ -82,6 +82,7 @@ jobs:
             tests/soul-circle-routes.test.ts \
             tests/soul-circle-client.test.ts \
             tests/soul-circle-group-consent.test.ts \
+            tests/public-profile-projection.test.ts \
             tests/push-delivery.test.ts \
             tests/push-routes.test.ts \
             tests/phone-alerts.test.ts \

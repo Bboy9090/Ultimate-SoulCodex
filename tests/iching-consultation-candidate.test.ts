@@ -59,3 +59,24 @@ test("consultation candidate cannot promote birth identity",()=>{
   assert.equal(registryEntry("i-ching")?.mayInfluenceUltimateCodex,false);
   assert.equal(registryEntry("i-ching")?.state,"unavailable");
 });
+
+
+test("all 64 upper/lower pairings agree with the independent received King Wen matrix",()=>{
+  // Rows lower, columns upper, in independent source order.
+  // https://iching.recursive.eco/hexagrams.html (traditional numerical relationships only).
+  const trigramMasks=[7,1,2,4,0,6,5,3];
+  const table=[
+    [1,34,5,26,11,9,14,43],
+    [25,51,3,27,24,42,21,17],
+    [6,40,29,4,7,59,64,47],
+    [33,62,39,52,15,53,56,31],
+    [12,16,8,23,2,20,35,45],
+    [44,32,48,18,46,57,50,28],
+    [13,55,63,22,36,37,30,49],
+    [10,54,60,41,19,61,38,58],
+  ];
+  for(let lower=0;lower<8;lower++)for(let upper=0;upper<8;upper++){
+    const mask=trigramMasks[lower]|(trigramMasks[upper]<<3);
+    assert.equal(hexagramByMask(mask).number,table[lower][upper]);
+  }
+});
