@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { calculateBaziCandidate, sexagenaryCivilDay, sexagenaryPillar } from "../packages/astrology/bazi-calendar-candidate";
+import { calculateBaziCandidate, calculateBaziSolarClockCandidate, sexagenaryCivilDay, sexagenaryPillar } from "../packages/astrology/bazi-calendar-candidate";
 import { registryEntry } from "../shared/system-registry";
 
 const chart=(birthInstantUtc:string,timezone="UTC",dayBoundary:"midnight"|"zi-hour"="midnight")=>calculateBaziCandidate({birthInstantUtc,timezone,dayBoundary});
@@ -70,4 +70,77 @@ test("candidate never upgrades production registry",()=>{
   assert.equal(chart("2000-01-07T12:00:00Z").qualified,false);
   assert.equal(registryEntry("chinese-astrology")?.mayInfluenceUltimateCodex,false);
   assert.equal(registryEntry("chinese-astrology")?.state,"unavailable");
+});
+
+// HKO annual solar-term tables, based on HM Nautical Almanac Office and US Naval Observatory.
+// Times are HKT (UTC+8), rounded to minutes; explicit expected pillars from HKO stem/branch tables.
+const hkoJie = [
+  ["2015-01-06T00:21:00+08:00","甲午","丙子","甲午","丁丑"],
+  ["2015-02-04T11:58:00+08:00","甲午","丁丑","乙未","戊寅"],
+  ["2015-03-06T05:56:00+08:00","乙未","戊寅","乙未","己卯"],
+  ["2015-04-05T10:39:00+08:00","乙未","己卯","乙未","庚辰"],
+  ["2015-05-06T03:53:00+08:00","乙未","庚辰","乙未","辛巳"],
+  ["2015-06-06T07:58:00+08:00","乙未","辛巳","乙未","壬午"],
+  ["2015-07-07T18:12:00+08:00","乙未","壬午","乙未","癸未"],
+  ["2015-08-08T04:01:00+08:00","乙未","癸未","乙未","甲申"],
+  ["2015-09-08T07:00:00+08:00","乙未","甲申","乙未","乙酉"],
+  ["2015-10-08T22:43:00+08:00","乙未","乙酉","乙未","丙戌"],
+  ["2015-11-08T01:59:00+08:00","乙未","丙戌","乙未","丁亥"],
+  ["2015-12-07T18:53:00+08:00","乙未","丁亥","乙未","戊子"],
+  ["2016-01-06T06:08:00+08:00","乙未","戊子","乙未","己丑"],
+  ["2016-02-04T17:46:00+08:00","乙未","己丑","丙申","庚寅"],
+  ["2016-03-05T11:44:00+08:00","丙申","庚寅","丙申","辛卯"],
+  ["2016-04-04T16:28:00+08:00","丙申","辛卯","丙申","壬辰"],
+  ["2016-05-05T09:42:00+08:00","丙申","壬辰","丙申","癸巳"],
+  ["2016-06-05T13:49:00+08:00","丙申","癸巳","丙申","甲午"],
+  ["2016-07-07T00:03:00+08:00","丙申","甲午","丙申","乙未"],
+  ["2016-08-07T09:53:00+08:00","丙申","乙未","丙申","丙申"],
+  ["2016-09-07T12:51:00+08:00","丙申","丙申","丙申","丁酉"],
+  ["2016-10-08T04:33:00+08:00","丙申","丁酉","丙申","戊戌"],
+  ["2016-11-07T07:48:00+08:00","丙申","戊戌","丙申","己亥"],
+  ["2016-12-07T00:41:00+08:00","丙申","己亥","丙申","庚子"],
+] as const;
+for(const [term,by,bm,ay,am] of hkoJie)test("HKO independent jie "+term,()=>{
+  const time=Date.parse(term);
+  const at=(delta:number)=>chart(new Date(time+delta*3600000).toISOString(),"Asia/Hong_Kong");
+  assert.deepEqual([at(-3).year?.characters,at(-3).month?.characters],[by,bm]);
+  assert.equal(at(0).status,"solar-boundary-unresolved");
+  assert.deepEqual([at(3).year?.characters,at(3).month?.characters],[ay,am]);
+});
+const solar=(birthInstantUtc:string,latitude:number,longitude:number,timezone="UTC",dayBoundary:"midnight"|"zi-hour"="midnight")=>calculateBaziSolarClockCandidate({birthInstantUtc,latitude,longitude,timezone,dayBoundary});
+const solarRefs=[
+  ["1901-06-15T12:00:00Z",51.5,-0.12,-4.359,"1901-06-15T11:59:26.841"],
+  ["1949-10-01T12:00:00Z",39.9,116.4,616.110,"1949-10-01T19:55:52.110"],
+  ["2000-01-07T12:00:00Z",0,0,-361.706,"2000-01-07T11:53:58.294"],
+  ["2024-03-10T07:00:00Z",40.7,-74,-610.257,"2024-03-10T01:53:49.743"],
+  ["2024-11-03T06:30:00Z",40.7,-74,987.138,"2024-11-03T01:50:27.138"],
+  ["2099-12-31T12:00:00Z",35.68,139.69,-176.445,"2099-12-31T21:15:49.155"],
+  ["2024-01-01T00:05:00Z",0,-179.5,-184.828,"2023-12-31T12:03:55.172"],
+  ["2024-01-01T23:58:00Z",0,179.5,-213.027,"2024-01-02T11:52:26.973"],
+] as const;
+for(const [utc,lat,lon,equation,local] of solarRefs)test("Swiss numerical apparent-clock reference "+utc,()=>{
+  const b=solar(utc,lat,lon);
+  assert.ok(Math.abs(b.equationOfTimeSeconds-equation)<15,"equation seconds delta "+Math.abs(b.equationOfTimeSeconds-equation));
+  assert.ok(Math.abs(Date.parse(b.apparentLocalDateTime+"Z")-Date.parse(local+"Z"))<15000);
+  assert.equal(b.clockDate,local.slice(0,10));
+  assert.equal(b.qualified,false);
+});
+test("apparent clock is explicit and does not equate DST wall time with solar time",()=>{
+  const b=solar("2024-03-10T07:00:00Z",40.7,-74,"America/New_York");
+  assert.equal(b.hour?.branch,"Chou");
+  assert.equal(chart("2024-03-10T07:00:00Z","America/New_York").hour.branch,"Yin");
+  assert.equal(b.input.clock,"apparent-solar");
+});
+test("apparent day rollover convention and solar-hour guard",()=>{
+  // Mean noon minus ~6 minutes on 2000-01-07; use independently calculated
+  // reference offsets to approach local 23:00 without solving with the candidate.
+  const near=solar("2000-01-07T23:06:00Z",0,0,"UTC","zi-hour");
+  assert.equal(near.status,"boundary-unresolved");
+  assert.equal(near.day,null);assert.equal(near.hour,null);
+  const later=solar("2000-01-07T23:20:00Z",0,0,"UTC","zi-hour");
+  assert.equal(later.day?.characters,"乙丑");assert.equal(later.hour?.characters,"丙子");
+  assert.equal(solar("2000-01-07T23:20:00Z",0,0).day?.characters,"甲子");
+});
+test("solar clock never guesses missing or invalid coordinates",()=>{
+  for(const [lat,lon] of [[NaN,0],[0,Infinity],[61,0],[0,180],[0,-181]])assert.throws(()=>solar("2000-01-07T12:00:00Z",lat,lon),RangeError);
 });

@@ -1,0 +1,28 @@
+import { expect,test } from "@playwright/test";
+test("explicit six-line consultation computes and clears actual engine results",async({page})=>{
+  const errors=[];page.on("pageerror",e=>errors.push(e.message));
+  await page.setContent('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="candidate-root"></div></body></html>');
+  await page.addScriptTag({path:process.env.ICHING_CANDIDATE_BUNDLE});
+  const read=page.getByRole("button",{name:"Read this consultation"});
+  await expect(read).toBeDisabled();
+  await expect(page.getByTestId("iching-candidate-result")).toHaveCount(0);
+  const lines=page.getByRole("combobox");
+  await expect(lines).toHaveCount(6);
+  for(let i=0;i<6;i++)await lines.nth(i).selectOption(String([7,7,6,8,8,7][i]));
+  await expect(read).toBeEnabled();
+  await read.click();
+  await expect(page.getByRole("region",{name:"Starting figure",exact:true})).toContainText("Hexagram 41");
+  await expect(page.getByRole("region",{name:"Relating figure",exact:true})).toContainText("Hexagram 26");
+  await expect(page.getByText("Changing lines: 3",{exact:true})).toBeVisible();
+  await lines.nth(2).selectOption("8");
+  await expect(page.getByTestId("iching-candidate-result")).toHaveCount(0);
+  await read.click();
+  await expect(page.getByText("No changing lines.",{exact:true})).toBeVisible();
+  await expect(page.getByRole("region",{name:"Relating figure",exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:"Clear consultation"}).click();
+  await expect(read).toBeDisabled();
+  await expect(page.getByTestId("iching-candidate-result")).toHaveCount(0);
+  for(let i=0;i<6;i++)await expect(lines.nth(i)).toHaveValue("");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
