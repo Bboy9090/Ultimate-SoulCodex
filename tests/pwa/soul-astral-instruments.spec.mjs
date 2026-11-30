@@ -45,3 +45,34 @@ test("evidence selection and calendar exploration expose only supplied values",a
  await page.screenshot({path:"artifacts/soul-astral/"+info.project.name+".png",fullPage:true,animations:"disabled"});
  expect(errors).toEqual([]);
 });
+
+test("signature uses admitted core signals, changes with profile and withholds ambiguous or invalid values",async({page},info)=>{
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.setContent('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#07060b;color:#f5efe6;font-family:system-ui"><div id="candidate-root"></div></body></html>');
+ await page.addStyleTag({path:"client/src/theme/soul-astral-instruments.css"});
+ await page.addScriptTag({path:process.env.SOUL_ASTRAL_BUNDLE});
+ const sig=page.getByRole("region",{name:"Personal Soul Signature"});
+ await expect(sig.getByText("2 of 4 core inputs available")).toBeVisible();
+ await expect(sig.getByTestId("signature-facet-sun")).toHaveAttribute("data-value","Virgo");
+ await expect(sig.getByTestId("signature-facet-moon")).toHaveAttribute("data-value","unavailable");
+ await sig.getByRole("button",{name:"Life Path 9"}).click();
+ await expect(sig.getByRole("heading",{name:"9",exact:true})).toBeVisible();
+ await expect(sig.getByText("Fixture arithmetic")).toBeVisible();
+ await sig.getByRole("button",{name:"Moon Unavailable"}).click();
+ await expect(sig.getByRole("heading",{name:"Not established"})).toBeVisible();
+ await page.getByRole("button",{name:"Fixture change sign"}).click();
+ await expect(sig.getByTestId("signature-facet-sun")).toHaveAttribute("data-value","Aries");
+ await sig.getByRole("button",{name:"Sun Aries"}).click();
+ await expect(sig.getByRole("heading",{name:"Aries",exact:true})).toBeVisible();
+ mkdirSync("artifacts/soul-astral",{recursive:true});
+ await sig.screenshot({path:"artifacts/soul-astral/"+info.project.name+"-signature.png",animations:"disabled"});
+ await page.getByRole("button",{name:"Fixture duplicate sign"}).click();
+ await expect(sig.getByTestId("signature-facet-sun")).toHaveAttribute("data-value","unavailable");
+ await page.getByRole("button",{name:"Fixture invalid inputs"}).click();
+ await expect(sig.getByText("0 of 4 core inputs available")).toBeVisible();
+ await expect(sig.getByTestId("signature-facet-life-path")).toHaveAttribute("data-value","unavailable");
+ await page.evaluate(()=>document.documentElement.dataset.cosmicMotion="still");
+ expect(await sig.locator(".scs-orbits").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ expect(errors).toEqual([]);
+});

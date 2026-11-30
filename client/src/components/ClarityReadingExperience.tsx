@@ -1,5 +1,5 @@
 import {SoulJourneyNavigator} from "./SoulJourneyNavigator";
-import {AstralSeal,EvidenceConstellation} from "./SoulAtlasInstruments";
+import {AstralSeal,EvidenceConstellation,SoulSignature} from "./SoulAtlasInstruments";
 import PlanetaryDepthPanel from "./PlanetaryDepthPanel";
 import { useId, useMemo, useState } from "react";
 import { Link } from "wouter";
@@ -215,6 +215,8 @@ export default function ClarityReadingExperience({ profileId, profileName, model
         <h1 id="clarity-reading-title" className="sc-display sc-display-gradient mb-5 text-4xl sm:text-6xl lg:text-7xl">{profileName}, let&apos;s follow the pattern into real life.</h1>
         <p className="max-w-3xl text-lg leading-8 text-[var(--sc-stone)]">{model.diamondBrief ?? model.summary}</p>
       </header>
+
+      <SoulSignature key={profileId} signals={model.signals}/>
 
       <section aria-labelledby="core-synthesis-title" className="sc-panel sc-panel-gold relative mb-6 overflow-hidden p-6 sm:p-9">
         <div

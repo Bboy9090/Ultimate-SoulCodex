@@ -1,4 +1,4 @@
-import {AstralSeal} from "@/components/SoulAtlasInstruments";
+import {AstralSeal,SoulSignature} from "@/components/SoulAtlasInstruments";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "wouter";
@@ -253,6 +253,7 @@ export default function OfflineProfilePage() {
           </div>
         </section>
 
+        <SoulSignature key={String(profile.id)} signals={freeReading.signals}/>
         <details className="sc-panel mb-5 p-5">
           <summary className="cursor-pointer font-semibold">Check the birth inputs behind this chart</summary>
           <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
