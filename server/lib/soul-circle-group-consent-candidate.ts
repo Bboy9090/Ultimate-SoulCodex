@@ -16,6 +16,11 @@ export type GroupSnapshot = {
   members: GroupMembership[]; grants: GroupGrant[]; blocks: { blockerId: string; blockedId: string }[];
 };
 const GROUP_FIELDS = new Set<PublicShareField>(["displayName","sunSign","moonSign","risingSign","lifePath","comparisonChart"]);
+export function parseGroupSelection(value:unknown):PublicShareSelection|null {
+  const selection=parseStoredSelection(value);
+  if(!selection||new Set(selection.fields).size!==selection.fields.length||selection.fields.some(field=>!GROUP_FIELDS.has(field)))return null;
+  return {fields:selection.fields,...(selection.fields.includes("displayName")?{displayName:selection.displayName}:{})};
+}
 const idOk=(s:unknown):s is string=>typeof s==="string"&&s.length>0&&s.length<=128&&s.trim()===s;
 const time=(date:unknown)=>date instanceof Date?date.getTime():NaN;
 type AuthorizedShare={subjectId:string;memberRef:string;selection:PublicShareSelection};
@@ -38,8 +43,8 @@ export function authorizeGroupViewCandidate(snapshot:GroupSnapshot, viewerId:str
     const g=grants[0],issued=time(g.issuedAt),expires=time(g.expiresAt);
     if(g.revokedAt!==null||!Number.isFinite(issued)||!Number.isFinite(expires)||issued>at||expires<=at||expires<=issued||expires-issued>SOUL_CIRCLE_SHARE_TTL_MS)continue;
     if(!Array.isArray(g.audienceIds)||!g.audienceIds.length||new Set(g.audienceIds).size!==g.audienceIds.length||g.audienceIds.some(id=>id===member.userId||!activeIds.has(id))||!g.audienceIds.includes(viewerId))continue;
-    const selection=parseStoredSelection(g.selection);
-    if(!selection||new Set(selection.fields).size!==selection.fields.length||selection.fields.some(field=>!GROUP_FIELDS.has(field)))continue;
+    const selection=parseGroupSelection(g.selection);
+    if(!selection)continue;
     result.push({subjectId:member.userId,memberRef:member.memberRef,selection});
   }
   return result;
