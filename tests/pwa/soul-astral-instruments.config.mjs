@@ -1,0 +1,2 @@
+import {defineConfig} from "@playwright/test";
+export default defineConfig({testDir:".",testMatch:"soul-astral-instruments.spec.mjs",timeout:60000,workers:1,reporter:"line",use:{trace:"retain-on-failure",screenshot:"only-on-failure"},projects:[{name:"chromium-desktop",use:{browserName:"chromium",viewport:{width:1280,height:800}}},{name:"webkit-small",use:{browserName:"webkit",viewport:{width:320,height:720}}}]});
