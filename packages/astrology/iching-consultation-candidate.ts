@@ -105,7 +105,7 @@ export function flipHexagramLines(mask:number,changingMask:number){
   return hexagramByMask(validMask(mask)^validMask(changingMask));
 }
 export function interpretCastCandidate(values:readonly number[]){
-  if(!Array.isArray(values)||values.length!==6||values.some(x=>![6,7,8,9].includes(x)))throw new RangeError("Enter six line values 6–9, bottom first");
+  if(!Array.isArray(values)||values.length!==6||Array.from(values).some(x=>![6,7,8,9].includes(x)))throw new RangeError("Enter six line values 6–9, bottom first");
   let base=0,changing=0;
   const changingLines:number[]=[];
   values.forEach((x,i)=>{

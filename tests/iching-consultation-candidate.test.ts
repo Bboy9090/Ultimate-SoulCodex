@@ -50,7 +50,7 @@ test("all 4096 valid base/mask combinations invert only specified lines and are 
   }
 });
 test("invalid lines and indices reject rather than default",()=>{
-  for(const values of [[],[7,7,7,7,7],[7,7,7,7,7,10],[7,7,7,7,7,6.5]])assert.throws(()=>interpretCastCandidate(values),RangeError);
+  for(const values of [[],[7,7,7,7,7],[7,7,7,7,7,10],[7,7,7,7,7,6.5],Array(6),[7,7,7,7,7,undefined] as unknown as number[]])assert.throws(()=>interpretCastCandidate(values),RangeError);
   for(const n of [-1,0,65,1.5,NaN])assert.throws(()=>hexagramByNumber(n),RangeError);
   for(const n of [-1,64,1.5,NaN])assert.throws(()=>hexagramByMask(n),RangeError);
 });
