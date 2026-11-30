@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { calcLifePath } from "@soulcodex/core";
 import type { Profile } from "@shared/schema";
 import type { SoulCodexTier } from "@shared/product-access";
 import { quarantineStoredProfileEvidence } from "./profile-birth-evidence-integrity";
@@ -61,7 +62,8 @@ function verifiedPlacementSign(placement: unknown): string | undefined {
   const calculatedAt = cleanText(evidence?.calculatedAt);
   if (!source || !engine || !calculatedAt || Number.isNaN(Date.parse(calculatedAt))) return undefined;
 
-  return cleanText(record.sign);
+  const sign = cleanText(record.sign);
+  return sign && ZODIAC_SIGNS.has(sign) ? sign : undefined;
 }
 
 function verifiedSign(container: unknown, key: "sun" | "moon" | "rising"): string | undefined {
@@ -70,9 +72,15 @@ function verifiedSign(container: unknown, key: "sun" | "moon" | "rising"): strin
 }
 
 function safeLifePath(profile: Profile): number | undefined {
-  const numerology = profile.numerologyData as Record<string, unknown> | null;
-  const value = numerology?.lifePath;
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+  const raw: unknown = profile.birthDate;
+  const date = raw instanceof Date && Number.isFinite(raw.getTime())
+    ? raw.toISOString().slice(0,10)
+    : typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
+  if (!date) return undefined;
+  try {
+    const value = calcLifePath(date);
+    return Number.isInteger(value) && ((value >= 1 && value <= 9) || [11,22,33].includes(value)) ? value : undefined;
+  } catch { return undefined; }
 }
 
 function safeArchetypeTitle(profile: Profile): string | undefined {

@@ -154,3 +154,9 @@ script `scripts/ensure-public-share-schema.mjs` that production runs before boot
 - Group views, and per-friend naming nudges: not built.
 - Production has not run this against its real database; the Postgres evidence is a local
   PostgreSQL 16 only.
+
+## Multi-person consent — candidate only
+
+A future group is distinct from a friendship. Membership alone grants no chart access; existing pairwise consents must never be reused for a group. The candidate server policy is in server/lib/soul-circle-group-consent-candidate.ts. Each grant is bound to the exact group, membership revision, consenting subject, selected fields, named audience IDs and expiry. Revocation, expiry, either-direction blocks, stale revision, invalid or ambiguous grants withhold fields. Only current active members can read; a member reference, not a raw user ID, is returned. Group scopes exclude Human Design, legacy archetype titles, all unqualified systems and private birth inputs. Current Life Path is recomputed from the profile date rather than from cached numerology.
+
+Before enabling: durable tables, migrations and transaction/locking contract, atomic membership revision increments, invitation accept/leave/remove/block lifecycle, group-specific consent screen and preview, expiry and deletion cascades, rate limits, no-store authenticated endpoints, revalidation before response, two- and three-account integration tests including concurrent revoke/leave/block, account isolation and offline failure behavior. The candidate is not a routable feature, and no claim of production group storage or consent is made.
