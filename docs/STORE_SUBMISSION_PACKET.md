@@ -6,6 +6,12 @@ Release authority is intentionally not hard-coded in this document. At submissio
 
 This is the canonical operator checklist for App Store Connect and Google Play Console. Store answers must be rechecked whenever data collection, third-party services, authentication, payments, or native permissions change.
 
+## Current Android source candidate — 2026-12-01
+
+Current `main` has advanced materially beyond the November 19 binaries. The November Android `4.1.3 / 4000021` release remains valid historical Play Alpha evidence, but that versionCode has already been consumed and cannot identify a new binary. `4000022` remains reserved for the isolated Android sandbox-qualification artifact. Therefore the next normal Google Play candidate is **Android 4.1.3 / versionCode `4000023`**.
+
+This is a **source candidate only** until an exact-head Store Candidate run builds and signs it and Google Play independently validates or accepts that exact AAB. Do not relabel the November 19 `4000021` provider receipts as evidence for `4000023`. iOS remains `4.1.3 / 4000017` at the source-project level until a newer Apple build identity is intentionally assigned.
+
 ## 4.1.3 New Candidate — 2026-11-18
 
 Status as of 2026-11-19: the Android candidate has been **committed to Google Play Alpha closed testing through the Play API** (receipts below). The iOS candidate has a **signed IPA built in CI but no App Store Connect upload, TestFlight processing receipt, or public release**. Source assignments and CI builds alone are not provider acceptance. The new Android candidate is **4.1.3 / versionCode 4000021**, bundle ID `soulcodex.app`; the isolated Android sandbox qualification artifact uses **versionCode 4000022** and must never be submitted as production. The iOS candidate is **4.1.3 / build 4000017**, bundle ID `app.soulcodex.ios`. Both codes remain subject to provider-side uniqueness and must be checked against live consoles before any submission; local source assignments alone are not provider acceptance evidence.
@@ -55,7 +61,7 @@ Boundaries: the Play outcomes are read from the run logs (`Receipt written ... o
 | iOS bundle ID | `app.soulcodex.ios` |
 | App Store numeric ID | `6764221944` |
 | Android application ID | `soulcodex.app` |
-| Android release candidate | 4.1.3 / versionCode 4000021 (committed to Alpha closed testing through the Play API on 2026-11-19; Play Console state unverified; earlier 4.1.2 / 4000019 and 4.1.1 / 4000017 Alpha uploads retained in historical evidence) |
+| Android release candidate | 4.1.3 / versionCode 4000023 (current source candidate; not yet uploaded or accepted by Play). Historical 4.1.3 / 4000021 was committed to Alpha closed testing on 2026-11-19 and remains separate provider evidence. |
 | iOS source project release | 4.1.3 / build 4000017 (signed IPA built in CI, run `44425126284`; not uploaded; App Store Connect processing not confirmed) |
 | Primary category | Lifestyle |
 | Secondary iOS category | Entertainment |
@@ -241,6 +247,7 @@ Complete the live questionnaires from the final shipped behavior; the stores det
 ## Current Release Evidence
 
 - Final candidate SHA: take this from the successful exact-head Store Candidate / hardening receipt immediately before submission; do not copy a historical SHA from this document.
+- Current Android source identity: `4.1.3 / 4000023`. This is not a Play upload receipt; the exact signed AAB SHA and source SHA must come from a new successful Store Candidate run before provider validation.
 - Railway production deployment: verify the live `/health` release SHA matches that exact candidate before submission.
 - Static store-review legal/support host: `bboy9090.github.io/Ultimate-SoulCodex` (GitHub Pages, HTTPS verified)
 - Android 4.1.0 / versionCode `4000016`: uploaded to Google Play **Alpha closed testing** on November 8, 2026, according to the release tracker and Play edit receipt. This is not a production release. New signed Store Candidate artifacts built from later commits do not automatically replace the uploaded closed-test binary.
