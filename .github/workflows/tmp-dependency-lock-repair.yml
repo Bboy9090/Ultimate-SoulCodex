@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - release/android-4.1.3-4000023-current-main
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: read
