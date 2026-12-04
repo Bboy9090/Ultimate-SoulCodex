@@ -7,11 +7,11 @@ const lock = JSON.parse(readFileSync(new URL("../package-lock.json", import.meta
 
 test("Capacitor CLI is build tooling, not a production dependency", () => {
   assert.equal(packageJson.dependencies?.["@capacitor/cli"], undefined);
-  assert.equal(packageJson.devDependencies?.["@capacitor/cli"], "8.6.0");
+  assert.equal(packageJson.devDependencies?.["@capacitor/cli"], "8.6.3");
 
   const root = lock.packages?.[""];
   assert.equal(root?.dependencies?.["@capacitor/cli"], undefined);
-  assert.equal(root?.devDependencies?.["@capacitor/cli"], "8.6.0");
+  assert.equal(root?.devDependencies?.["@capacitor/cli"], "8.6.3");
   assert.equal(lock.packages?.["node_modules/@capacitor/cli"]?.dev, true);
 });
 

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, it } from "node:test";
+import { expect } from "./support/expect";
 import { scoreThemes } from "../packages/core/codex30/synth/score";
 import type { Signal } from "../packages/core/codex30/types";
 
