@@ -40,21 +40,13 @@ export function registerGalacticCodeRoutes(app: Express): void {
     }
   });
 
-  // Retrieve stored Galactic Code (future: database integration)
-  app.get('/api/galactic-code/:profileId', async (req, res) => {
-    try {
-      const { profileId } = req.params;
-
-      // TODO: Retrieve from database when schema is available
-      // For now, return not found
-      res.status(404).json({
-        error: 'Galactic Code persistence not yet available. Use POST /api/galactic-code/generate',
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      console.error('[GalacticCode] Retrieval error:', message);
-      res.status(500).json({ error: message });
-    }
+  // Deprecated legacy retrieval route
+  app.get('/api/galactic-code/:profileId', async (_req, res) => {
+    return res.status(410).json({
+      error: 'endpoint_deprecated',
+      message:
+        'GET /api/galactic-code/:profileId is deprecated. Use POST /api/profiles/:id/galactic-code instead.',
+    });
   });
 
   console.log('[GalacticCode] Routes registered: POST /api/galactic-code/generate, GET /api/galactic-code/:profileId');
