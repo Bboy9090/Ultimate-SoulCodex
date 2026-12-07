@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, it } from "node:test";
+import { expect } from "./support/expect";
 import { astrologySignals } from "../packages/core/codex30/systems/astrology";
 import { aspectSignals } from "../packages/core/codex30/systems/aspects";
 import { humanDesignSignals } from "../packages/core/codex30/systems/humanDesign";

@@ -85,7 +85,8 @@ Important gates include:
 
 - workspace build/check/tests
 - root TypeScript check
-- trust and security boundary tests in `.github/workflows/ci.yml`
+- trust and security boundary tests in the per-gate workflows under `.github/workflows/` (there is no single `ci.yml`)
+- tests run with `node --import tsx --test`; vitest is not installed, so a test importing it never executes (see `tests/dormant-vitest-contracts.test.ts`)
 - Foundation Web RC invariant audit: `node scripts/verify-foundation-web-rc.mjs`
 - Gate 4 profile/auth/deletion lifecycle journeys
 - PWA Chromium/WebKit offline and responsive journeys

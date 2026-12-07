@@ -183,11 +183,11 @@
   "overrides": {
     "qs": "$qs",
     "brace-expansion": "5.0.12",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "ip-address": "10.7.4",
     "body-parser": "1.20.9",
     "postcss-selector-parser": "6.1.5",
     "esbuild": "$esbuild",
-    "cross-spawn": "7.1.0"
+    "cross-spawn": "8.0.0"
   }
 }
