@@ -17,10 +17,12 @@
 .aureon-avatar--compact figcaption { font-size: .68rem; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .aureon-avatar-signal { animation: aureon-signal 2.6s ease-in-out infinite; }
+  .aureon-avatar-signal { animation: aureon-signal 2.6s ease-in-out 1 both; }
   @keyframes aureon-signal { 0%,100% { opacity: .55; transform: scale(.86); } 50% { opacity: 1; transform: scale(1.12); } }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .aureon-avatar-signal { animation: none; }
 }
+
+html[data-cosmic-motion="still"] .aureon-avatar-signal { animation: none!important; }

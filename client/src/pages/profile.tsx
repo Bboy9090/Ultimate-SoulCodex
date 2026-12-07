@@ -1,3 +1,5 @@
+import {AstralSeal,SoulSignature} from "@/components/SoulAtlasInstruments";
+import {buildClarityReadingModel} from "@/lib/clarityReadingModel";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -164,6 +166,7 @@ export default function ProfilePage() {
   const canSeeHumanDesignCore = tierAllowsCapability(tier, "human_design_core");
   const canSeeHumanDesignDepth = tierAllowsCapability(tier, "human_design_depth");
   const canUsePremiumExports = tierAllowsCapability(tier, "premium_exports");
+  const signatureSignals=buildClarityReadingModel(profile,{fullNameNumerology:false,humanDesignCore:false,interpretationDepth:false}).signals;
   const aureonIdentityState: AureonState = activeIdentityLayer === "human-design" && !humanDesignVerified
     ? "warning"
     : activeIdentityLayer
@@ -179,7 +182,7 @@ export default function ProfilePage() {
         <Link href="/"><Button variant="ghost" className="mb-6 text-[var(--sc-stone)] hover:text-[var(--sc-ivory)]"><ArrowLeft className="mr-2 h-4 w-4" /> Back home</Button></Link>
 
         <SoulReveal>
-        <header className="sc-panel sc-panel-gold relative mb-8 overflow-hidden p-6 sm:p-9">
+        <header className="sc-panel sc-panel-gold sca-stage sca-stage--identity relative mb-8 overflow-hidden p-6 sm:p-9"><AstralSeal kind="identity"/>
           <div
             className="pointer-events-none absolute inset-0 opacity-80"
             aria-hidden="true"
@@ -211,6 +214,7 @@ export default function ProfilePage() {
           </div>
         </header>
         </SoulReveal>
+        <SoulSignature key={String(profile.id)} signals={signatureSignals}/>
 
         <SoulReveal className="mb-7" delay={0.04}>
         <div className="rounded-[1.35rem] border border-white/[0.065] bg-white/[0.018] p-5 sm:p-6">

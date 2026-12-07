@@ -1,3 +1,4 @@
+import {CalendarCycleInstrument} from "../components/SoulAtlasInstruments";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { DAILY_INFLUENCE_LIMIT, tierAllowsCapability } from "@shared/product-access";
@@ -223,7 +224,7 @@ export default function TimelinePage() {
     );
   }
 
-  if (!birthData) {
+  if (!profile || !birthData) {
     return (
       <main className="sc-page !pt-8">
         <section className="sc-panel sc-panel-gold mx-auto max-w-3xl p-8 text-center sm:p-10">
@@ -261,6 +262,7 @@ export default function TimelinePage() {
         ) : null}
       </header>
       </SoulReveal>
+      {personalYear && <CalendarCycleInstrument key={`${profile.id}:${year}:${month}`} year={year} personalYear={personalYear} currentMonth={month} months={Array.from({length:12},(_,i)=>{const value=calcPersonalMonth(personalYear,i+1);return {month:i+1,value,label:MONTH_LABELS[value]};})}/>}
 
       <SoulReveal>
       <section className="sc-panel sc-panel-gold p-6 sm:p-8" aria-label="Your timing and natal context">
