@@ -53,8 +53,10 @@ test("client-asserted verified inputs never generate a Galactic Code", async () 
 test("Galactic Code GET does not expose nonexistent or cross-user stored results", async () => {
   await withServer(async (base) => {
     const response = await fetch(`${base}/api/galactic-code/other-user-profile`);
-    assert.equal(response.status, 404);
+    assert.equal(response.status, 410);
     const body = await response.json();
+    assert.equal(body.error, "endpoint_deprecated");
+    assert.match(body.message, /POST \/api\/profiles\/:id\/galactic-code/);
     assert.equal(body.fingerprint, undefined);
     assert.equal(body.shortCode, undefined);
   });
