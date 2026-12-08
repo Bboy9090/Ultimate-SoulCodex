@@ -99,7 +99,7 @@ export default function HumanDesignBodygraph({ data }: { data: Record<string, an
       return key && pair ? { key, pair, label: humanDesignChannelLabel(value) } : null;
     })
     .filter((value): value is NonNullable<typeof value> => Boolean(value));
-  const gates = Array.isArray(data.activatedGates)
+  const gates: Array<{ value: unknown; label: string; gateNumber: number | null }> = Array.isArray(data.activatedGates)
     ? data.activatedGates
         .map((value: unknown) => ({
           value,
@@ -109,7 +109,7 @@ export default function HumanDesignBodygraph({ data }: { data: Record<string, an
         .filter((row: { label: string; gateNumber: number | null }) => Boolean(row.label) && row.gateNumber !== null)
     : [];
   const activations = activationRows(data);
-  const knownGates = new Set(gates.map(row => row.gateNumber));
+  const knownGates = new Set(gates.flatMap(row => row.gateNumber === null ? [] : [row.gateNumber]));
   const expectedBodies = ["sun","earth","moon","northNode","southNode","mercury","venus","mars","jupiter","saturn","uranus","neptune","pluto"];
   const completeActivations = activations.length === 26 && ["conscious","unconscious"].every(side=>expectedBodies.every(body=>activations.some(row=>row.side===side&&row.body===body))) && new Set(activations.map(row=>row.gate)).size === knownGates.size && activations.every(row=>knownGates.has(row.gate));
   const centerState = (name:string) => centers.defined.has(name) ? "defined" : !centers.undefined.has(name) ? "unresolved" : !completeActivations ? "undefined · gate coverage unresolved" : [...knownGates].some(gate=>gate!==null&&gateMeta(gate)?.center===name) ? "undefined · activated gate" : "completely open";
