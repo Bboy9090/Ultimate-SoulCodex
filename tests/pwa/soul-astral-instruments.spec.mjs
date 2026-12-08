@@ -6,6 +6,12 @@ test("evidence selection and calendar exploration expose only supplied values",a
  await page.addStyleTag({path:"client/src/theme/soul-astral-instruments.css"});
  await page.addScriptTag({path:process.env.SOUL_ASTRAL_BUNDLE});
  const journey=page.getByRole("region",{name:"Diamond Way chapter navigation"});
+ const folio=journey.getByTestId("diamond-editorial-heading");
+ await expect(folio).toBeVisible();
+ await expect(folio.getByRole("heading",{name:"Explore your story"})).toBeVisible();
+ await expect(folio.getByRole("button",{name:"Full reading"})).toHaveAttribute("aria-pressed","true");
+ const folioStyle=await folio.evaluate(el=>({background:getComputedStyle(el).backgroundColor,header:getComputedStyle(el.querySelector("h2")).color}));
+ expect(folioStyle.header).toBe("rgb(27, 48, 64)");
  await expect(journey.getByRole("heading",{name:"Pattern content fixture"})).toBeVisible();
  await expect(journey.getByRole("heading",{name:"Gift content fixture"})).toBeVisible();
  await journey.getByRole("button",{name:"Guided journey"}).click();
