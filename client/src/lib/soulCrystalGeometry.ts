@@ -3,7 +3,8 @@
 export const CRYSTAL_VIEWS=["front","quarter","reverse"] as const;
 export type CrystalView=typeof CRYSTAL_VIEWS[number];
 export type CrystalCategory=number|null;
-type Vec=[number,number,number];
+export type CrystalVertex=[number,number,number];
+type Vec=CrystalVertex;
 const RADIUS=83;
 const RING:Vec[]=Array.from({length:8},(_,i)=>[RADIUS*Math.cos(i*Math.PI/4),0,RADIUS*Math.sin(i*Math.PI/4)]);
 const TOP:Vec=[0,125,0],BOTTOM:Vec=[0,-119,0];
@@ -17,10 +18,10 @@ function camera(p:Vec,view:CrystalView):Vec{
 }
 const area=(a:Vec,b:Vec,c:Vec)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
 const projected=(p:Vec)=>[180+p[0],180-p[1]].map(n=>Number(n.toFixed(3))).join(",");
-export function buildSoulCrystal(categories:readonly CrystalCategory[],view:CrystalView){
+export function buildSoulCrystalTriangles(categories:readonly CrystalCategory[],view:CrystalView){
  if(categories.length!==4||!CRYSTAL_VIEWS.includes(view))throw new RangeError("Four categorical slots and a supported view are required");
  const cuts=Array.from(categories,valid);
- const faces:{key:string;slot:number;shade:number;points:string;depth:number}[]=[];
+ const faces:{key:string;slot:number;shade:number;vertices:Vec[];depth:number}[]=[];
  for(let i=0;i<8;i++){
   const slot=Math.floor(i/2),category=cuts[slot];
   // Twelve distinct placements of an interior cut. Missing values use neutral geometry.
@@ -34,9 +35,14 @@ export function buildSoulCrystal(categories:readonly CrystalCategory[],view:Crys
    const cut=lerp(a,b,c,u,v);
    for(let f=0;f<3;f++){
     const triangle=[ordered[f],ordered[(f+1)%3],cut].map(p=>camera(p,view));
-    faces.push({key:i+":"+(upper?"crown":"pavilion")+":"+f,slot,shade:(f+i+(upper?0:1))%3,points:triangle.map(projected).join(" "),depth:triangle.reduce((s,p)=>s+p[2],0)/3});
+    faces.push({key:i+":"+(upper?"crown":"pavilion")+":"+f,slot,shade:(f+i+(upper?0:1))%3,vertices:triangle,depth:triangle.reduce((s,p)=>s+p[2],0)/3});
    }
   }
  }
  return faces.sort((a,b)=>a.depth-b.depth||a.key.localeCompare(b.key));
+}
+
+// Keep the existing SVG contract unchanged; both renderers use the same mesh.
+export function buildSoulCrystal(categories:readonly CrystalCategory[],view:CrystalView){
+ return buildSoulCrystalTriangles(categories,view).map(({vertices,...face})=>({key:face.key,slot:face.slot,shade:face.shade,points:vertices.map(projected).join(" "),depth:face.depth}));
 }
