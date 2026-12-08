@@ -359,20 +359,20 @@ export default function CompatibilityPersonPage() {
 
                 <div className="grid gap-3 sm:grid-cols-2" data-testid="friend-placement-snapshot">
                   <div className="rounded-2xl border border-[var(--sc-line-gold)] bg-[rgba(217,182,111,.035)] p-4">
-                    <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[var(--sc-stone)]">Shared chart resonance</p>
-                    <p className="mt-2 font-serif text-3xl text-[var(--sc-gold-bright)]">{friendChartComparison.overallScore === null ? "—" : `${friendChartComparison.overallScore}/100`}</p>
+                    <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[var(--sc-stone)]">Shared chart coverage</p>
+                    <p className="mt-2 font-serif text-3xl text-[var(--sc-gold-bright)]">{friendChartComparison.overallCoverage.matched} matched</p>
                     <p className="mt-1 text-xs text-[var(--sc-stone)]">{friendChartComparison.overallCoverage.matched} of {friendChartComparison.overallCoverage.available} shared chart keys overlap</p>
-                    <p className="mt-2 text-xs leading-5 text-[var(--sc-stone)]">Average of matching saved planets, Nodes, or Chiron. This is a transparent symbolic reflection score, not a probability or forecast.</p>
+                    <p className="mt-2 text-xs leading-5 text-[var(--sc-stone)]">Counts matching saved planetary or supporting-point keys, not a relationship rating or forecast.</p>
                   </div>
                   <div className="rounded-2xl border border-[var(--sc-line-gold)] bg-[rgba(217,182,111,.035)] p-4" data-testid="friendship-chart-score">
-                    <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[var(--sc-stone)]">Friendship resonance</p>
-                    <p className="mt-2 font-serif text-3xl text-[var(--sc-gold-bright)]">{friendChartComparison.friendshipScore === null ? "—" : `${friendChartComparison.friendshipScore}/100`}</p>
+                    <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[var(--sc-stone)]">Friendship themes</p>
+                    <p className="mt-2 font-serif text-3xl text-[var(--sc-gold-bright)]">{friendChartComparison.friendshipCoverage.matched} of 4</p>
                     <p className="mt-1 text-xs text-[var(--sc-stone)]">{friendChartComparison.friendshipCoverage.matched} of 4 friendship placements available on both charts</p>
                     <p className="mt-2 text-xs leading-5 text-[var(--sc-stone)]">Moon · emotional rhythm; Mercury · communication; Venus · affection and values; Jupiter · mutual growth.</p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {friendChartComparison.friendshipMatches.map((match) => (
                         <span key={match.key} className="rounded-full border border-[var(--sc-line)] px-2.5 py-1 text-xs text-[var(--sc-ivory-soft)]">
-                          {placementLabel(match.key as Parameters<typeof placementLabel>[0])} · {match.score}/100
+                          {placementLabel(match.key as Parameters<typeof placementLabel>[0])} · {match.signal}
                         </span>
                       ))}
                     </div>
@@ -391,7 +391,7 @@ export default function CompatibilityPersonPage() {
                   <p className="mt-3 text-sm leading-6 text-[var(--sc-ivory-soft)]">{friendChartComparison.guideSummary.streetTranslation}</p>
                   <div className="mt-4 grid gap-3 md:grid-cols-2">
                     <div className="rounded-xl border border-[rgba(114,216,197,.18)] bg-[rgba(114,216,197,.035)] p-4">
-                      <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[var(--sc-teal)]">Best shared lane</p>
+                      <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[var(--sc-teal)]">One theme to explore</p>
                       <p className="mt-2 text-sm leading-6 text-[var(--sc-ivory-soft)]">{friendChartComparison.guideSummary.strength}</p>
                     </div>
                     <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4">
@@ -486,7 +486,7 @@ export default function CompatibilityPersonPage() {
                       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                         <h3 className="font-serif text-xl text-[var(--sc-ivory)]">{placementLabel(theirs.key)}</h3>
                         <span className="rounded-full border border-[var(--sc-line-gold)] px-3 py-1 text-xs font-semibold text-[var(--sc-gold-bright)]">
-                          {chartMatch ? `${chartMatch.score}/100 · ` : ""}{comparison.label}
+                          {chartMatch ? `${chartMatch.signal} · ` : ""}{comparison.label}
                         </span>
                       </div>
                       <div className="grid gap-3 md:grid-cols-2">
