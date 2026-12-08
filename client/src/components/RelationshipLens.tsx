@@ -5,6 +5,7 @@ import {Moon,MessageCircle,Heart,Sparkles,ShieldCheck} from "lucide-react";
 import AureonAvatar from "./AureonAvatar";
 import {circleRelationshipStory,type ChartPlacementMatch,type CircleRelationshipMode} from "../lib/friendChartCompatibility";
 
+const signColors:Record<string,string>={Aries:"#f3a78c",Taurus:"#a6d6ae",Gemini:"#e3d6a3",Cancer:"#91cde8",Leo:"#f0c67a",Virgo:"#b7d8b4",Libra:"#e6b6d3",Scorpio:"#bb9be3",Sagittarius:"#e8ac8a",Capricorn:"#bac9dd",Aquarius:"#9ddce1",Pisces:"#b5b9f2"};
 const labels:Record<string,{name:string;Icon:typeof Moon}>={moon:{name:"Emotional rhythm",Icon:Moon},mercury:{name:"Communication",Icon:MessageCircle},venus:{name:"Care and appreciation",Icon:Heart},jupiter:{name:"Growth and encouragement",Icon:Sparkles}};
 /** Only the same access-tier admitted matches as the existing story. */
 export function RelationshipLens({matches,mode}:{matches:readonly ChartPlacementMatch[];mode:CircleRelationshipMode}){
@@ -18,8 +19,9 @@ export function RelationshipLens({matches,mode}:{matches:readonly ChartPlacement
   <header className="scr-lens-header"><p className="sca-eyebrow">Connection observatory</p><h3>Two perspectives. One conversation.</h3><p>Explore a supported theme individually. These are symbolic prompts, not knowledge of what either person thinks.</p></header>
   <div className="scr-lens-tabs" role="group" aria-label="Connection themes">{available.map(m=>{const item=labels[m.key];return <button type="button" key={m.key} aria-pressed={active.key===m.key} onClick={()=>setKey(m.key)}><item.Icon size={18} aria-hidden="true"/>{item.name}</button>})}</div>
   <div className="scr-pair sco-pair-stage" role="group" aria-label="Selected shared placement">
-   <OmniverseField palette="connection" pulseKey={active.key}/>
+   <OmniverseField palette="connection" pulseKey={active.key+":"+mode}/>
    <CirclePairArt/>
+   <svg key={active.key+":"+mode} className="sco-fusion-art" viewBox="0 0 420 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><g fill="none" stroke={signColors[active.yours.sign]??"#a8b6d0"} className="sco-fusion-left"><circle cx="100" cy="90" r="62" strokeOpacity=".6"/><ellipse cx="100" cy="90" rx="69" ry="31" transform="rotate(-25 100 90)" strokeOpacity=".75"/></g><g fill="none" stroke={signColors[active.theirs.sign]??"#a8b6d0"} className="sco-fusion-right"><circle cx="320" cy="90" r="62" strokeOpacity=".6"/><ellipse cx="320" cy="90" rx="69" ry="31" transform="rotate(25 320 90)" strokeOpacity=".75"/></g><path className="sco-fusion-bridge" d="M162 90 Q210 54 258 90 Q210 126 162 90Z" fill="none" stroke="#f1d69a" strokeWidth="1.5"/></svg>
    <div className="scr-pair-values"><div><span>You</span><strong>{active.yours.sign}</strong></div><span className="scr-theme-glyph"><Icon size={22} aria-hidden="true"/></span><div><span>Them</span><strong>{active.theirs.sign}</strong></div></div>
    <p className="sca-footnote">{story.basis[0].label} · shared sign comparison, not an aspect diagram.</p>
   </div>
