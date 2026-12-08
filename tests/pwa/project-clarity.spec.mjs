@@ -270,6 +270,14 @@ test("Soul Circle hides previous friend and account results, including revocatio
   await expect(inserts.first()).toBeVisible();
   expect(await inserts.count()).toBeGreaterThanOrEqual(3);
   expect(await inserts.count()).toBeLessThanOrEqual(5);
+  const stepper = orbit.getByTestId("circle-friend-stepper");
+  await expect(stepper.getByRole("button",{name:"Previous friend"})).toBeDisabled();
+  await stepper.getByRole("button",{name:"Next friend"}).click();
+  await expect(preview.getByRole("heading")).toHaveText("Owner-only Maple");
+  await expect(preview).not.toContainText("Owner-only Cedar");
+  await expect(stepper.getByRole("button",{name:"Next friend"})).toBeDisabled();
+  await stepper.getByRole("button",{name:"Previous friend"}).click();
+  await expect(preview.getByRole("heading")).toHaveText("Owner-only Cedar");
   await orbit.getByTestId("circle-orbit-select-qa-circle-second").click();
   await expect(preview.getByRole("heading")).toHaveText("Owner-only Maple");
   await expect(preview).not.toContainText("Owner-only Cedar");
