@@ -336,3 +336,35 @@ export function circleLocalDate(now:Date):string {
   if(!Number.isFinite(now.getTime()))return "";
   return String(now.getFullYear()).padStart(4,"0")+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
 }
+
+/** Compact orbit preview. Caller must pass the same consent- and tier-admitted
+ * matches as the detail reading. Sign patterns are not exact aspects or scores. */
+export function circleOrbitInsights(matches: readonly ChartPlacementMatch[]) {
+  const admitted = FRIENDSHIP_KEYS.flatMap(key => {
+    const rows = matches.filter(m => m.key === key);
+    return rows.length === 1 && Object.hasOwn(ELEMENT, rows[0].yours.sign) &&
+      Object.hasOwn(ELEMENT, rows[0].theirs.sign) ? rows : [];
+  });
+  if (!admitted.length) return [];
+  const shared = admitted.find(m => m.signal === "same sign") ??
+    admitted.find(m => m.signal === "same element");
+  const contrast = admitted.find(m => m.signal === "different sign pattern" || m.signal === "same mode");
+  const anchor = shared ?? admitted[0];
+  const basis = (m: ChartPlacementMatch) =>
+    FRIENDSHIP_LABELS[m.key as typeof FRIENDSHIP_KEYS[number]] + ": " + m.yours.sign + " / " + m.theirs.sign;
+  const practices: Record<typeof FRIENDSHIP_KEYS[number], string> = {
+    moon: "Name the kind of support you need.",
+    mercury: "Confirm meaning before correcting.",
+    venus: "Express appreciation without assuming preferences.",
+    jupiter: "Agree on what encouragement is welcome.",
+  };
+  const items = [
+    { key: "signature", label: shared ? "Shared signature" : "Connection basis", text: basis(anchor) },
+    { key: "connection", label: "Natural connection", text: shared
+      ? shared.signal === "same sign" ? "Shared symbolic style" : "Shared elemental symbolism"
+      : "Different symbolic styles to explore" },
+    { key: "balance", label: "Balancing influence", text: practices[(contrast ?? anchor).key as typeof FRIENDSHIP_KEYS[number]] },
+  ];
+  if (contrast) items.splice(2, 0, { key: "contrast", label: "Potential friction", text: basis(contrast) });
+  return items;
+}
