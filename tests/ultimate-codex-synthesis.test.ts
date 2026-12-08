@@ -385,3 +385,41 @@ test("stored aspect labels must agree with verified geometry; duplicates cannot 
   input.verifiedAstrologyData.planets.mars.verificationStatus="candidate";
   assert.deepEqual(buildUltimateCodexSynthesis(input).aspects,[]);
 });
+
+test("conflicting admitted chart aliases are withheld, not selected by precedence",()=>{
+ const input=profile();
+ (input.verifiedAstrologyData as any).sun={...input.verifiedAstrologyData.planets.sun,sign:"Leo"};
+ const result=buildUltimateCodexSynthesis(input);
+ assert.equal(result.placements.some(p=>p.key==="sun"),false);
+ assert.equal(result.aspects.some(a=>a.planet1==="sun"||a.planet2==="sun"),false);
+ assert.doesNotMatch(result.identitySignature,/Sun/);
+ const rootOnly=buildUltimateCodexSynthesis({verifiedAstrologyData:{sun:{sign:"Virgo",verificationStatus:"verified",evidence:placementEvidence}}});
+ assert.equal(rootOnly.placements.find(p=>p.key==="sun")?.sign,"Virgo");
+});
+test("malformed longitudes, nondecimal orbs and coercible houses cannot create exact geometry",()=>{
+ for(const value of [-1,360,511,"0x97"," ","Infinity",true]){
+  const input=profile();
+  input.verifiedAstrologyData.planets.sun.longitude=value;
+  input.verifiedAstrologyData.planets.sun.degree=null;
+  const result=buildUltimateCodexSynthesis(input);
+  assert.equal(result.placements.find(p=>p.key==="sun")?.longitude,null,String(value));
+  assert.equal(result.placements.find(p=>p.key==="sun")?.degree,null,String(value));
+  assert.equal(result.aspects.some(a=>a.planet1==="sun"||a.planet2==="sun"),false,String(value));
+ }
+ const input=profile();
+ (input.verifiedAstrologyData.planetaryHouses as any).sun=true;
+ (input.verifiedAstrologyData.aspects[0] as any).orb="0x2";
+ const result=buildUltimateCodexSynthesis(input);
+ assert.equal(result.placements.find(p=>p.key==="sun")?.house,null);
+ assert.equal(result.aspects.some(a=>a.planet1==="sun"||a.planet2==="sun"),false);
+});
+test("Personal Year is recomputed for explicit calendar year, never from cached verified labels",()=>{
+ const input=profile();
+ input.numerologyData.personalYear=99;
+ const a=buildUltimateCodexSynthesis(input,{},2026),b=buildUltimateCodexSynthesis(input,{},2027);
+ assert.match(a.systemSummary.find(r=>r.system==="Numerology")!.detail,/Personal Year 9 \(2026 calendar year/);
+ assert.match(b.systemSummary.find(r=>r.system==="Numerology")!.detail,/Personal Year 1 \(2027 calendar year/);
+ assert.deepEqual(a.evidenceSignature,b.evidenceSignature);
+ assert.equal(a.fingerprint,b.fingerprint);
+ assert.doesNotMatch(a.systemSummary.find(r=>r.system==="Numerology")!.detail,/Personal Year 99/);
+});
