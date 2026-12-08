@@ -102,3 +102,17 @@ Reconciled the existing draft branch at 2550960a6336872fb85a182be3f96a5c2ce8c8cb
 Structural references: https://iching.sourceforge.net/Documentation/design/design-one/index.html ; https://yiatlas.com/en/hexagrams ; https://ytliu0.github.io/ChineseCalendar/sexagenary ; https://cellariushoroscope.com/en-gb/four-pillars-of-destiny .
 
 No registry promotion, paid entitlement changes, privacy scope expansion, main merge or store release. Final-head qualification and actual device graphics performance remain outstanding.
+
+### Omniverse follow-through — personal observatory and calculation workbench
+
+Reconciled branch at e91373a3f666462dcfa0a328bf6a511e2844ef66; preserved the preceding personal-placement focus implementation. Reused the existing isolated `server/services/vedic-sidereal-candidate.ts` and `packages/astrology/bazi-calendar-candidate.ts` rather than building competing engines. Their documented independent reference fixtures and rights limitations remain in force.
+
+- The personal placement focus now has a luminous galaxy instrument with fixed navigation slots, selected glyph/sign, and native keyboard-operable buttons. Only the existing admitted reading placements appear. Decorative orbital positions are not natal longitudes. The existing symbolic strength, tension and action content remains unchanged.
+- Finite selection-core animation, responsive controls and still/reduced-motion styling. Browser regression asserts selection, stable geometry and reduced motion through the actual saved-profile reading journey.
+- Added `scripts/omniverse-candidate-report.ts`: developer-only local JSON stdin/stdout report calling the existing candidate engines. Requires explicit UTC instant, IANA zone, coordinates, Dasha year length, day rollover and clock convention. No inferred input, production admission, HTTP endpoint, entitlement change or stored profile mutation. No personal input has been sent to GitHub or included in fixtures.
+- Expanded the separate BaZi reference workflow to test full-range civil-day parity and the combined report. The report is all-or-error; no fabricated partial record. Vedic rights review and both engines' independent qualification remain mandatory before production.
+- Local receipt: `git hash-object omniverse-system-candidates.ts` matched 11c1c58460a7388f172b541dd4772d45a0ad0203. `tsc --strict --target ES2022 --module commonjs` succeeded; Node 22.16.0 compared the exact shared civil-day function to independent Jan 7 2000 Jia-Zi anchor arithmetic for 72,684 dates from 1901-01-01 to 2099-12-31, all matching. This is not execution of the astronomy-engine-dependent BaZi engine or combined report. Local Git remote checkout still fails DNS.
+- The developer report accepts exact JSON fields only. Example public fixture, not a personal profile: `printf '%s' '{"birthInstantUtc":"2000-01-07T12:00:00Z","timezone":"UTC","latitude":0,"longitude":0,"dashaYearDays":365.25,"dayBoundary":"midnight","clock":"civil"}' | node --import tsx scripts/omniverse-candidate-report.ts` (after npm ci; command documented, not executed locally). Treat output containing real birth details as private.
+- At observation, e91373a had ten successful, four cancelled, one running workflow. Cancelled jobs are not successful. Final exact-head compilation, browser rendering, report execution, rights review and physical-device performance remain outstanding.
+
+No new system admitted into production identity synthesis. No questionnaires, sharing expansion, merge, deployment or store publication.
