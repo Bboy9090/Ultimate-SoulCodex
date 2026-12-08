@@ -9,14 +9,14 @@ const PALETTES = {
 } as const;
 // Fixed art, no astronomical claim, no personal-data seed or random render.
 const STARS=Array.from({length:78},(_,i)=>({x:(i*137+53)%600,y:(i*83+31)%360,r:i%13===0?1.8:i%4===0?1.1:.55,opacity:.25+(i%7)*.10}));
+const SPIRAL=Array.from({length:2},(_,arm)=>Array.from({length:81},(_,i)=>{
+    const t=i/80,angle=arm*Math.PI+t*4.6,r=12+235*t;
+    return (i?"L":"M")+(300+r*Math.cos(angle)).toFixed(2)+" "+(180+r*.51*Math.sin(angle)).toFixed(2);
+  }).join(" "));
 /** Finite, decorative celestial layer. Does not rotate real chart geometry. */
 export default function OmniverseField({palette="identity",pulseKey=""}:{palette?:OmniversePalette;pulseKey?:string}){
   const id=useId().replace(/[^A-Za-z0-9_-]/g,"");
   const [a,b,c]=PALETTES[palette];
-  const spiral=Array.from({length:2},(_,arm)=>Array.from({length:81},(_,i)=>{
-    const t=i/80,angle=arm*Math.PI+t*4.6,r=12+235*t;
-    return (i?"L":"M")+(300+r*Math.cos(angle)).toFixed(2)+" "+(180+r*.51*Math.sin(angle)).toFixed(2);
-  }).join(" "));
   return <svg className="sco-field" viewBox="0 0 600 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" data-testid="omniverse-field">
     <defs>
       <radialGradient id={id+"a"}><stop stopColor={a} stopOpacity=".46"/><stop offset=".55" stopColor={a} stopOpacity=".13"/><stop offset="1" stopColor={a} stopOpacity="0"/></radialGradient>
@@ -30,7 +30,7 @@ export default function OmniverseField({palette="identity",pulseKey=""}:{palette
       <ellipse cx="300" cy="180" rx="120" ry="83" fill={"url(#"+id+"c)"}/>
     </g>
     <g transform="rotate(-23 300 180)" fill="none">
-      {spiral.map((d,i)=><g key={i}><path d={d} stroke={a} strokeWidth="22" opacity=".045"/><path d={d} stroke={"url(#"+id+"arc)"} strokeWidth="1.1" opacity=".65"/></g>)}
+      {SPIRAL.map((d,i)=><g key={i}><path d={d} stroke={a} strokeWidth="22" opacity=".045"/><path d={d} stroke={"url(#"+id+"arc)"} strokeWidth="1.1" opacity=".65"/></g>)}
       {[82,128,177,228].map((r,i)=><ellipse key={r} cx="300" cy="180" rx={r} ry={r*.51} stroke={i%2?c:b} strokeOpacity=".18" strokeWidth=".6" strokeDasharray={i%2?"2 7":undefined}/>)}
     </g>
     {STARS.map((s,i)=><g key={i} opacity={s.opacity}><circle cx={s.x} cy={s.y} r={s.r} fill={i%5===0?c:"#e8edff"}/>{i%13===0&&<path d={"M"+(s.x-4)+" "+s.y+"h8M"+s.x+" "+(s.y-4)+"v8"} stroke={c} strokeWidth=".5"/>}</g>)}
