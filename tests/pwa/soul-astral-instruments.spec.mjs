@@ -22,7 +22,7 @@ test("evidence selection and calendar exploration expose only supplied values",a
  await expect(atlas.getByRole("heading",{name:"Life Path"})).toBeVisible();
  await expect(atlas.getByText("Fixture arithmetic")).toBeVisible();
  await expect(atlas.getByText("Fixture astronomy")).toHaveCount(0);
- const calendar=page.getByRole("region",{name:"Explore calendar numerology cycle"});
+ const calendar=page.getByRole("region",{name:"Explore calendar numerology cycle"}).filter({hasText:"2026"});
  await expect(calendar.getByRole("heading",{name:"Fixture phase 11"})).toBeVisible();
  await calendar.getByTestId("cycle-node-1").click();
  await expect(calendar.getByRole("heading",{name:"Fixture phase 1"})).toBeVisible();
@@ -74,5 +74,43 @@ test("signature uses admitted core signals, changes with profile and withholds a
  await page.evaluate(()=>document.documentElement.dataset.cosmicMotion="still");
  expect(await sig.locator(".scs-orbits").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ expect(errors).toEqual([]);
+});
+test("Omniverse number atlas preserves access, master numbers and finite accessible motion",async({page},info)=>{
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.setContent('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#07060b;color:#f5efe6;font-family:system-ui"><div id="candidate-root"></div></body></html>');
+ await page.addStyleTag({path:"client/src/theme/soul-astral-instruments.css"});
+ await page.addScriptTag({path:process.env.SOUL_ASTRAL_BUNDLE});
+ const atlas=page.getByTestId("numerology-constellation");
+ await expect(atlas.getByTestId("numerology-reduction")).toContainText("2016");
+ await expect(atlas.getByRole("heading",{name:"Life Path · 9"})).toBeVisible();
+ const pulse=atlas.getByTestId("omniverse-selection-pulse");
+ await expect(pulse).toHaveCount(1);
+ await page.evaluate(()=>{document.querySelector('[data-testid="numerology-constellation"] [data-testid="omniverse-selection-pulse"]').setAttribute("data-fixture-marker","old")});
+ await atlas.getByRole("button",{name:"8 Birthday"}).focus();
+ await page.keyboard.press("Enter");
+ await expect(atlas.getByRole("heading",{name:"Birthday · 8"})).toBeVisible();
+ await expect(atlas.getByTestId("numerology-reduction")).toContainText("17");
+ await expect(pulse).not.toHaveAttribute("data-fixture-marker","old");
+ await atlas.getByRole("button",{name:/Expression · Plus/}).click();
+ await expect(atlas.getByRole("heading",{name:"Expression",exact:true})).toBeVisible();
+ await expect(atlas.getByText("Name-based values require Soul Codex+ and a supported full birth name.")).toBeVisible();
+ await expect(atlas.getByRole("button",{name:/11 Expression/})).toHaveCount(0);
+ await expect(atlas.getByTestId("numerology-reduction")).toHaveCount(0);
+ const calendar=page.getByRole("region",{name:"Explore calendar numerology cycle"}).filter({hasText:"2027"});
+ await expect(calendar.getByText("Personal Month 22",{exact:true})).toBeVisible();
+ await calendar.getByTestId("cycle-node-2").click();
+ await expect(calendar.getByText("Personal Month 33",{exact:true})).toBeVisible();
+ await page.emulateMedia({reducedMotion:"reduce"});
+ expect(await pulse.evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
+ await page.emulateMedia({reducedMotion:"no-preference"});
+ await page.evaluate(()=>document.documentElement.dataset.cosmicMotion="still");
+ expect(await pulse.evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
+ for(const width of [320,390,768]){
+  await page.setViewportSize({width,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
+ mkdirSync("artifacts/soul-astral",{recursive:true});
+ await atlas.screenshot({path:"artifacts/soul-astral/"+info.project.name+"-omniverse-number-atlas.png",animations:"disabled"});
  expect(errors).toEqual([]);
 });
