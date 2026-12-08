@@ -159,6 +159,32 @@ test("Navigation and planetary browser acceptance: saved Identity keeps personal
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole("heading", { name: /Your Codex, under your control/ })).toBeVisible();
   await assertNoOverflow(page, "tablet saved-profile Settings access");
+  await expect(page.getByTestId("cosmic-atmosphere")).toHaveAttribute("data-realm","neutral");
+  await expect(page.getByRole("dialog",{name:"Soul Codex navigation"})).toHaveCount(0);
+  await page.getByTestId("link-home").click();
+  const gateway=page.getByTestId("omniverse-gateway");
+  await expect(gateway).toBeVisible();
+  await expect(gateway.getByRole("link")).toHaveCount(6);
+  await expect(gateway.getByTestId("realm-link-reading")).toHaveAttribute("href",/\/reading\/local-/);
+  await page.setViewportSize({width:320,height:700});
+  await assertNoOverflow(page,"Omniverse gateway at 320px");
+  await gateway.getByTestId("realm-link-systems").focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/systems$/);
+  await expect(page.getByTestId("cosmic-atmosphere")).toHaveAttribute("data-realm","systems");
+  await expect(page.getByTestId("interactive-planetary-system")).toBeVisible();
+  await expect(page.locator(".sc-cosmic-route")).toHaveAttribute("data-realm","systems");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  expect(await page.locator(".sc-cosmic-horizon").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
+  await page.goBack();
+  await expect(gateway).toBeVisible();
+  await expect(page.getByTestId("cosmic-atmosphere")).toHaveAttribute("data-realm","home");
+  await gateway.getByTestId("realm-link-connection").click();
+  await expect(page).toHaveURL(/\/connections$/);
+  await expect(page.getByTestId("cosmic-atmosphere")).toHaveAttribute("data-realm","connection");
+  await expect(destinations[0].ready(page)).toBeVisible();
+  await assertNoOverflow(page,"connection dimension at 320px");
+  await testInfo.attach("omniverse-connection-mobile.png",{body:await page.screenshot({animations:"disabled"}),contentType:"image/png"});
   expect(pageErrors).toEqual([]);
   await testInfo.attach("profiled-planetary-journey.json", {
     body: Buffer.from(JSON.stringify({ noBirthTime: true, verifiedDegreesDrawn: 0, pageErrors }, null, 2)),
