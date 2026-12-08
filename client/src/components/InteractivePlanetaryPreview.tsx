@@ -47,7 +47,7 @@ export default function InteractivePlanetaryPreview() {
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,480px)_1fr] lg:items-center">
         <div className="mx-auto aspect-square w-full max-w-[480px] sco-stage sco-planet-stage" data-motion={reducedMotion?"still":"system"}>
           <OmniverseField palette="evidence" pulseKey={selectedKey}/>
-          <svg viewBox="0 0 360 360" className="h-full w-full" role="img" aria-label="Decorative ring of ten selectable planetary symbols">
+          <svg viewBox="0 0 360 360" className="h-full w-full" role="group" aria-label="Interactive ring of ten selectable planetary symbols">
             <circle cx="180" cy="180" r="147" fill="none" stroke="rgba(217,182,111,.23)" />
             <circle cx="180" cy="180" r="104" fill="none" stroke="rgba(154,116,220,.17)" strokeDasharray="4 8" />
             <circle cx="180" cy="180" r="58" fill="rgba(217,182,111,.045)" stroke="rgba(217,182,111,.14)" />
