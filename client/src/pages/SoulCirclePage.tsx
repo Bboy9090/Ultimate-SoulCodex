@@ -1,6 +1,6 @@
 import {AstralSeal} from "@/components/SoulAtlasInstruments";
 import SoulOrbit from "@/components/SoulOrbit";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import PhoneAlertsCard from "@/components/PhoneAlertsCard";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
@@ -56,19 +56,30 @@ function SoulCircleAccountView({ user, userLoading }: { user: CurrentUser; userL
   const [copied, setCopied] = useState(false);
   const [pendingToken] = useState(() => (typeof window === "undefined" ? null : readPendingInvite()));
   const signedIn = Boolean(user);
+  const requestVersion = useRef(0);
+  const discard = useCallback(() => {
+    ++requestVersion.current;
+    setFriends(null);
+    setInvites([]);
+    setUpdates({ unread: 0, items: [] });
+  }, []);
 
   const load = useCallback(async () => {
+    if (document.visibilityState !== "visible") { discard(); return; }
+    const version = ++requestVersion.current;
     try {
       const [friendRows, inviteRows, updateRows] = await Promise.all([
         soulCircleApi.listFriends(),
         soulCircleApi.listInvites(),
         soulCircleApi.listNotifications(),
       ]);
+      if (version !== requestVersion.current) return;
       setFriends(friendRows);
       setInvites(inviteRows);
       setUpdates(updateRows);
       setError("");
     } catch (failure) {
+      if (version !== requestVersion.current) return;
       setError(failure instanceof SoulCircleError ? failure.message : "Soul Circle could not be loaded.");
       setFriends([]);
       setInvites([]);
@@ -76,9 +87,15 @@ function SoulCircleAccountView({ user, userLoading }: { user: CurrentUser; userL
       setCreatedLink("");
       setCopied(false);
     }
-  }, []);
+  }, [discard]);
 
-  useEffect(() => { if (signedIn) void load(); }, [signedIn, load]);
+  useEffect(() => {
+    if (!signedIn) return;
+    const visibility = () => { if (document.visibilityState !== "visible") discard(); else void load(); };
+    void load();
+    document.addEventListener("visibilitychange", visibility);
+    return () => { requestVersion.current++; document.removeEventListener("visibilitychange", visibility); };
+  }, [signedIn, load, discard]);
 
   async function createInvite() {
     setBusy(true); setError(""); setCopied(false);
