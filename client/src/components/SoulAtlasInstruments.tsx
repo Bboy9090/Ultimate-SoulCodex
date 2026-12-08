@@ -114,7 +114,7 @@ export function SoulSignature({signals}:{signals:readonly ClaritySignal[]}){
   <header className="scs-heading"><div><p className="sca-eyebrow">Identity instrument</p><h2>Your Soul Signature</h2></div><span>{illuminated} of 4 core inputs available</span></header>
   <div className="scs-grid">
    <div className="scs-art sco-stage">
-    <OmniverseField palette="identity" pulseKey={focus.id}/>
+    <OmniverseField palette="identity" pulseKey={focus.id+":"+view}/>
     <svg viewBox="0 0 360 360" role="img" aria-label="Projected faceted crystal: symbolic illustration of available core profile inputs">
      <defs><radialGradient id={id("halo")}><stop stopColor="#b2a5e8" stopOpacity=".3"/><stop offset="1" stopColor="#101624" stopOpacity="0"/></radialGradient>{facets.map(f=><linearGradient key={f.id} id={id(f.id)} x1="0" y1="0" x2="1" y2="1"><stop stopColor={f.color} stopOpacity={f.signal?.confidence==="stable"?.48:.86}/><stop offset=".58" stopColor={f.color} stopOpacity=".25"/><stop offset="1" stopColor="#111928" stopOpacity=".95"/></linearGradient>)}</defs>
      <circle cx="180" cy="180" r="179" fill={"url(#"+id("halo")+")"}/>
@@ -123,7 +123,7 @@ export function SoulSignature({signals}:{signals:readonly ClaritySignal[]}){
      {Array.from({length:48},(_,i)=>{const a=i*Math.PI/24,from=i%4===0?146:151;return <line key={i} x1={180+Math.cos(a)*from} y1={180+Math.sin(a)*from} x2={180+Math.cos(a)*159} y2={180+Math.sin(a)*159} stroke="#d9bd86" opacity={i%4===0?.85:.25}/>})}
      <g className="scs-orbits" fill="none" stroke="#a7b5d3" strokeOpacity=".4" strokeWidth=".8">{[-32,32,90].map(a=><ellipse key={a} cx="180" cy="180" rx="148" ry="53" transform={"rotate("+a+" 180 180)"}/>)}</g>
      <g data-testid="soul-crystal-mesh" data-view={view} className="sco-crystal-mesh">
-      {mesh.map(face=>{const f=facets[face.slot];return <polygon key={face.key} points={face.points} fill={f.color} fillOpacity={f.signal?(f.signal.confidence==="stable"?.48:.83)*[.56,.83,1][face.shade]:.17} stroke={f.id===focus.id?"#ffebc2":f.color} strokeOpacity={f.signal?.confidence==="stable"?.6:.84} strokeWidth={f.id===focus.id?1.35:.65} strokeDasharray={f.signal?.confidence==="stable"?"3 3":undefined} data-facet={f.id} data-cut-state={f.signal?"admitted":"unavailable"}/>})}
+      {mesh.map(face=>{const f=facets[face.slot];return <polygon key={face.key} points={face.points} fill={f.signal?"url(#"+id(f.id)+")":f.color} fillOpacity={f.signal?(f.signal.confidence==="stable"?.48:.83)*[.56,.83,1][face.shade]:.17} stroke={f.id===focus.id?"#ffebc2":f.color} strokeOpacity={f.signal?.confidence==="stable"?.6:.84} strokeWidth={f.id===focus.id?1.35:.65} strokeDasharray={f.signal?.confidence==="stable"?"3 3":undefined} data-facet={f.id} data-cut-state={f.signal?"admitted":"unavailable"}/>})}
      </g>
      {facets.map((f,i)=><g key={f.id} data-testid={"signature-facet-"+f.id} data-value={f.signal?.value??"unavailable"}>
        <path d={"M180 180 L"+anchors[i].x+" "+anchors[i].y} fill="none" stroke={f.color} strokeOpacity=".45" strokeDasharray="2 5"/>
