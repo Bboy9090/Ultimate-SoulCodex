@@ -1,5 +1,6 @@
 import {useState} from "react";
 import OmniverseField from "./OmniverseField";
+import {ElementalMaterial} from "./ElementalMaterial";
 import HexagramObservatory from "./HexagramObservatory";
 import {NAKSHATRA_NAMES,TRIGRAMS,lunarYearCandidate,sexagenaryCivilDay,siderealGeometryCandidate} from "../../../shared/omniverse-system-candidates";
 
@@ -50,10 +51,10 @@ export default function OmniverseTraditions(){
      <svg viewBox="0 0 320 320" className="sca-wheel" role="img" aria-label="Five equal phase positions, not personal element proportions">
       <circle cx="160" cy="160" r="118" fill="none" stroke="#9eacbe" opacity=".5"/>
       {elements.map((e,i)=>{const a=i*Math.PI*2/5-Math.PI/2,x=160+105*Math.cos(a),y=160+105*Math.sin(a);return <g key={e}><line x1="160" y1="160" x2={x} y2={y} stroke={colors[i]} strokeOpacity=".55"/><circle cx={x} cy={y} r="25" fill="#182335" stroke={colors[i]} strokeWidth={lunar?.element===e?3:1}/><text x={x} y={y+4} fontSize="11" textAnchor="middle" fill={colors[i]}>{e}</text></g>})}
-      <circle cx="160" cy="160" r="56" fill="#1b2940" stroke="#dbbf87"/><text x="160" y="155" fontSize="21" textAnchor="middle" fill="#f2d499">{lunar?.animal??"—"}</text><text x="160" y="175" fontSize="11" textAnchor="middle" fill="#e4e5ef">{lunar?.element??"Unresolved"}</text>
+      <circle cx="160" cy="160" r="64" fill="#1b2940" stroke="#dbbf87"/>{lunar&&<ElementalMaterial element={lunar.element} x={160} y={149} size={100}/>}<rect x="117" y="183" width="86" height="31" rx="8" fill="#152237" stroke="#dbbf87" strokeOpacity=".6"/><text x="160" y="196" fontSize="13" textAnchor="middle" fill="#f2d499">{lunar?.animal??"—"}</text><text x="160" y="207" fontSize="10" textAnchor="middle" fill="#e4e5ef">{lunar?.element??"Unresolved"}</text>
      </svg>
     </div>
-    <div className="sca-inspector" aria-live="polite"><p className="sca-eyebrow">Calendar example · calculated candidate</p><h3>{lunar?lunar.element+" "+lunar.animal:"Unavailable"}</h3>{lunar&&<p>{lunar.stem}-{lunar.branch} · {lunar.polarity} · lunar year {lunar.lunarYear}</p>}<p>Selected example: {date}. The lunar-calendar year changes at Lunar New Year. BaZi commonly uses a solar-term year boundary; its month, day and hour pillars are not calculated here.</p><p>Engine: browser Intl Chinese calendar; not a qualified personal result.</p></div>
+    <div className="sca-inspector" aria-live="polite"><p className="sca-eyebrow">Calendar example · calculated candidate</p><h3>{lunar?lunar.element+" "+lunar.animal:"Unavailable"}</h3>{lunar&&<p>{lunar.stem}-{lunar.branch} · {lunar.polarity} · lunar year {lunar.lunarYear}</p>}<p>Selected example: {date}. The lunar-calendar year changes at Lunar New Year. BaZi commonly uses a solar-term year boundary; its month, day and hour pillars are not calculated here.</p><p>Engine: browser Intl Chinese calendar; not a qualified personal result. Surface artwork represents the selected year element, not a measured balance.</p></div>
    </div>
    <div className="sca-selector" role="group" aria-label="Choose calendar example">{dates.map(d=><button key={d} type="button" aria-pressed={date===d} onClick={()=>setDate(d)}>{d}</button>)}</div>
    <div className="sca-inspector" data-testid="sexagenary-day-explorer"><p className="sca-eyebrow">Civil-day reference · candidate</p><h3>Explore the 60-day cycle</h3><label htmlFor="sco-civil-date">Gregorian calendar date (1901–2100)</label><input id="sco-civil-date" type="date" min="1901-01-01" max="2100-12-31" value={civilDate} onChange={e=>setCivilDate(e.target.value)}/><div aria-live="polite">{civil?<p>{civil.stem}-{civil.branch} · {civil.element} · {civil.polarity} · cycle position {civil.cycleNumber}/60 · JDN {civil.jdn}</p>:<p>Enter a valid date in the supported range.</p>}</div><p>Midnight civil-date convention. Not a complete BaZi chart; no solar-time, hour pillar or 23:00 rollover assumed.</p></div>
