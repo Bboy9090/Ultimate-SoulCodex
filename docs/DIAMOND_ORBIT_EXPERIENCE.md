@@ -63,3 +63,28 @@ Personal Soul Atlas progressive-disclosure and chart parity audit, exact aspect 
 - OmniverseField adds deterministic decorative SVG starfields, nebula gradients, spiral paths and finite selection-driven pulses to Soul Signature, Evidence Constellation, Calendar Cycle, Soul Orbit, Numerology Constellation and Relationship Lens. No external assets, continuous animation loop, personal-data seed or moving astronomical geometry. Respect system reduced-motion and existing still mode.
 - Add arithmetic/parity regression corpus, invalid input tests, master-cycle rendering and keyboard selection/entitlement/motion browser checks. Fixture harness has its own explicit core build; capture screenshots via existing Astral Instrument gate.
 - Final candidate build and browser evidence required; source design is not a runtime screenshot. Continue auditing cached legacy narrative, other numerical helpers, actual mobile performance, and remaining system qualifications.
+
+## Waves 7–14 — Omniverse observatory and qualification pass
+
+Phase 6 exact head e98e9387f60ec2edda4cc1448571a36eefe259d6 returned 14 successful workflows and one failed Diamond synthesis workflow (48107282001): 560 tests passed, one failed. The failure concerned the precise missing-full-birth-name message. Restore the existing message for omitted names while distinguishing unsupported letters; existing assertion retained. The first correction head was superseded before its synthesis run completed.
+
+| Wave | Delivered in this candidate | Remaining boundary |
+| --- | --- | --- |
+| 7 Vedic | Explicit supplied-offset geometry, 27 mansion sectors, four padas, reference explorer | No verified ephemeris, epoch/coordinate provenance, ascendant, Dasha or natal promotion |
+| 8 Chinese/BaZi | Lunar-year candidate using Intl Chinese calendar, stem/branch/animal/element/polarity, four boundary examples | Not a BaZi solar-term year or complete Four Pillars chart; full calendar qualification required |
+| 9 I Ching/Gene Keys | Eight traditional trigram patterns, interactive selection, explicit Gene Keys unavailable state | No invented birth hexagrams, incomplete key substitutions or personal sequences; rights and complete mapping required |
+| 10 Soul Crystals | Categorical cuts based on existing admitted facets, fixed decorative crown | No unique or biometric identifier; unavailable values produce no cut |
+| 11 Connection fusion | Equal-scale sign-colored forms, finite theme/mode transition, existing consent and evidence intact | No synastry/HD sharing expansion or relationship score |
+| 12 Planetary environment | Selected glyph/core colors, galaxy backdrop, finite selection animation | Educational geometry remains nonastronomical |
+| 13 Performance | Precomputed fixed spiral paths, removed perpetual planetary rotation, lazy-mount optional observatory, mobile filter reduction, still/reduced-motion rules | Real device CPU/GPU, battery and memory traces outstanding |
+| 14 Qualification | New reference and boundary tests, active synthesis and browser fixtures, exact-head check required | No release or deployment until all applicable gates pass |
+
+Independent local arithmetic receipt: Node v22.16.0, exact committed blob e7465ca29e2820a08570ce697e50903f2d8bb95b matched by git hash-object; 25 standalone checks passed. Six reference longitude conversions use Swiss Ephemeris Moshier Lahiri apparent offset at generic 1980/2000/2026 epochs. This tests supplied-offset geometry, not independently computed natal longitude or a deployed ephemeris engine. Four calendar cases use HKO documented 2018 and 2026 Lunar New Year boundaries. Local full-repository checkout remains blocked by DNS; no full local application compilation or screenshot inspection claimed.
+
+References:
+- https://www.astro.com/swisseph/swisseph.htm
+- https://www.hko.gov.hk/en/education/astronomy-and-time/time-service/00506-what-year-is-it-today.html
+- https://www.hko.gov.hk/en/Observatorys-Blog/109092/No-Lunar-New-Year%E2%80%99s-Eve-on-the-30th-Day-for-Five-Consecutive-Years
+- https://ctext.org/book-of-changes/shuo-gua
+
+The tradition observatory is educational on both guest and saved-profile Systems journeys; it consumes no profile or assessment inputs and does not mutate the governed registry. No paid feature promise, consent field, identity fingerprint algorithm or production deployment was changed.
