@@ -1,3 +1,4 @@
+import HumanDesignCoreReflection from "@/components/HumanDesignCoreReflection";
 import {AstralSeal,SoulSignature} from "@/components/SoulAtlasInstruments";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -397,6 +398,7 @@ export default function OfflineProfilePage() {
                 </div>
               ))}
             </div>
+            <HumanDesignCoreReflection data={verifiedHumanDesign} />
           </section>
         )}
 
