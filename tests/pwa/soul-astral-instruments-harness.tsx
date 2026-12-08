@@ -1,3 +1,5 @@
+import FourPillarsObservatory from "../../client/src/components/FourPillarsObservatory";
+import {calculateBaziCandidate,calculateBaziSolarClockCandidate} from "../../packages/astrology/bazi-calendar-candidate";
 // Test-only presentation fixture. No real profiles or production entry.
 import React from "react";
 import OmniverseTraditions from "../../client/src/components/OmniverseTraditions";
@@ -11,4 +13,24 @@ const signals:ClaritySignal[]=[{id:"sun",label:"Sun sign",value:"Virgo",confiden
 const months=Array.from({length:12},(_,i)=>({month:i+1,value:(i+4)%9+1,label:"Fixture phase "+(i+1)}));
 function DenseMap(){const [selected,setSelected]=React.useState<string|null>(null);return <CircleConstellationMap members={Array.from({length:11},(_,i)=>({memberRef:"fixture-"+i,label:"Member "+(i+1)}))} selected={selected} onSelect={setSelected}/>;}
 function SignatureFixture(){const [mode,setMode]=React.useState("base");const life={...signals[1],id:"life-path"};const sun=signals[0];const values=mode==="base"?[sun,life]:mode==="different"?[{...sun,value:"Aries"},life]:mode==="duplicate"?[sun,{...sun,value:"Aries"},life]:[{...sun,confidence:"tentative" as const}, {...life,value:"99"}];return <><button onClick={()=>setMode("different")}>Fixture change sign</button><button onClick={()=>setMode("duplicate")}>Fixture duplicate sign</button><button onClick={()=>setMode("invalid")}>Fixture invalid inputs</button><SoulSignature signals={values}/></>;}
-const root=document.getElementById("candidate-root");if(!root)throw Error("Missing root");createRoot(root).render(<main><header className="sca-stage" style={{padding:"24px",minHeight:180}}><AstralSeal kind="identity"/><h1>Soul Codex fixture</h1></header><SoulJourneyNavigator chapters={[{id:"visible-pattern",title:"Pattern fixture",eyebrow:"I"},{id:"gift",title:"Gift fixture",eyebrow:"II"}]} renderChapter={id=><article><h3>{id==="gift"?"Gift content fixture":"Pattern content fixture"}</h3></article>}/><SignatureFixture/><EvidenceConstellation signals={signals}/><CalendarCycleInstrument year={2026} personalYear={4} currentMonth={11} months={months}/><DenseMap/><NumerologyConstellation values={{lifePath:9,birthday:8,expression:11,soulUrge:3,personality:8,maturity:2,personalYear:9}} birthDate="1990-09-17" calendarYear={2026} allowName={false}/><CalendarCycleInstrument year={2027} personalYear={11} currentMonth={11} months={Array.from({length:12},(_,i)=>({month:i+1,value:calcPersonalMonth(11,i+1),label:"Master fixture "+(i+1)}))}/><CalendarCycleInstrument year={2028} personalYear={22} currentMonth={11} months={Array.from({length:12},(_,i)=>({month:i+1,value:calcPersonalMonth(22,i+1),label:"Master fixture "+(i+1)}))}/><OmniverseTraditions/></main>);
+// Explicit public reference cases only. No saved profile or production route.
+function FourPillarsFixture(){
+ const [example,setExample]=React.useState("baseline");
+ const [clock,setClock]=React.useState<"civil"|"apparent-solar">("civil");
+ const [dayBoundary,setDayBoundary]=React.useState<"midnight"|"zi-hour">("midnight");
+ const cases=[
+  {id:"baseline",label:"2000 · reference noon",birthInstantUtc:"2000-01-07T12:00:00Z",timezone:"UTC",latitude:0,longitude:0},
+  {id:"term",label:"2024 · Li Chun boundary",birthInstantUtc:"2024-02-04T08:27:00Z",timezone:"Asia/Hong_Kong",latitude:22.3,longitude:114.2},
+  {id:"late",label:"2000 · late Zi hour",birthInstantUtc:"2000-01-07T23:20:00Z",timezone:"UTC",latitude:0,longitude:0},
+  {id:"dst",label:"2024 · New York clock change",birthInstantUtc:"2024-03-10T07:00:00Z",timezone:"America/New_York",latitude:40.7,longitude:-74},
+ ] as const;
+ const active=cases.find(c=>c.id===example)??cases[0];
+ const input={birthInstantUtc:active.birthInstantUtc,timezone:active.timezone,dayBoundary};
+ const result=clock==="civil"?calculateBaziCandidate(input):calculateBaziSolarClockCandidate({...input,latitude:active.latitude,longitude:active.longitude});
+ return <section data-testid="four-pillars-workbench" className="sca-instrument"><h2>Developer reference workbench</h2><p>Public reference instants only; no birth profile is loaded.</p>
+ <div className="sca-selector" role="group" aria-label="Four Pillars reference case">{cases.map(c=><button key={c.id} type="button" aria-pressed={example===c.id} onClick={()=>setExample(c.id)}>{c.label}</button>)}</div>
+ <div className="sca-selector" role="group" aria-label="Four Pillars clock">{(["civil","apparent-solar"] as const).map(c=><button key={c} type="button" aria-pressed={clock===c} onClick={()=>setClock(c)}>{c}</button>)}</div>
+ <div className="sca-selector" role="group" aria-label="Four Pillars rollover">{(["midnight","zi-hour"] as const).map(c=><button key={c} type="button" aria-pressed={dayBoundary===c} onClick={()=>setDayBoundary(c)}>{c}</button>)}</div>
+ <FourPillarsObservatory result={result}/></section>;
+}
+const root=document.getElementById("candidate-root");if(!root)throw Error("Missing root");createRoot(root).render(<main><header className="sca-stage" style={{padding:"24px",minHeight:180}}><AstralSeal kind="identity"/><h1>Soul Codex fixture</h1></header><SoulJourneyNavigator chapters={[{id:"visible-pattern",title:"Pattern fixture",eyebrow:"I"},{id:"gift",title:"Gift fixture",eyebrow:"II"}]} renderChapter={id=><article><h3>{id==="gift"?"Gift content fixture":"Pattern content fixture"}</h3></article>}/><SignatureFixture/><EvidenceConstellation signals={signals}/><CalendarCycleInstrument year={2026} personalYear={4} currentMonth={11} months={months}/><DenseMap/><NumerologyConstellation values={{lifePath:9,birthday:8,expression:11,soulUrge:3,personality:8,maturity:2,personalYear:9}} birthDate="1990-09-17" calendarYear={2026} allowName={false}/><CalendarCycleInstrument year={2027} personalYear={11} currentMonth={11} months={Array.from({length:12},(_,i)=>({month:i+1,value:calcPersonalMonth(11,i+1),label:"Master fixture "+(i+1)}))}/><CalendarCycleInstrument year={2028} personalYear={22} currentMonth={11} months={Array.from({length:12},(_,i)=>({month:i+1,value:calcPersonalMonth(22,i+1),label:"Master fixture "+(i+1)}))}/><OmniverseTraditions/><FourPillarsFixture/></main>);
