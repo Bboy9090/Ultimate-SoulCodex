@@ -45,6 +45,21 @@ export type SoulCircleFriend = {
   myPreview?: SoulCircleChart | null;
 };
 
+/** Fail closed when two independently fetched Soul Circle endpoints disagree.
+ * Both endpoints project the same consent-scoped friend fields on the server.
+ * Comparison includes the disclosed chart itself: a "shared" status alone is
+ * insufficient if fields were revoked or changed between responses. */
+export function friendProjectionsAgree(
+  roster: Pick<SoulCircleFriend, "id" | "displayName" | "theirChartStatus" | "theirChart" | "iShare">,
+  detail: Pick<SoulCircleFriend, "id" | "displayName" | "theirChartStatus" | "theirChart" | "iShare">,
+): boolean {
+  return roster.id === detail.id
+    && roster.displayName === detail.displayName
+    && roster.theirChartStatus === detail.theirChartStatus
+    && JSON.stringify(roster.theirChart) === JSON.stringify(detail.theirChart)
+    && JSON.stringify(roster.iShare) === JSON.stringify(detail.iShare);
+}
+
 export type SoulCircleInviteRow = {
   id: string;
   createdAt: string;
