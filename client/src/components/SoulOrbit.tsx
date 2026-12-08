@@ -6,16 +6,17 @@ import { useProductAccess } from "@/hooks/useProductAccess";
 import { tierAllowsCapability } from "@shared/product-access";
 import { circleOrbitInsights, compareFriendCharts } from "@/lib/friendChartCompatibility";
 import { circleSharedPlacements, circleViewerPlacements, soulCircleApi, type SoulCircleFriend } from "@/lib/soulCircleClient";
-import { resolveSoulOrbitPage, SOUL_ORBIT_PAGE_SIZE } from "@/lib/soulOrbitNavigation";
+import { isCurrentOrbitProjection, resolveSoulOrbitPage, SOUL_ORBIT_PAGE_SIZE } from "@/lib/soulOrbitNavigation";
 
 const PREVIEW_LIFETIME_MS = 60_000;
 
 /** Fresh single-friend projection, discarded on selection/account change, hidden
  * document, or expiry. No extra fields, network writes, or persistent cache. */
-function ConnectionPreview({ id }: { id: string }) {
+function ConnectionPreview({ listFriend }: { listFriend: SoulCircleFriend }) {
+  const id = listFriend.id;
   const { profile, isHydrated } = useActiveProfile();
   const { tier } = useProductAccess();
-  const [friend, setFriend] = useState<SoulCircleFriend | null>(null);
+  const [loaded, setLoaded] = useState<{ listRow: SoulCircleFriend; friend: SoulCircleFriend } | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "expired">("loading");
   const [revision, setRevision] = useState(0);
   useEffect(() => {
@@ -25,7 +26,7 @@ function ConnectionPreview({ id }: { id: string }) {
     function clear() {
       generation++;
       window.clearTimeout(timer);
-      setFriend(null);
+      setLoaded(null);
     }
     async function refresh() {
       clear();
@@ -40,7 +41,12 @@ function ConnectionPreview({ id }: { id: string }) {
         const row = await soulCircleApi.getFriend(id);
         if (disposed || ticket !== generation) return;
         if (row?.id !== id) { clear(); setState("unavailable"); return; }
-        setFriend(row);
+        if (listFriend.theirChartStatus !== "shared" && row.theirChartStatus === "shared") {
+          clear();
+          setState("unavailable");
+          return;
+        }
+        setLoaded({ listRow: listFriend, friend: row });
         setState("ready");
       } catch {
         if (!disposed && ticket === generation) { clear(); setState("unavailable"); }
@@ -60,7 +66,11 @@ function ConnectionPreview({ id }: { id: string }) {
       document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("focus", visibility);
     };
-  }, [id, revision]);
+  }, [listFriend, revision]);
+
+  // A refreshed list invalidates its previous private preview during render,
+  // before the asynchronous effect can clear an older response.
+  const friend = isCurrentOrbitProjection(listFriend, loaded) ? loaded!.friend : null;
 
   const theirs = circleSharedPlacements(friend?.theirChartStatus === "shared" ? friend.theirChart : null);
   const mine = circleViewerPlacements((profile as any)?.verifiedAstrologyData ?? profile?.astrologyData);
@@ -137,6 +147,6 @@ export default function SoulOrbit({ friends }: { friends: SoulCircleFriend[] }) 
       <span className="text-xs">{currentPage + 1} / {pageCount}</span>
       <button type="button" disabled={currentPage + 1 === pageCount} onClick={() => { setPage(currentPage + 1); setSelectedId(null); }} className="sc-button-secondary min-h-11">Next page</button>
     </nav>}
-    {selected ? <ConnectionPreview key={selected.id} id={selected.id}/> : <p className="text-sm text-[var(--sc-stone)]">Choose a friend for a short preview, then open the full comparison.</p>}
+    {selected ? <ConnectionPreview key={selected.id} listFriend={selected}/> : <p className="text-sm text-[var(--sc-stone)]">Choose a friend for a short preview, then open the full comparison.</p>}
   </section>;
 }
