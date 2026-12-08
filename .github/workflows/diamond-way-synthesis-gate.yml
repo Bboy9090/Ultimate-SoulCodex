@@ -72,6 +72,7 @@ jobs:
             tests/depth-reading-quality-contract.test.ts \
             tests/depth-reading-nonrepetition-contract.test.ts \
             tests/clarity-reading-entitlement-boundary.test.ts \
+            tests/synthesis-reflection-inspector.test.ts \
             tests/foundation-local-astronomy-boundary.test.ts \
             tests/natal-report-contract.test.ts \
             tests/stored-profile-verification-plus-access.test.ts \
