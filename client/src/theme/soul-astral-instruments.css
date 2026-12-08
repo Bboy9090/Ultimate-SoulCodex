@@ -284,3 +284,30 @@ html[data-cosmic-motion="still"] .sco-personal-core{animation:none!important}
 .sco-view-toggle button[aria-pressed=true]{background:#363750;border-color:#f2d19a;color:#ffe2b1}
 .sco-view-toggle button:focus-visible{outline:2px solid #ffe0a1;outline-offset:2px}
 .sco-material{overflow:visible;pointer-events:none}
+
+/* Four Pillars reference workbench. No calculated element is inferred from art. */
+.sco-pillars{display:grid;gap:14px;min-width:0;color:#e6e7ef}
+.sco-pillars header h2{font-family:Georgia,serif;font-size:clamp(24px,4vw,36px);color:#f2d7a2;margin:4px 0}
+.sco-pillars header p:not(.sca-eyebrow){font-size:13px;line-height:1.6;color:#c5d0e1}
+.sco-pillars-scene{padding:16px;border:1px solid #82738e}
+.sco-pillars-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sco-pillars-grid button{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;min-height:44px;padding:10px 6px;background:linear-gradient(155deg,#27334be8,#101c2ce8);border:1px solid #687b98;border-radius:14px;color:#e6e9f2;overflow-wrap:anywhere;cursor:pointer}
+.sco-pillars-grid button[aria-pressed=true]{border-color:#f2d19a;box-shadow:0 0 0 1px #f2d19a,0 0 20px #d2b5f02b;background:linear-gradient(145deg,#3c3852,#1b3040)}
+.sco-pillars-grid button:focus-visible,.sco-pillar-inspector summary:focus-visible{outline:2px solid #ffe3a7;outline-offset:3px}
+.sco-pillars-grid button svg{width:100%;max-width:108px;height:auto}
+.sco-pillar-label{font-size:11px;text-transform:uppercase;letter-spacing:.13em;color:#e5c994}
+.sco-pillars-grid button strong{font-size:24px;font-family:Georgia,serif;color:#ffe1ac}
+.sco-pillars-grid button span:not(.sco-pillar-label){font-size:13px}
+.sco-pillars-grid button small{font-size:11px;color:#cbd5e5}
+.sco-pillars-grid .sco-pillar-missing{font-size:40px!important;min-height:74px;display:grid;place-items:center;color:#b4bbca}
+.sco-pillar-inspector,.sco-pillar-evidence article{min-width:0;border:1px solid #68778c;background:#172337;border-radius:14px;padding:14px;color:#e1e6f1;overflow-wrap:anywhere}
+.sco-pillar-inspector h3,.sco-pillar-evidence h3{font-size:20px;font-family:Georgia,serif;color:#efd2a1;margin:6px 0}
+.sco-pillar-inspector p,.sco-pillar-evidence p,.sco-pillar-inspector li{font-size:13px;line-height:1.6}
+.sco-pillar-inspector dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:6px;font-size:12px;line-height:1.6}
+.sco-pillar-inspector dd{margin:0}
+.sco-pillar-inspector summary{min-height:44px;cursor:pointer;font-weight:600}
+.sco-pillar-evidence{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:10px}
+.sco-element-count{display:grid;grid-template-columns:50px minmax(0,1fr) 18px;gap:8px;align-items:center;font-size:12px;margin:8px 0}
+.sco-element-track{height:7px;border-radius:6px;background:#34425a;overflow:hidden}
+.sco-element-track>span{display:block;height:100%;background:#cfb783;border-radius:6px}
+@media(max-width:600px){.sco-pillars-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sco-pillars-scene{padding:10px}.sco-pillar-evidence{grid-template-columns:minmax(0,1fr)}}
