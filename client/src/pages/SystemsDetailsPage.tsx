@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import Navigation from "@/components/navigation";
 import UltimateCodexPanel from "@/components/UltimateCodexPanel";
-import { hasCompleteMinuteRangeEvidence, type PlacementLike } from "@soulcodex/core";
+import { hasCompleteMinuteRangeEvidence, calcAvailableNameNumerology, calcLifePath, calcBirthday, calcPersonalYear, type PlacementLike } from "@soulcodex/core";
 import { useActiveProfile } from "@/hooks/useActiveProfile";
 import { useProductAccess } from "@/hooks/useProductAccess";
 import { tierAllowsCapability } from "@shared/product-access";
@@ -188,7 +188,9 @@ export default function SystemsDetailsPage() {
   const sunPlacement = (astrology.sun ?? placements.sun) as Placement | undefined;
   const moonPlacement = (astrology.moon ?? placements.moon) as Placement | undefined;
   const risingPlacement = (astrology.rising ?? placements.rising) as Placement | undefined;
-  const numerology = (profile.numerologyData ?? profile.personalNumbers ?? {}) as Record<string, any>;
+  const safeNumber = (calculate:()=>number):number|null => { try { return calculate(); } catch { return null; } };
+  const birthDate = profile.birthDate;
+  const numerology = {lifePath:birthDate?safeNumber(()=>calcLifePath(birthDate)):null,birthday:birthDate?safeNumber(()=>calcBirthday(birthDate)):null,personalYear:birthDate?safeNumber(()=>calcPersonalYear(birthDate,new Date().getFullYear())):null,...calcAvailableNameNumerology(profile.fullBirthName,birthDate)};
   const humanDesign = (profile.humanDesignData ?? {}) as Record<string, any>;
   const canSeeFullNumerology = tierAllowsCapability(tier, "full_name_numerology");
   const canSeeHumanDesignCore = tierAllowsCapability(tier, "human_design_core");
@@ -312,7 +314,7 @@ export default function SystemsDetailsPage() {
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              <NumberRow label="Life Path" value={profile.lifePathNumber ?? numerology.lifePath} />
+              <NumberRow label="Life Path" value={numerology.lifePath} />
               <NumberRow label="Birthday" value={numerology.birthday} />
               <NumberRow label="Expression" value={canSeeFullNumerology ? numerology.expression : "Soul Codex+"} />
               <NumberRow label="Soul Urge" value={canSeeFullNumerology ? numerology.soulUrge : "Soul Codex+"} />
