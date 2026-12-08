@@ -286,7 +286,11 @@ export default function ClarityReadingExperience({ profileId, profileName, model
             <p className="text-xs font-semibold text-[var(--sc-gold-bright)]">{focusedPlanet.evidence}</p>
             <h3 className="mt-2 font-serif text-2xl text-[var(--sc-ivory)]">{focusedPlanet.title}</h3>
             <p className="mt-3 text-sm leading-7 text-[var(--sc-ivory-soft)]">{focusedPlanet.meaning}</p>
-            <p className="mt-3 text-sm leading-7 text-[var(--sc-ivory)]"><strong>One thing to try: </strong>{focusedPlanet.action}</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <section className="rounded-xl border border-[rgba(114,216,197,.3)] bg-[rgba(114,216,197,.06)] p-4"><h4 className="mb-2 text-sm font-semibold text-[#c9f2e6]">Possible strength</h4><p className="text-sm leading-6 text-[var(--sc-ivory-soft)]">{focusedPlanet.gift}</p></section>
+              <section className="rounded-xl border border-[rgba(217,182,111,.3)] bg-[rgba(217,182,111,.06)] p-4"><h4 className="mb-2 text-sm font-semibold text-[var(--sc-gold-bright)]">Potential tension</h4><p className="text-sm leading-6 text-[var(--sc-ivory-soft)]">{focusedPlanet.tension}</p></section>
+            </div>
+            <p className="mt-4 border-l-2 border-[var(--sc-gold)] pl-4 text-sm leading-7 text-[var(--sc-ivory)]"><strong>One thing to try: </strong>{focusedPlanet.action}</p>
           </div>
         </div>}
         {model.concentrations?.map(group => <article key={group.label} className="sc-panel p-4"><h2 className="font-semibold">{group.label}</h2><p className="mt-2 text-sm leading-6">{group.explanation}</p></article>)}
