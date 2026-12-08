@@ -352,13 +352,13 @@ export function buildClarityReadingModel(
       ) ?? freeTitle
     : freeTitle;
 
+  // An admitted chart must not silently replace the deeper editorial summary
+  // the current entitlement is allowed to show. Free never reads cached Plus prose.
+  const authoredDepthSummary = interpretationDepth
+    ? firstSupportedText(depth.summary, sectionText(depth.claritySummary))
+    : undefined;
   let summary = interpretationDepth
-    ? firstSupportedText(
-        depth.summary,
-        sectionText(depth.claritySummary),
-        profile.biography,
-        archetype.description,
-      ) ?? freeSummary
+    ? authoredDepthSummary ?? firstSupportedText(profile.biography, archetype.description) ?? freeSummary
     : freeSummary;
 
   const depthEvidence = Array.isArray(depth.evidence) ? depth.evidence as AnyRecord[] : [];
@@ -392,7 +392,7 @@ export function buildClarityReadingModel(
   const emotionalReading = planetaryReadings.find((row) => row.key === "moon");
   const connectionReading = planetaryReadings.find((row) => row.key === "venus") ?? planetaryReadings.find((row) => row.key === "mercury");
 
-  if (identityReading) {
+  if (identityReading && !authoredDepthSummary) {
     summary = `Your reading follows ${identityReading.title}${emotionalReading && emotionalReading.key !== identityReading.key ? ` alongside ${emotionalReading.title}` : ""}. Each placement below connects its planetary function, zodiac style, and supported life area to a practice you can test. These symbolic themes describe possibilities, not facts about your behavior.`;
   }
 
