@@ -96,6 +96,13 @@ jobs:
             tests/product-entitlement-contract.test.ts \
             tests/product-promise-coverage.test.ts \
             tests/plus-promise-human-design-contract.test.ts \
+            tests/human-design-core-reflection.test.ts \
+            tests/human-design-display-contract.test.ts \
+            tests/human-design-shape-normalization-contract.test.ts \
+            tests/human-design-trust.test.ts \
+            tests/human-design-progressive-disclosure-contract.test.ts \
+            tests/human-design-bodygraph-bundle-boundary.test.ts \
+            tests/profile-human-design-summary-contract.test.ts \
             tests/astrology-atlas.test.ts \
             tests/personal-astrology-atlas.test.ts \
             tests/system-registry-contract.test.ts \
