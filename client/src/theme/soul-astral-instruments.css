@@ -181,3 +181,23 @@ html[data-cosmic-motion="still"] .sco-pulse{opacity:0}
 .sco-number-atlas{margin-bottom:0}
 @media(prefers-reduced-motion:reduce){.sco-pair-stage *{animation:none!important;transition:none!important}}
 html[data-cosmic-motion="still"] .sco-pair-stage *{animation:none!important;transition:none!important}
+
+/* Omniverse wave 7–13: fixed-size artwork, explicit selection, no perpetual motion. */
+.sco-title{font:400 clamp(23px,4vw,34px)/1.2 Georgia,serif;color:#f5e7cd;margin:5px 0 0}
+.sco-tradition-select{max-height:230px;overflow-y:auto;overscroll-behavior:contain;padding:4px}
+.sco-tradition-select button{font-size:12px}
+.sco-crystal-crown{transform-origin:180px 180px;animation:sco-crown-reveal .8s ease-out both}
+@keyframes sco-crown-reveal{from{opacity:.15;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+.sco-fusion-art{position:absolute;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none}
+.sco-fusion-left,.sco-fusion-right{animation:sco-fusion-reveal .85s cubic-bezier(.22,1,.36,1) both}
+.sco-fusion-bridge{animation:sco-bridge 1s ease-out both}
+@keyframes sco-fusion-reveal{from{opacity:.15}to{opacity:.9}}
+@keyframes sco-bridge{from{opacity:0;stroke-dasharray:4 12}to{opacity:.85;stroke-dasharray:90 0}}
+.sco-planet-core{transform-origin:180px 180px;animation:sco-crown-reveal .6s ease-out both}
+.sco-planet-orbit{transform-origin:180px 180px;animation:sco-orbit-arrive 1s ease-out both}
+@keyframes sco-orbit-arrive{from{transform:rotate(-20deg)}to{transform:rotate(0)}}
+.sco-planet-stage [role=button]:focus-visible{outline:2px solid #ffe1a6;outline-offset:2px}
+.sco-planet-stage[data-motion=still] *{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){.sco-fusion-art *,.sco-crystal-crown,.sco-planet-stage *{animation:none!important;transition:none!important}}
+html[data-cosmic-motion="still"] .sco-fusion-art *,html[data-cosmic-motion="still"] .sco-crystal-crown,html[data-cosmic-motion="still"] .sco-planet-stage *{animation:none!important;transition:none!important}
+@media(max-width:430px){.sco-field{filter:none!important}.sco-facet-active>polygon{filter:none}.sca-wheel,.scs-art svg{filter:none}.sco-tradition-select{max-height:185px}}
