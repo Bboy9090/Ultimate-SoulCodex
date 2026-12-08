@@ -1,5 +1,5 @@
 import {CelestialMaterial} from "./CelestialMaterial";
-import {memo,useId} from "react";
+import {memo,useId,useState} from "react";
 import type {ChartPlacementReading} from "@/lib/chartPlacementReading";
 import OmniverseField from "./OmniverseField";
 
@@ -27,6 +27,7 @@ const Rings=memo(function Rings(){
  </g>;
 });
 export default function PersonalPlanetObservatory({readings,selected,onSelect}:{readings:readonly ChartPlacementReading[];selected:string;onSelect:(key:string)=>void}){
+ const [closeup,setCloseup]=useState(false);
  const rows=planetObservatoryRows(readings);
  const active=rows.find(r=>r.key===selected);
  const uid=useId().replace(/[^A-Za-z0-9_-]/g,"");
@@ -34,7 +35,7 @@ export default function PersonalPlanetObservatory({readings,selected,onSelect}:{
  return <div className="sco-personal-observatory" data-testid="personal-planet-observatory">
   <div className="sco-personal-sky sco-stage">
    <OmniverseField palette="evidence" pulseKey={active?.key??""}/>
-   <svg viewBox="0 0 320 320" role="img" aria-label="Decorative selection map of available personal placements; not natal longitudes" className="sco-personal-orbit">
+   <svg viewBox={closeup?"91 91 138 138":"0 0 320 320"} role="img" aria-label={closeup?"Decorative planetary surface close-up, not a scientific surface map":"Decorative selection map of available personal placements; not natal longitudes"} className="sco-personal-orbit">
     <defs><radialGradient id={uid}><stop stopColor={active?.color??"#b7a8d2"} stopOpacity=".75"/><stop offset=".48" stopColor="#374368"/><stop offset="1" stopColor="#121d32"/></radialGradient></defs>
     <Rings/>
     {rows.map(row=><g key={row.key} data-testid={"personal-orbit-node-"+row.key}>
@@ -52,9 +53,12 @@ export default function PersonalPlanetObservatory({readings,selected,onSelect}:{
     </g>
    </svg>
   </div>
+  <div className="sco-personal-side">
+  <div className="sco-view-toggle" role="group" aria-label="Planetary view"><button type="button" aria-pressed={!closeup} onClick={()=>setCloseup(false)}>Orbit view</button><button type="button" aria-pressed={closeup} onClick={()=>setCloseup(true)}>Surface view</button></div>
   <div className="sco-personal-controls" role="group" aria-label="Choose a personal planet">
    {rows.map(row=><button key={row.key} type="button" aria-pressed={active?.key===row.key} onClick={()=>onSelect(row.key)}><span aria-hidden="true" style={{color:row.color}}>{row.glyph}</span><span>{row.reading.title}</span></button>)}
   </div>
-  <p className="sca-footnote">Only available reading placements are shown. Orbital positions are interface navigation, not calculated birth longitudes.</p>
+  </div>
+  <p className="sca-footnote">Procedural surface artwork is illustrative, not a scientific map. Only available reading placements are shown. Orbital positions are interface navigation, not calculated birth longitudes.</p>
  </div>;
 }
