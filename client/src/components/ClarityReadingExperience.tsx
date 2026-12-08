@@ -174,6 +174,8 @@ export default function ClarityReadingExperience({ profileId, profileName, model
   const deeperInterpretationUnlocked = tierAllowsCapability(tier, "interpretation_depth");
   const [depth, setDepth] = useState<ReadingDepth>("standard");
   const [systemsOpen, setSystemsOpen] = useState(false);
+  const [selectedPlanetKey, setSelectedPlanetKey] = useState<string | null>(null);
+  const focusedPlanet = model.planetaryReadings?.find(reading => reading.key === selectedPlanetKey) ?? model.planetaryReadings?.[0];
   const systemsId = useId();
   const effectiveDepth: ReadingDepth = depth === "deep" && !deeperInterpretationUnlocked ? "standard" : depth;
   const [fits, setFits] = useState<FitMap>(() => {
@@ -271,6 +273,22 @@ export default function ClarityReadingExperience({ profileId, profileName, model
           <Link href={getProfilePath(profileId)} className="sc-button-secondary inline-flex min-h-11">Open this profile's full charts and evidence</Link>
         {Boolean(model.planetaryReadings?.length) && <section className="mt-4 grid gap-4 sm:grid-cols-2" aria-label="Your planetary placement readings">
         <p className="sm:col-span-2 text-sm leading-6 text-[var(--sc-stone)]">Read shared sign and house themes together, then explore how each planet expresses a different function. These are symbolic reflections, not measured personality traits.</p>
+        {focusedPlanet && <div className="sm:col-span-2 rounded-2xl border border-[var(--sc-line-gold)] bg-[linear-gradient(135deg,rgba(34,48,66,.95),rgba(26,24,41,.96))] p-4 sm:p-6" data-testid="planetary-reading-focus">
+          <p className="sc-eyebrow mb-3">Explore an admitted placement</p>
+          <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Choose a personal planet">
+            {model.planetaryReadings?.map(reading => <button type="button" key={reading.key} aria-pressed={focusedPlanet.key === reading.key}
+              onClick={() => setSelectedPlanetKey(reading.key)}
+              className={`min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sc-gold)] ${focusedPlanet.key === reading.key ? "border-[var(--sc-gold)] bg-[rgba(217,182,111,.16)] text-[var(--sc-gold-bright)]" : "border-[var(--sc-line)] text-[var(--sc-ivory-soft)]"}`}>
+              {reading.title}
+            </button>)}
+          </div>
+          <div aria-live="polite" aria-atomic="true" data-testid="planetary-focus-result">
+            <p className="text-xs font-semibold text-[var(--sc-gold-bright)]">{focusedPlanet.evidence}</p>
+            <h3 className="mt-2 font-serif text-2xl text-[var(--sc-ivory)]">{focusedPlanet.title}</h3>
+            <p className="mt-3 text-sm leading-7 text-[var(--sc-ivory-soft)]">{focusedPlanet.meaning}</p>
+            <p className="mt-3 text-sm leading-7 text-[var(--sc-ivory)]"><strong>One thing to try: </strong>{focusedPlanet.action}</p>
+          </div>
+        </div>}
         {model.concentrations?.map(group => <article key={group.label} className="sc-panel p-4"><h2 className="font-semibold">{group.label}</h2><p className="mt-2 text-sm leading-6">{group.explanation}</p></article>)}
         {model.planetaryReadings?.map((reading) => <article key={reading.key} className="sc-panel p-5">
           <p className="sc-eyebrow">{reading.evidence}</p><h2 className="mt-3 font-serif text-2xl">{reading.title}</h2>
