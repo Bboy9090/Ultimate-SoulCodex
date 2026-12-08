@@ -231,3 +231,13 @@ html[data-cosmic-motion="still"] .sco-fusion-art *,html[data-cosmic-motion="stil
  .scj-header.scd-editorial-heading{background:#fff;color:#111;border:2px solid #111}
  .scj-header.scd-editorial-heading .scj-mode button{border:2px solid #111}
 }
+
+/* Friend-switch transition: only the newly selected preview animates.
+   React remounts the consent-fetched preview by friend id; stale data never crossfades. */
+.sco-orbit-preview{animation:sco-preview-enter .28s cubic-bezier(.22,1,.36,1) both}
+@keyframes sco-preview-enter{from{opacity:.65;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.sco-orbit-preview{animation:none!important}}
+html[data-cosmic-motion="still"] .sco-orbit-preview{animation:none!important}
+.sco-friend-step button{min-width:0}
+.sco-friend-step span{white-space:nowrap}
+@media(max-width:380px){.sco-friend-step button{font-size:12px;padding:8px}}
