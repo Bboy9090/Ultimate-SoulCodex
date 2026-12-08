@@ -95,6 +95,13 @@ export default function SoulOrbit({ friends }: { friends: SoulCircleFriend[] }) 
   const currentPage = Math.max(0, Math.min(page, pageCount - 1));
   const visible = friends.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
   const selected = visible.find(row => row.id === selectedId);
+  const selectedIndex = friends.findIndex(row => row.id === selectedId);
+  const selectAdjacentFriend = (direction: -1 | 1) => {
+    const nextIndex = selectedIndex + direction;
+    if (selectedIndex < 0 || nextIndex < 0 || nextIndex >= friends.length) return;
+    setPage(Math.floor(nextIndex / PAGE_SIZE));
+    setSelectedId(friends[nextIndex].id);
+  };
   if (!friends.length) return null;
   return <section className="sc-panel p-4" aria-label="Soul Orbit" data-testid="circle-orbit">
     <p className="sc-eyebrow">Soul Orbit</p>
@@ -122,6 +129,11 @@ export default function SoulOrbit({ friends }: { friends: SoulCircleFriend[] }) 
         </button>;
       })}
     </div>
+    {selectedIndex >= 0 && friends.length > 1 && <nav className="sco-friend-step mt-3 flex items-center justify-between gap-2" aria-label="Switch between friends" data-testid="circle-friend-stepper">
+      <button type="button" className="sc-button-secondary min-h-11" disabled={selectedIndex === 0} onClick={() => selectAdjacentFriend(-1)}>Previous friend</button>
+      <span className="text-xs text-[var(--sc-stone)]" aria-live="polite">{selectedIndex + 1} of {friends.length}</span>
+      <button type="button" className="sc-button-secondary min-h-11" disabled={selectedIndex === friends.length - 1} onClick={() => selectAdjacentFriend(1)}>Next friend</button>
+    </nav>}
     {pageCount > 1 && <nav className="flex items-center justify-between gap-2" aria-label="Orbit pages">
       <button type="button" disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); setSelectedId(null); }} className="sc-button-secondary min-h-11">Previous</button>
       <span className="text-xs">{currentPage + 1} / {pageCount}</span>
