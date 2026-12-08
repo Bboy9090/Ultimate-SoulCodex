@@ -8,6 +8,7 @@ import {
   hasCompleteMinuteRangeEvidence,
 } from "@soulcodex/core";
 import { SOUL_CODEX_PRODUCTION_SYSTEM_REGISTRY } from "@shared/system-registry";
+import { calculateMajorAspects, LEGACY_COMPAT_MAJOR_ASPECT_POLICY_V1, type VerifiedLongitudePlacement } from "../../../shared/major-aspect-engine";
 import { humanDesignChannelLabel, humanDesignDefinedChannels, normalizeHumanDesignCenters } from "./humanDesignDisplay";
 import { getSynthesisPlacement, getVerifiedPlacement } from "./placementVerification";
 import { hasGovernedMidheaven } from "./governedMidheaven";
@@ -412,22 +413,34 @@ export function buildUltimateCodexSynthesis(
     });
   }
 
-  const aspects = Array.isArray(astrology?.aspects)
-    ? astrology.aspects
-        .filter((row: AnyRecord) =>
-          typeof row?.planet1 === "string" &&
-          typeof row?.planet2 === "string" &&
-          typeof row?.aspect === "string" &&
-          finiteNumber(row?.orb) !== null &&
-          row?.policyId === "ASTRO-ASPECT-MAJOR-v1"
-        )
-        .map((row: AnyRecord) => ({
-          planet1: String(row.planet1),
-          planet2: String(row.planet2),
-          aspect: String(row.aspect).toLowerCase(),
-          orb: Number(row.orb),
-        }))
-    : [];
+  // A policy label alone cannot establish an aspect. Recheck persisted rows
+  // against the same approved geometry engine used by the server.
+  const aspectInputs: VerifiedLongitudePlacement[] = [];
+  for (const p of placements) {
+    if (p.evidenceState !== "verified" || p.longitude === null ||
+        !validSign(p.sign) || Object.keys(SIGN_META)[Math.floor(p.longitude / 30)] !== p.sign) continue;
+    aspectInputs.push({body: PLANET_LABELS[p.key as typeof PLANETS[number]] as VerifiedLongitudePlacement["body"], longitudeDegrees:p.longitude, verificationStatus:"verified"});
+  }
+  const chironPoint = supportingPoints.find(p => p.key === "chiron");
+  if (chironPoint && chironPoint.longitude !== null &&
+      Object.keys(SIGN_META)[Math.floor(chironPoint.longitude / 30)] === chironPoint.sign) {
+    aspectInputs.push({body:"Chiron",longitudeDegrees:chironPoint.longitude,verificationStatus:"verified"});
+  }
+  const expectedAspects = calculateMajorAspects(aspectInputs);
+  const storedAspects: AnyRecord[] = Array.isArray(astrology?.aspects) ? astrology.aspects : [];
+  const aspects = expectedAspects.flatMap(expected => {
+    const a = expected.bodyA.toLowerCase(), b = expected.bodyB.toLowerCase();
+    const matching = storedAspects.filter(row => {
+      if (row?.policyId !== LEGACY_COMPAT_MAJOR_ASPECT_POLICY_V1.policyId ||
+          typeof row.planet1 !== "string" || typeof row.planet2 !== "string" || typeof row.aspect !== "string") return false;
+      const first = row.planet1.toLowerCase(), second = row.planet2.toLowerCase();
+      const orb = finiteNumber(row.orb);
+      return ((first === a && second === b) || (first === b && second === a)) &&
+        row.aspect.toLowerCase() === expected.aspect && orb !== null && orb >= 0 &&
+        Math.abs(orb - expected.orbDegrees) <= 0.000001;
+    });
+    return matching.length ? [{planet1:a,planet2:b,aspect:expected.aspect,orb:expected.orbDegrees}] : [];
+  });
 
   const elementCounts = new Map<string, number>();
   const modalityCounts = new Map<string, number>();
@@ -796,7 +809,7 @@ export function buildUltimateCodexSynthesis(
     },
     {
       system: "Major aspects",
-      status: placements.length === 10 ? "governed from verified longitudes" : "partial / unresolved",
+      status: aspectInputs.filter(row => row.body !== "Chiron").length === 10 && aspects.length === expectedAspects.length ? "governed from verified longitudes" : "partial / unresolved",
       detail: `${aspects.length} governed major aspect(s) · ${hardAspects.length} square/opposition tension aspect(s)`,
     },
     {
