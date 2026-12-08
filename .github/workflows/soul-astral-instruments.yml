@@ -4,6 +4,9 @@ on:
     paths:
       - "client/src/components/SoulAtlasInstruments.tsx"
       - "client/src/lib/soulCrystalGeometry.ts"
+      - "client/src/lib/soulCrystalWebGL.ts"
+      - "client/src/components/SoulCrystalWebGLCanvas.tsx"
+      - "tests/soul-crystal-webgl.test.ts"
       - "client/src/lib/connectionCrystalModel.ts"
       - "client/src/components/ConnectionCrystalScene.tsx"
       - "client/src/components/OmniverseField.tsx"
