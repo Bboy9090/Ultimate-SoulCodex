@@ -2,7 +2,7 @@
  * Sidereal offsets must be independently supplied for the same epoch and coordinate convention.
  * Chinese calendar candidate: Intl/ICU calendar, entered civil date, no birth-time conversion.
  */
-const mod=(x:number,n:number)=>((x%n)+n)%n;
+const mod=(x:number,n:number)=>{const value=x%n;return value<0?value+n:value;};
 export const NAKSHATRA_NAMES=["Ashwini","Bharani","Krittika","Rohini","Mrigashira","Ardra","Punarvasu","Pushya","Ashlesha","Magha","Purva Phalguni","Uttara Phalguni","Hasta","Chitra","Swati","Vishakha","Anuradha","Jyeshtha","Mula","Purva Ashadha","Uttara Ashadha","Shravana","Dhanishta","Shatabhisha","Purva Bhadrapada","Uttara Bhadrapada","Revati"] as const;
 const SIGNS=["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"] as const;
 export function siderealGeometryCandidate(tropical:number,offset:number){
