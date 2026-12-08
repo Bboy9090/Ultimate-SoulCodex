@@ -98,6 +98,7 @@ jobs:
             tests/plus-promise-human-design-contract.test.ts \
             tests/human-design-core-reflection.test.ts \
             tests/omniverse-numerology-parity.test.ts \
+            tests/omniverse-traditions-candidate.test.ts \
             server/__tests__/numerology-core-contract.test.ts \
             tests/human-design-display-contract.test.ts \
             tests/human-design-shape-normalization-contract.test.ts \
