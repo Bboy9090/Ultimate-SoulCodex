@@ -205,3 +205,54 @@ test("expanded tradition atlas supports actual transformations, date arithmetic 
  await hex.screenshot({path:"artifacts/soul-astral/"+info.project.name+"-hexagram-observatory.png",animations:"disabled"});
  expect(errors).toEqual([]);
 });
+
+test("Four Pillars workbench renders engine outputs, explicit clock choices and withheld boundaries",async({page},info)=>{
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.setContent('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#07060b;color:#f5efe6;font-family:system-ui"><div id="candidate-root"></div></body></html>');
+ await page.addStyleTag({path:"client/src/theme/soul-astral-instruments.css"});
+ await page.addScriptTag({path:process.env.SOUL_ASTRAL_BUNDLE});
+ const workbench=page.getByTestId("four-pillars-workbench");
+ const atlas=workbench.getByTestId("four-pillars-observatory");
+ const cases=workbench.getByRole("group",{name:"Four Pillars reference case"});
+ const clocks=workbench.getByRole("group",{name:"Four Pillars clock"});
+ const rollovers=workbench.getByRole("group",{name:"Four Pillars rollover"});
+ for(const [key,value] of [["year","己卯"],["month","丁丑"],["day","甲子"],["hour","庚午"]]){
+  await expect(atlas.getByTestId("pillar-"+key)).toContainText(value);
+ }
+ await expect(atlas.getByTestId("pillar-day-master")).toHaveText("Jia · Yang Wood");
+ const counts=atlas.getByTestId("pillar-element-counts");
+ await expect(counts).toBeVisible();
+ expect(await counts.locator(".sco-element-count strong").allTextContents()).toEqual(["2","2","2","1","1"]);
+ await atlas.getByTestId("pillar-hour").focus();
+ await page.keyboard.press("Enter");
+ await expect(atlas.getByTestId("pillar-hour")).toHaveAttribute("aria-pressed","true");
+ await expect(atlas.getByRole("heading",{name:"庚午 · Geng–Wu"})).toBeVisible();
+ await cases.getByRole("button",{name:/Li Chun/}).click();
+ await expect(atlas.getByTestId("pillar-year")).toContainText("Unresolved");
+ await expect(atlas.getByTestId("pillar-month")).toContainText("Unresolved");
+ await expect(atlas.getByTestId("pillar-day")).toContainText("戊戌");
+ await expect(atlas.getByTestId("pillar-counts-unresolved")).toBeVisible();
+ await expect(counts).toHaveCount(0);
+ await cases.getByRole("button",{name:/late Zi hour/}).click();
+ await expect(atlas.getByTestId("pillar-day")).toContainText("甲子");
+ await rollovers.getByRole("button",{name:"zi-hour",exact:true}).click();
+ await expect(atlas.getByTestId("pillar-day")).toContainText("乙丑");
+ await expect(atlas.getByTestId("pillar-hour")).toContainText("丙子");
+ await rollovers.getByRole("button",{name:"midnight",exact:true}).click();
+ await cases.getByRole("button",{name:/New York clock change/}).click();
+ await expect(atlas.getByTestId("pillar-hour")).toContainText("Yin");
+ await clocks.getByRole("button",{name:"apparent-solar",exact:true}).click();
+ await expect(atlas.getByTestId("pillar-hour")).toContainText("Chou");
+ await atlas.getByText("Calculation conventions and limitations",{exact:true}).click();
+ await expect(atlas.getByText("BAZI-APPARENT-SOLAR-JIE-CANDIDATE-v1",{exact:true})).toBeVisible();
+ await expect(atlas.getByText(/Apparent local time:/)).toBeVisible();
+ await page.emulateMedia({reducedMotion:"reduce"});
+ expect(await atlas.getByTestId("omniverse-selection-pulse").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
+ for(const width of [320,390,768]){
+  await page.setViewportSize({width,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
+ mkdirSync("artifacts/soul-astral",{recursive:true});
+ await atlas.screenshot({path:"artifacts/soul-astral/"+info.project.name+"-four-pillars.png",animations:"disabled"});
+ expect(errors).toEqual([]);
+});
