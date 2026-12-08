@@ -643,6 +643,21 @@ export function buildClarityReadingModel(
     if (lifePathTheme) briefParts.push(`Consider how to put ${lifePathTheme.drive} to work without ${lifePathTheme.risk}.`);
     if (primaryStyle) briefParts.push(`A possible strength is ${primaryStyle.gift}; the tradeoff is that ${primaryStyle.tension}.`);
   }
+  // Name-derived bridges are opt-in by the existing access contract and
+  // require both separately calculated number results plus a matching sign.
+  // Do not turn a numerical difference alone into a psychological conflict.
+  const nameBridges: { signs: AtlasSign[]; expressions: number[]; urges: number[]; reflection: string; action: string; counterexample: string }[] = [
+    { signs: ["Aries","Leo"], expressions: [1,8], urges: [2,6], reflection: "Leadership and reciprocity are different jobs: taking responsibility for a decision does not require taking responsibility for everyone else's response.", action: "For one shared decision, name the part you own, invite the other person's preference, and agree on who will do what.", counterexample: "If initiative and mutual care already coexist in the situation, do not manufacture a conflict." },
+    { signs: ["Taurus","Capricorn"], expressions: [3,5], urges: [1,5], reflection: "Dependability, creative movement and autonomy can coexist when a commitment has a clear boundary and room for a reversible experiment.", action: "Keep one promised outcome fixed while testing a different method; review whether it actually helps.", counterexample: "If the existing method is reliable and you do not want a change, there is no need to force novelty." },
+    { signs: ["Virgo","Cancer"], expressions: [6,9,33], urges: [2,6], reflection: "Practical care and reciprocity suggest a useful question: is the help actually requested, and are both people able to state their limits?", action: "Ask what support is wanted, state what you can provide, and let the other person decide whether that meets their need.", counterexample: "A recent example of requested, sustainable help is evidence against assuming that care has become overextension." },
+  ];
+  if(expression&&soulUrge){
+    for(const rule of nameBridges){
+      const matched=admittedAstrology.find(row=>rule.signs.includes(row.value as AtlasSign));
+      if(!matched||!rule.expressions.includes(expression)||!rule.urges.includes(soulUrge))continue;
+      diamondConnections.push({kind:"decision reflection",signalIds:[matched.id,"expression","soul-urge"],reflection:rule.reflection,action:rule.action,counterexample:rule.counterexample});
+    }
+  }
   // The authority signal has already passed the existing admission gate.
   // Combine its decision theme with a specific admitted context, not a type guess.
   const decisionBridges: { authority: string; signs: AtlasSign[]; numbers: number[]; reflection: string; action: string }[] = [
