@@ -1,9 +1,8 @@
 import { apiFetch } from "./queryClient";
 import { ATLAS_SIGNS, type AtlasSign } from "./astrologyAtlas";
 import type { SharedChartPlacement } from "./friendChartCompatibility";
-import { personalAtlasPlacements } from "./personalAstrologyAtlas";
+import { personalAtlasOverview } from "./personalAstrologyAtlas";
 import { CONNECTION_PLACEMENT_KEYS, type ConnectionPlacementKey } from "./connectionRepository";
-import { getVerifiedPlacement } from "./placementVerification";
 
 /**
  * Client for Soul Circle (server: server/routes/soul-circle.ts, docs/SOUL_CIRCLE.md).
@@ -258,16 +257,10 @@ export function circleSharedPlacements(chart: SoulCircleChart | null | undefined
   if (moons.length === 1) return [...rows, moons[0]];
   return sign ? [...rows, {key:"moon",sign}] : rows;
 }
+/** Only the viewer's own verified signs; a missing house is not a missing sign.
+ * This does not change the fields a friend may share. */
 export function circleViewerPlacements(astrology: any): SharedChartPlacement[] {
-  const rows: SharedChartPlacement[] = personalAtlasPlacements(astrology ?? {})
-    .filter(row => row.kind !== "angle" && row.house)
-    .map(({key,sign,house}) => ({key,sign,house}));
-  const nested=getVerifiedPlacement(astrology?.planets?.moon), root=getVerifiedPlacement(astrology?.moon);
-  const moons=rows.filter(row=>row.key==="moon");
-  const others=rows.filter(row=>row.key!=="moon");
-  if(nested&&root&&nested.sign!==root.sign)return others;
-  const sign=(nested??root)?.sign;
-  if(!sign||!SIGN_SET.has(sign))return others;
-  if(moons.length===1&&moons[0].sign===sign)return rows;
-  return [...others,{key:"moon",sign:sign as AtlasSign}];
+  return personalAtlasOverview(astrology ?? {})
+    .filter(row => row.kind !== "angle" && row.evidenceState === "verified")
+    .map(({key,sign,house}) => ({key,sign,...(house === undefined ? {} : {house})}));
 }
