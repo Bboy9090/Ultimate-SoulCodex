@@ -361,3 +361,67 @@ test("paired crystal presentation stays categorical and drops narrowed compariso
  await scene.screenshot({path:"artifacts/soul-astral/"+info.project.name+"-connection-crystals.png",animations:"disabled"});
  expect(errors).toEqual([]);
 });
+
+test("optional WebGL crystal draws real pixels or explicitly restores SVG on unavailable context",async({page},info)=>{
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.setContent('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#07060b;color:#f5efe6;font-family:system-ui"><div id="candidate-root"></div></body></html>');
+ await page.addStyleTag({path:"client/src/theme/soul-astral-instruments.css"});
+ await page.addScriptTag({path:process.env.SOUL_ASTRAL_BUNDLE});
+ const sig=page.getByTestId("soul-signature"),status=sig.getByTestId("crystal-render-status"),mesh=sig.getByTestId("soul-crystal-mesh"),canvas=sig.getByTestId("soul-crystal-webgl");
+ await expect(status).toHaveText("SVG artwork active");
+ await expect(canvas).toHaveCount(0);
+ const supported=await page.evaluate(()=>{try{return !!document.createElement("canvas").getContext("webgl")}catch{return false}});
+ await sig.getByRole("button",{name:"WebGL preview",exact:true}).click();
+ if(info.project.name==="chromium-desktop")expect(supported,"Chromium software WebGL fixture must be available").toBe(true);
+ if(supported){
+  await expect(status).toContainText("WebGL preview active");
+  await expect(mesh).toBeHidden();
+  await expect(canvas).toBeVisible();
+  const read=()=>canvas.evaluate(c=>{
+   const gl=c.getContext("webgl");
+   if(!gl)throw Error("Missing actual rendering context");
+   const pixels=new Uint8Array(c.width*c.height*4);
+   gl.readPixels(0,0,c.width,c.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+   let hash=2166136261,visible=0;
+   for(let i=0;i<pixels.length;i++){hash=Math.imul(hash^pixels[i],16777619);if(i%4===3&&pixels[i]>0)visible++;}
+   return {hash,visible,error:gl.getError(),width:c.width,height:c.height};
+  });
+  const first=await read();
+  expect(first.error).toBe(0);expect(first.visible).toBeGreaterThan(1000);expect(first.width).toBe(540);expect(first.height).toBe(540);
+  await sig.getByRole("button",{name:"Quarter",exact:true}).click();
+  const second=await read();expect(second.error).toBe(0);expect(second.visible).toBeGreaterThan(1000);expect(second.hash).not.toBe(first.hash);
+  await page.getByRole("button",{name:"Fixture change sign"}).click();
+  const third=await read();expect(third.error).toBe(0);expect(third.hash).not.toBe(second.hash);
+  mkdirSync("artifacts/soul-astral",{recursive:true});
+  await sig.screenshot({path:"artifacts/soul-astral/"+info.project.name+"-webgl-crystal.png",animations:"disabled"});
+  const lost=await canvas.evaluate(c=>{const ext=c.getContext("webgl")?.getExtension("WEBGL_lose_context");if(!ext)return false;ext.loseContext();return true});
+  if(info.project.name==="chromium-desktop")expect(lost,"Chromium context loss test must execute").toBe(true);
+  if(lost){await expect(status).toContainText("WebGL context lost");await expect(mesh).toBeVisible();await expect(canvas).toBeHidden();}
+ }else{
+  await expect(status).toContainText("WebGL unavailable");
+  await expect(mesh).toBeVisible();
+  await expect(canvas).toBeHidden();
+ }
+ await sig.getByRole("button",{name:"SVG artwork",exact:true}).click();
+ await expect(status).toHaveText("SVG artwork active");
+ await expect(canvas).toHaveCount(0);
+ await expect(mesh).toBeVisible();
+ expect(errors).toEqual([]);
+});
+
+test("forced unavailable WebGL context never conceals the working SVG",async({page})=>{
+ await page.setContent('<html><body><div id="candidate-root"></div></body></html>');
+ await page.evaluate(()=>{
+  const original=HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext=function(type,...args){return type==="webgl"?null:original.call(this,type,...args)};
+ });
+ await page.addStyleTag({path:"client/src/theme/soul-astral-instruments.css"});
+ await page.addScriptTag({path:process.env.SOUL_ASTRAL_BUNDLE});
+ const sig=page.getByTestId("soul-signature");
+ await sig.getByRole("button",{name:"WebGL preview",exact:true}).click();
+ await expect(sig.getByTestId("crystal-render-status")).toHaveText("WebGL unavailable; SVG artwork restored");
+ await expect(sig.getByTestId("soul-crystal-mesh")).toBeVisible();
+ await expect(sig.getByTestId("soul-crystal-webgl")).toBeHidden();
+ await sig.getByRole("button",{name:"Reverse",exact:true}).click();
+ await expect(sig.getByTestId("soul-crystal-mesh")).toHaveAttribute("data-view","reverse");
+});
