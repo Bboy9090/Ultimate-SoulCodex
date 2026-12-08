@@ -201,3 +201,33 @@ html[data-cosmic-motion="still"] .sco-pair-stage *{animation:none!important;tran
 @media(prefers-reduced-motion:reduce){.sco-fusion-art *,.sco-crystal-crown,.sco-planet-stage *{animation:none!important;transition:none!important}}
 html[data-cosmic-motion="still"] .sco-fusion-art *,html[data-cosmic-motion="still"] .sco-crystal-crown,html[data-cosmic-motion="still"] .sco-planet-stage *{animation:none!important;transition:none!important}
 @media(max-width:430px){.sco-field{filter:none!important}.sco-facet-active>polygon{filter:none}.sca-wheel,.scs-art svg{filter:none}.sco-tradition-select{max-height:185px}}
+
+/* Diamond Reading folio: deliberate editorial contrast to the cosmic atlas.
+   Visual only; never changes readings, evidence, access, or selected chapter. */
+.scj-header.scd-editorial-heading{
+  position:relative;overflow:hidden;isolation:isolate;
+  border:1px solid #baa17e;border-radius:24px;
+  background:linear-gradient(130deg,#f4eee5 0%,#e9e5de 64%,#e5e1d9 100%);
+  color:#1c2c3a;box-shadow:0 15px 34px #0003;
+}
+.scj-header.scd-editorial-heading::before{
+  content:"";position:absolute;inset:0 auto 0 0;width:5px;
+  background:linear-gradient(#977247,#25475b,#977247);pointer-events:none;
+}
+.scj-header.scd-editorial-heading .sca-eyebrow{color:#68502d}
+.scj-header.scd-editorial-heading h2{color:#1b3040;letter-spacing:-.04em;max-width:20ch}
+.scj-header.scd-editorial-heading p:not(.sca-eyebrow){color:#34495b;max-width:62ch}
+.scj-header.scd-editorial-heading .scj-mode button{
+  color:#233548;background:#efe8dd;border-color:#a28c6e;min-height:44px;
+}
+.scj-header.scd-editorial-heading .scj-mode button[aria-pressed="true"]{
+  color:#faf6ed;background:#284359;border-color:#284359;
+  box-shadow:0 3px 10px #243d4e20;
+}
+.scj-header.scd-editorial-heading .scj-mode button:focus-visible{
+  outline:3px solid #235f80;outline-offset:3px;
+}
+@media(prefers-contrast:more){
+ .scj-header.scd-editorial-heading{background:#fff;color:#111;border:2px solid #111}
+ .scj-header.scd-editorial-heading .scj-mode button{border:2px solid #111}
+}
