@@ -1,4 +1,5 @@
 import React,{useState} from "react";
+import OmniverseField from "./OmniverseField";
 import {CirclePairArt} from "./SoulCircleVisualCandidate";
 import {Moon,MessageCircle,Heart,Sparkles,ShieldCheck} from "lucide-react";
 import AureonAvatar from "./AureonAvatar";
@@ -16,7 +17,8 @@ export function RelationshipLens({matches,mode}:{matches:readonly ChartPlacement
  return <section className="scr-lens" aria-label="Explore your connection" data-testid="circle-relationship-lens">
   <header className="scr-lens-header"><p className="sca-eyebrow">Connection observatory</p><h3>Two perspectives. One conversation.</h3><p>Explore a supported theme individually. These are symbolic prompts, not knowledge of what either person thinks.</p></header>
   <div className="scr-lens-tabs" role="group" aria-label="Connection themes">{available.map(m=>{const item=labels[m.key];return <button type="button" key={m.key} aria-pressed={active.key===m.key} onClick={()=>setKey(m.key)}><item.Icon size={18} aria-hidden="true"/>{item.name}</button>})}</div>
-  <div className="scr-pair" role="group" aria-label="Selected shared placement">
+  <div className="scr-pair sco-pair-stage" role="group" aria-label="Selected shared placement">
+   <OmniverseField palette="connection" pulseKey={active.key}/>
    <CirclePairArt/>
    <div className="scr-pair-values"><div><span>You</span><strong>{active.yours.sign}</strong></div><span className="scr-theme-glyph"><Icon size={22} aria-hidden="true"/></span><div><span>Them</span><strong>{active.theirs.sign}</strong></div></div>
    <p className="sca-footnote">{story.basis[0].label} · shared sign comparison, not an aspect diagram.</p>
