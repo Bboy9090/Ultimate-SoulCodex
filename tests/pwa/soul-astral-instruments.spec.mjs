@@ -99,8 +99,10 @@ test("Omniverse number atlas preserves access, master numbers and finite accessi
  await expect(atlas.getByTestId("numerology-reduction")).toHaveCount(0);
  const calendar=page.getByRole("region",{name:"Explore calendar numerology cycle"}).filter({hasText:"2027"});
  await expect(calendar.getByText("Personal Month 22",{exact:true})).toBeVisible();
- await calendar.getByTestId("cycle-node-2").click();
- await expect(calendar.getByText("Personal Month 33",{exact:true})).toBeVisible();
+ const secondCalendar=page.getByRole("region",{name:"Explore calendar numerology cycle"}).filter({hasText:"2028"});
+ await expect(secondCalendar.getByText("Personal Month 33",{exact:true})).toBeVisible();
+ await secondCalendar.getByTestId("cycle-node-1").click();
+ await expect(secondCalendar.getByText("Personal Month 5",{exact:true})).toBeVisible();
  await page.emulateMedia({reducedMotion:"reduce"});
  expect(await pulse.evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
  await page.emulateMedia({reducedMotion:"no-preference"});
