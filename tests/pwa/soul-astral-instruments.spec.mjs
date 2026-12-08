@@ -116,3 +116,40 @@ test("Omniverse number atlas preserves access, master numbers and finite accessi
  await atlas.screenshot({path:"artifacts/soul-astral/"+info.project.name+"-omniverse-number-atlas.png",animations:"disabled"});
  expect(errors).toEqual([]);
 });
+
+test("tradition exploration is interactive, clearly educational, and responsive",async({page},info)=>{
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.setContent('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#07060b;color:#f5efe6;font-family:system-ui"><div id="candidate-root"></div></body></html>');
+ await page.addStyleTag({path:"client/src/theme/soul-astral-instruments.css"});
+ await page.addScriptTag({path:process.env.SOUL_ASTRAL_BUNDLE});
+ const observer=page.getByTestId("omniverse-traditions");
+ await expect(observer.getByRole("heading",{name:"Ashwini"})).toBeVisible();
+ await observer.getByRole("button",{name:"27 Revati"}).click();
+ await expect(observer.getByRole("heading",{name:"Revati"})).toBeVisible();
+ await observer.getByRole("button",{name:"Chinese calendar",exact:true}).click();
+ await expect(observer.getByRole("heading",{name:"Fire Horse"})).toBeVisible();
+ await observer.getByRole("button",{name:"2026-02-16"}).click();
+ await expect(observer.getByRole("heading",{name:"Wood Snake"})).toBeVisible();
+ await observer.getByRole("button",{name:"I Ching",exact:true}).click();
+ await observer.getByRole("button",{name:"Kan · Water"}).click();
+ await expect(observer.getByRole("heading",{name:"Kan · Water"})).toBeVisible();
+ await observer.getByRole("button",{name:"Gene Keys",exact:true}).click();
+ await expect(observer.getByText("Personal sequences remain unavailable.",{exact:false})).toBeVisible();
+ const sig=page.getByTestId("soul-signature");
+ await expect(sig.getByTestId("signature-cut-sun")).toHaveAttribute("data-cut","1");
+ await expect(sig.getByTestId("signature-cut-moon")).toHaveCount(0);
+ await page.getByRole("button",{name:"Fixture change sign"}).click();
+ await expect(sig.getByTestId("signature-cut-sun")).toHaveAttribute("data-cut","0");
+ await page.getByRole("button",{name:"Fixture duplicate sign"}).click();
+ await expect(sig.getByTestId("signature-cut-sun")).toHaveCount(0);
+ await observer.getByRole("button",{name:"Vedic sky"}).click();
+ await page.emulateMedia({reducedMotion:"reduce"});
+ expect(await observer.getByTestId("omniverse-selection-pulse").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
+ for(const width of [320,390,768]){
+  await page.setViewportSize({width,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
+ mkdirSync("artifacts/soul-astral",{recursive:true});
+ await observer.screenshot({path:"artifacts/soul-astral/"+info.project.name+"-traditions.png",animations:"disabled"});
+ expect(errors).toEqual([]);
+});
