@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "framer-motion";
+import OmniverseField from "./OmniverseField";
 import { Link } from "wouter";
 
 const PLANETS = [
@@ -25,6 +26,9 @@ export default function InteractivePlanetaryPreview() {
   const reducedMotion = useReducedMotion();
   const [selectedKey, setSelectedKey] = useState<PlanetKey>("sun");
   const selected = PLANETS.find((planet) => planet.key === selectedKey) ?? PLANETS[0];
+  const selectedIndex = PLANETS.indexOf(selected);
+  const colors = ["#f4bd72","#d9e5fa","#a9c6c2","#edb5cc","#e69383","#e1bd97","#dacb9e","#83cbd6","#819ce8","#b4a0d1"];
+  const color = colors[selectedIndex];
 
   return (
     <section
@@ -41,21 +45,18 @@ export default function InteractivePlanetaryPreview() {
       </p>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,480px)_1fr] lg:items-center">
-        <div className="mx-auto aspect-square w-full max-w-[480px]">
+        <div className="mx-auto aspect-square w-full max-w-[480px] sco-stage sco-planet-stage" data-motion={reducedMotion?"still":"system"}>
+          <OmniverseField palette="evidence" pulseKey={selectedKey}/>
           <svg viewBox="0 0 360 360" className="h-full w-full" role="img" aria-label="Decorative ring of ten selectable planetary symbols">
             <circle cx="180" cy="180" r="147" fill="none" stroke="rgba(217,182,111,.23)" />
             <circle cx="180" cy="180" r="104" fill="none" stroke="rgba(154,116,220,.17)" strokeDasharray="4 8" />
             <circle cx="180" cy="180" r="58" fill="rgba(217,182,111,.045)" stroke="rgba(217,182,111,.14)" />
-            <motion.g
-              aria-hidden="true"
-              style={{ transformOrigin: "180px 180px" }}
-              animate={reducedMotion ? undefined : { rotate: [0, 360] }}
-              transition={reducedMotion ? undefined : { duration: 95, repeat: Infinity, ease: "linear" }}
-            >
-              <circle cx="180" cy="33" r="2" fill="rgba(114,216,197,.8)" />
-              <circle cx="327" cy="180" r="2" fill="rgba(217,182,111,.8)" />
-              <circle cx="180" cy="327" r="2" fill="rgba(154,116,220,.8)" />
-            </motion.g>
+            <g aria-hidden="true" className="sco-planet-orbit" key={selectedKey}>
+              <circle cx="180" cy="33" r="2" fill="#9de3d2"/>
+              <circle cx="327" cy="180" r="2" fill="#efd08d"/>
+              <circle cx="180" cy="327" r="2" fill="#c6a1ee"/>
+            </g>
+
             {PLANETS.map((planet, index) => {
               const angle = (index * Math.PI * 2) / PLANETS.length - Math.PI / 2;
               const x = 180 + Math.cos(angle) * 122;
@@ -100,7 +101,13 @@ export default function InteractivePlanetaryPreview() {
                 </g>
               );
             })}
-            <text x="180" y="180" textAnchor="middle" dominantBaseline="middle" fill="#efd08d" fontSize="23" aria-hidden="true">✦</text>
+            <g key={selectedKey} className="sco-planet-core" aria-hidden="true">
+              <circle cx="180" cy="180" r="45" fill={color} fillOpacity=".08" stroke={color} strokeOpacity=".4"/>
+              <ellipse cx="180" cy="180" rx="58" ry="19" transform="rotate(-28 180 180)" stroke={color} fill="none" strokeOpacity=".7"/>
+              <circle cx="180" cy="180" r="34" fill="#141f35" stroke={color} strokeWidth="1.6"/>
+              <path d="M159 160 Q180 145 201 160" fill="none" stroke={color} strokeOpacity=".55" strokeWidth="3" strokeLinecap="round"/>
+              <text x="180" y="180" textAnchor="middle" dominantBaseline="middle" fill={color} fontSize="32">{selected.glyph}</text>
+            </g>
           </svg>
         </div>
         <div className="space-y-4">
