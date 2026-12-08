@@ -323,3 +323,9 @@ html[data-cosmic-motion="still"] .sco-personal-core{animation:none!important}
 .sco-hd-gates button:focus-visible{outline:2px solid #ffe1a3;outline-offset:2px}
 .sco-hd-atlas .sca-inspector ul{font-size:12px;line-height:1.6}
 @media(max-width:380px){.sco-hd-gates{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Projected crystal: three explicit camera positions, no perpetual motion. */
+.sco-crystal-views{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sco-crystal-mesh{stroke-linejoin:round;stroke-linecap:round}
+.sco-crystal-mesh polygon{transition:fill-opacity .18s ease,stroke .18s ease}
+@media(prefers-reduced-motion:reduce){.sco-crystal-mesh polygon{transition:none!important}}
+html[data-cosmic-motion="still"] .sco-crystal-mesh polygon{transition:none!important}
