@@ -171,6 +171,11 @@ test("expanded tradition atlas supports actual transformations, date arithmetic 
  await expect(conversion).toContainText("199.470553°");
  await expect(conversion).toContainText("Libra");
  await observer.getByRole("button",{name:"Chinese calendar",exact:true}).click();
+ for(const [date,element] of [["2018-02-15","Fire"],["2018-02-16","Earth"],["2026-02-16","Wood"],["2026-02-17","Fire"]]){
+  await observer.getByRole("button",{name:date,exact:true}).click();
+  await expect(observer.locator("[data-element-material]")).toHaveCount(1);
+  await expect(observer.locator("[data-element-material]")).toHaveAttribute("data-element-material",element);
+ }
  const day=observer.getByTestId("sexagenary-day-explorer");
  await expect(day).toContainText("Jia-Zi");
  await day.getByLabel("Gregorian calendar date (1901–2100)").fill("2000-01-01");
