@@ -175,6 +175,8 @@ function validSign(value: unknown): value is keyof typeof SIGN_META {
 }
 
 function finiteNumber(value: unknown): number | null {
+  // Missing or malformed values must never become 0° or an exact zero orb.
+  if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
