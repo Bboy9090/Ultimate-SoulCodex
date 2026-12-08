@@ -20,7 +20,7 @@ import {
   splitUpdates,
   toggleField,
 } from "../client/src/lib/soulCircleClient";
-import { circleDailyReflection, circleLocalDate, circleRelationshipStory, compareFriendCharts } from "../client/src/lib/friendChartCompatibility";
+import { circleOrbitInsights, circleDailyReflection, circleLocalDate, circleRelationshipStory, compareFriendCharts } from "../client/src/lib/friendChartCompatibility";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -235,4 +235,34 @@ test("daily reflection is stable for a date, rotates across admitted themes, and
   assert.equal(circleDailyReflection([free[0],free[0]],"friendship",days[0]),null);
   assert.equal(circleLocalDate(new Date(2026,10,29,23,59)),"2026-11-29");
   assert.equal(circleLocalDate(new Date(2026,10,30,0,0)),"2026-11-30");
+});
+
+test("orbit preview is compact, evidence-bounded and does not manufacture a contrast", () => {
+  const mine = [{key:"moon",sign:"Virgo" as const},{key:"mercury",sign:"Virgo" as const}];
+  const theirs = [{key:"moon",sign:"Libra" as const},{key:"mercury",sign:"Virgo" as const}];
+  const matches = compareFriendCharts(mine,theirs).friendshipMatches;
+  const full = circleOrbitInsights(matches);
+  assert.equal(full.length,4);
+  assert.equal(full.find(x=>x.key==="signature")?.text,"Communication: Virgo / Virgo");
+  assert.equal(full.find(x=>x.key==="contrast")?.text,"Emotional rhythm: Virgo / Libra");
+  const limited = circleOrbitInsights(matches.slice(0,1));
+  assert.equal(limited.length,4);
+  assert.ok(!JSON.stringify(limited).includes("Communication"));
+  assert.equal(circleOrbitInsights(matches.filter(x=>x.key==="mercury")).length,3);
+  assert.deepEqual(circleOrbitInsights([]),[]);
+  assert.deepEqual(circleOrbitInsights([matches[0],matches[0]]),[]);
+  assert.deepEqual(circleOrbitInsights([{...matches[0],key:"mars"}]),[]);
+  assert.ok(!JSON.stringify(full).includes("/100"));
+});
+test("orbit reuses the authenticated route, fresh projection and existing tier boundary", () => {
+  const page=read("client/src/pages/SoulCirclePage.tsx");
+  const orbit=read("client/src/components/SoulOrbit.tsx");
+  assert.match(page, /<SoulOrbit friends=\{friends\} \/>/);
+  assert.match(orbit, /soulCircleApi\.getFriend\(id\)/);
+  assert.match(orbit, /friend\?\.theirChartStatus === "shared"/);
+  assert.match(orbit, /tierAllowsCapability\(tier, "interpretation_depth"\)/);
+  assert.match(orbit, /<ConnectionPreview key=\{selected\.id\}/);
+  assert.match(orbit, /ticket !== generation/);
+  assert.match(orbit, /visibilitychange/);
+  assert.doesNotMatch(orbit, /localStorage|sessionStorage|birthDate|birthTime|latitude|longitude|humanDesign/i);
 });
