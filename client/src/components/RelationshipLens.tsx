@@ -23,6 +23,11 @@ export function RelationshipLens({matches,mode}:{matches:readonly ChartPlacement
   </div>
   <div className="scr-aureon"><AureonAvatar state="comparing" compact/><div aria-live="polite"><p className="sca-eyebrow">Aureon / {info.name}</p><p>{story.connection}</p></div></div>
   <div className="scr-lens-grid"><article><h4>Where to pay attention</h4><p>{story.friction}</p></article><article><h4>One thing to try</h4><p>{story.action}</p></article></div>
+  <details className="mt-3 rounded-xl border border-[var(--sc-line)] p-3" data-testid="circle-lens-counterexample">
+   <summary className="min-h-11 cursor-pointer font-semibold">When this reading may not fit</summary>
+   <p className="mt-2 text-sm leading-6">{active.yours.sign===active.theirs.sign ? "If your actual needs and responses differ, shared symbolism is not a reason to expect agreement." : "If your different approaches already work well together, do not turn the symbolic contrast into a problem."} Use real interactions to keep, revise, or discard this interpretation.</p>
+   <p className="mt-2 text-xs leading-5 text-[var(--sc-stone)]">Basis: {story.basis[0].label} · your {active.yours.sign} and their {active.theirs.sign}. No assumptions about private feelings or future outcomes.</p>
+  </details>
   <p className="scr-lens-note"><ShieldCheck size={16} aria-hidden="true"/> Only your admitted comparison inputs. No compatibility percentage or inferred relationship status.</p>
  </section>;
 }
