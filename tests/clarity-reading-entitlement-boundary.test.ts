@@ -230,3 +230,35 @@ test("distinct cross-system matches preserve both reinforcement and contrast wit
   assert.match(model.coreContradiction??"",/Stability and freedom/);
   assert.equal(model.diamondBrief?.split("Exploration and expressive freedom").length,2);
 });
+
+test("contradictory admitted aliases cannot feed personal identity or interpretation",()=>{
+ const evidence={source:"test reference",engine:"test@1",calculatedAt:"2026-11-28T12:00:00Z"};
+ const p=(sign:string)=>({sign,verificationStatus:"verified",evidence});
+ const access={fullNameNumerology:false,humanDesignCore:false,interpretationDepth:false};
+ const result=buildClarityReadingModel({birthDate:"1990-09-17",verifiedAstrologyData:{planets:{sun:p("Virgo"),moon:p("Leo")},sun:p("Aries"),moon:p("Cancer")}},access);
+ assert.equal(result.signals.some(s=>["sun","moon"].includes(s.id)),false);
+ assert.equal(result.planetaryReadings?.length,0);
+ assert.equal(result.diamondConnections?.length,0);
+ assert.doesNotMatch(result.title,/Virgo|Aries|Leo|Cancer/);
+});
+test("three-source name-number reflection requires admitted sign and both calculated numbers",()=>{
+ const evidence={source:"test reference",engine:"test@1",calculatedAt:"2026-11-28T12:00:00Z"};
+ const p={sign:"Leo",verificationStatus:"verified",evidence};
+ const input={fullBirthName:"Avery",verifiedAstrologyData:{sun:p}};
+ const access={fullNameNumerology:true,humanDesignCore:false,interpretationDepth:true};
+ const result=buildClarityReadingModel(input,access);
+ assert.equal(result.signals.find(s=>s.id==="expression")?.value,"8");
+ assert.equal(result.signals.find(s=>s.id==="soul-urge")?.value,"6");
+ const bridge=result.diamondConnections?.find(c=>c.signalIds.includes("expression"));
+ assert.deepEqual(bridge?.signalIds,["sun","expression","soul-urge"]);
+ assert.match(bridge?.reflection??"",/Leadership and reciprocity/);
+ assert.ok(bridge?.action&&bridge.counterexample);
+ for(const m of [
+  buildClarityReadingModel(input,{...access,fullNameNumerology:false}),
+  buildClarityReadingModel({...input,fullBirthName:undefined,numerologyData:{expression:8,soulUrge:6}},access),
+  buildClarityReadingModel({...input,verifiedAstrologyData:{sun:{sign:"Leo"}}},access),
+  buildClarityReadingModel({...input,fullBirthName:"Lynn"},access),
+ ]){
+  assert.equal(m.diamondConnections?.some(c=>c.signalIds.includes("expression")),false);
+ }
+});
