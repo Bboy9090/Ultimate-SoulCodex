@@ -6,6 +6,10 @@ on:
     paths:
       - "client/src/App.tsx"
       - "client/src/components/navigation.tsx"
+      - "client/src/components/RealmGateway.tsx"
+      - "client/src/lib/omniverseRealms.ts"
+      - "client/src/pages/home.tsx"
+      - "tests/omniverse-realms.test.ts"
       - "client/src/components/InteractivePlanetaryPreview.tsx"
       - "client/src/components/InteractivePlanetarySystem.tsx"
       - "client/src/pages/ConnectionsPage.tsx"
@@ -59,7 +63,7 @@ jobs:
         run: node --import tsx --test tests/planetary-orbit-touch-target-contract.test.ts
 
       - name: Verify cosmic UI source and accessibility contracts
-        run: node --import tsx --test tests/cosmic-instrument-ui.test.ts
+        run: node --import tsx --test tests/cosmic-instrument-ui.test.ts tests/omniverse-realms.test.ts
 
       - name: Install pinned existing browser test runner
         run: npm install --no-save --package-lock=false @playwright/test@1.54.1
