@@ -27,6 +27,7 @@ import { buildUltimateCodexSynthesis } from "@/lib/ultimateCodexSynthesis";
 
 const InteractivePlanetarySystem = lazy(() => import("@/components/InteractivePlanetarySystem"));
 const InteractivePlanetaryPreview = lazy(() => import("@/components/InteractivePlanetaryPreview"));
+const OmniverseTraditions = lazy(() => import("@/components/OmniverseTraditions"));
 
 type Placement = PlacementLike & {
   reason?: string;
@@ -169,6 +170,7 @@ export default function SystemsDetailsPage() {
               <InteractivePlanetaryPreview />
             </Suspense>
           </div>
+          <div className="mx-auto max-w-5xl"><details className="sc-panel mt-6 p-4"><summary className="min-h-11 cursor-pointer font-semibold">Explore additional symbolic traditions</summary><Suspense fallback={<p role="status">Opening traditions observatory…</p>}><OmniverseTraditions /></Suspense></details></div>
           <div className="sc-panel mx-auto mt-6 max-w-5xl p-6 text-center">
             <Database className="mx-auto mb-3 h-7 w-7 text-[var(--sc-gold)]" />
             <h1 className="font-serif text-2xl font-medium text-[var(--sc-ivory)]">No active profile to inspect</h1>
@@ -248,6 +250,7 @@ export default function SystemsDetailsPage() {
 
         <section id="combined-synthesis" className="mx-auto mb-5 max-w-5xl scroll-mt-28">
           <UltimateCodexPanel synthesis={ultimateCodex} />
+          <details className="sc-panel mt-6 p-4"><summary className="min-h-11 cursor-pointer font-semibold">Explore additional symbolic traditions</summary><Suspense fallback={<p role="status">Opening traditions observatory…</p>}><OmniverseTraditions /></Suspense></details>
         </section>
 
         <div className="mx-auto max-w-5xl space-y-5">
