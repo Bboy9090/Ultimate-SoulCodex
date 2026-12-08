@@ -346,3 +346,27 @@ test("Soul Circle hides previous friend and account results, including revocatio
   expect(await page.evaluate(() => window.__circleSameDocument)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("personal Atlas opens supported placement meaning and remains usable on phones", async ({ page }) => {
+  test.skip(process.env.SOUL_CODEX_TEST_PARTIAL_CHART !== "1", "Requires the explicit test-only verification backend fixture.");
+  await createProfile(page, "10:10");
+  await page.getByRole("button", { name: "Verify complete profile systems", exact: true }).click();
+  await expect(page.getByTestId("verified-natal-chart")).toBeVisible();
+  await page.goto("/systems/atlas", {waitUntil:"domcontentloaded"});
+  const atlas=page.getByTestId("personal-atlas-overview");
+  await expect(atlas).toBeVisible();
+  await atlas.getByTestId("atlas-select-mercury").focus();
+  await page.keyboard.press("Enter");
+  const reading=atlas.getByTestId("atlas-placement-reading");
+  await expect(reading).toContainText("Mercury in Virgo");
+  await expect(reading).toContainText("Possible strength");
+  await expect(reading).toContainText("Potential shadow");
+  await expect(reading).toContainText("Integration");
+  for (const width of [320,390,768]) {
+    await page.setViewportSize({width,height:844});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+  }
+  await atlas.getByTestId("atlas-select-sun").click();
+  await expect(reading).toContainText("Sun in Virgo");
+  await expect(reading).not.toContainText("Mercury in Virgo");
+});
