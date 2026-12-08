@@ -338,3 +338,6 @@ html[data-cosmic-motion="still"] .sco-crystal-mesh polygon{transition:none!impor
 .sco-connection-crystals .sca-footnote{margin:0}
 .sco-connection-crystals+.scr-pair-values{min-height:70px}
 @media(max-width:380px){.sco-crystal-dual-stage{border-radius:12px}}
+
+/* Optional one-frame WebGL surface; the complete SVG remains available. */
+.scs-art>.sco-crystal-webgl{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:block;pointer-events:none}
