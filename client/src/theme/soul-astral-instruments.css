@@ -260,3 +260,19 @@ html[data-cosmic-motion="still"] .sco-orbit-preview{animation:none!important}
 #sco-civil-date{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid #9d8cac;border-radius:10px;background:#132035;color:#f4e6c9;color-scheme:dark}
 #sco-civil-date:focus-visible{outline:2px solid #ffe0a1;outline-offset:2px}
 @media(max-width:540px){.sco-hex-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.sco-hex-grid button{min-height:52px}}
+
+/* Personal planetary observatory, stable navigation geometry. */
+.sco-personal-observatory{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:18px;align-items:center;min-width:0}
+.sco-personal-sky{width:100%;max-width:340px;aspect-ratio:1;margin:auto;border:1px solid #7a759c;box-shadow:inset 0 0 28px #0008}
+.sco-personal-orbit{display:block;width:100%;height:auto}
+.sco-personal-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0}
+.sco-personal-controls button{display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;text-align:left;font-size:12px;line-height:1.4;overflow-wrap:anywhere;padding:8px;border-radius:10px;border:1px solid #687993;background:#19263b;color:#e9e9f5;cursor:pointer}
+.sco-personal-controls button span:first-child{font-size:22px;flex:none}
+.sco-personal-controls button[aria-pressed=true]{background:linear-gradient(135deg,#373854,#1a3349);border-color:#f2d19a;box-shadow:inset 0 0 0 1px #d5ba7e55}
+.sco-personal-controls button:focus-visible{outline:2px solid #ffe0a1;outline-offset:2px}
+.sco-personal-observatory>.sca-footnote{grid-column:1/-1;margin:0}
+.sco-personal-core{transform-origin:160px 160px;animation:sco-core-reveal .65s cubic-bezier(.2,.8,.2,1) both}
+@keyframes sco-core-reveal{from{opacity:.4;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+@media(max-width:680px){.sco-personal-observatory{grid-template-columns:minmax(0,1fr)}.sco-personal-sky{max-width:300px}}
+@media(prefers-reduced-motion:reduce){.sco-personal-core{animation:none!important}}
+html[data-cosmic-motion="still"] .sco-personal-core{animation:none!important}
