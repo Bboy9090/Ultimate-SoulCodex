@@ -325,3 +325,39 @@ test("BodyGraph topology exposes both activation layers and refuses inconsistent
  await expect(atlas).toBeVisible();
  expect(errors).toEqual([]);
 });
+
+test("paired crystal presentation stays categorical and drops narrowed comparison facets",async({page},info)=>{
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.setContent('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#07060b;color:#f5efe6;font-family:system-ui"><div id="candidate-root"></div></body></html>');
+ await page.addStyleTag({path:"client/src/theme/soul-astral-instruments.css"});
+ await page.addScriptTag({path:process.env.SOUL_ASTRAL_BUNDLE});
+ const fixture=page.getByTestId("crystal-pair-fixture"),scene=fixture.getByTestId("connection-crystal-scene");
+ await expect(scene).toContainText("2 of 4 comparison themes available");
+ await expect(scene.getByTestId("connection-crystal-yours")).toHaveCount(1);
+ await expect(scene.getByTestId("connection-crystal-theirs")).toHaveCount(1);
+ await expect(scene.getByTestId("connection-crystal-bridge")).toHaveCount(1);
+ await scene.getByRole("button",{name:"Individual view"}).focus();
+ await page.keyboard.press("Enter");
+ await expect(scene.locator("svg[data-view]")).toHaveAttribute("data-view","separate");
+ await expect(scene.getByTestId("connection-crystal-bridge")).toHaveCount(0);
+ await scene.getByRole("button",{name:"Connection view"}).click();
+ await expect(scene.getByTestId("connection-crystal-bridge")).toHaveCount(1);
+ await fixture.getByRole("button",{name:"Fixture select Mercury"}).click();
+ await expect(scene.locator('[data-slot="mercury"][data-admitted="true"]').first()).toBeVisible();
+ await fixture.getByRole("button",{name:"Fixture narrow comparison"}).click();
+ await expect(scene).toContainText("1 of 4 comparison themes available");
+ await expect(scene.locator('[data-slot="mercury"][data-admitted="true"]')).toHaveCount(0);
+ await fixture.getByRole("button",{name:"Fixture remove comparison"}).click();
+ await expect(scene).toHaveCount(0);
+ await fixture.getByRole("button",{name:"Fixture restore comparison"}).click();
+ await expect(scene).toContainText("2 of 4 comparison themes available");
+ await page.emulateMedia({reducedMotion:"reduce"});
+ expect(await scene.getByTestId("omniverse-selection-pulse").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
+ for(const width of [320,390,768]){
+  await page.setViewportSize({width,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
+ mkdirSync("artifacts/soul-astral",{recursive:true});
+ await scene.screenshot({path:"artifacts/soul-astral/"+info.project.name+"-connection-crystals.png",animations:"disabled"});
+ expect(errors).toEqual([]);
+});
