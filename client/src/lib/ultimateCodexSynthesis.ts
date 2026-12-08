@@ -248,36 +248,18 @@ function canonicalNumerology(profile: AnyRecord, numerology: AnyRecord, includeN
     ? profile.fullBirthName.trim()
     : null;
 
-  let lifePath: number | null = null;
-  let birthday: number | null = null;
-  let expression: number | null = null;
-  let soulUrge: number | null = null;
-  let personality: number | null = null;
-  let maturity: number | null = null;
-
-  if (birthDate) {
+  const calculate = (fn: () => number): number | null => {
     try {
-      lifePath = calcLifePath(birthDate);
-      birthday = calcBirthday(birthDate);
-    } catch {
-      lifePath = null;
-      birthday = null;
-    }
-  }
-
-  if (birthDate && fullBirthName) {
-    try {
-      expression = calcExpression(fullBirthName);
-      soulUrge = calcSoulUrge(fullBirthName);
-      personality = calcPersonality(fullBirthName);
-      maturity = calcMaturity(birthDate, fullBirthName);
-    } catch {
-      expression = null;
-      soulUrge = null;
-      personality = null;
-      maturity = null;
-    }
-  }
+      const value = fn();
+      return ([1,2,3,4,5,6,7,8,9,11,22,33].includes(value)) ? value : null;
+    } catch { return null; }
+  };
+  const lifePath = birthDate ? calculate(() => calcLifePath(birthDate)) : null;
+  const birthday = birthDate ? calculate(() => calcBirthday(birthDate)) : null;
+  const expression = fullBirthName ? calculate(() => calcExpression(fullBirthName)) : null;
+  const soulUrge = fullBirthName ? calculate(() => calcSoulUrge(fullBirthName)) : null;
+  const personality = fullBirthName ? calculate(() => calcPersonality(fullBirthName)) : null;
+  const maturity = birthDate && fullBirthName ? calculate(() => calcMaturity(birthDate, fullBirthName)) : null;
 
   const personalYear = numerology?.evidenceStates?.personalYear === "verified"
     ? numericValue(numerology.personalYear ?? numerology.personalYearNumber)
@@ -310,7 +292,7 @@ function identityHash(signature: string[]): { fingerprint: string; codexNumber: 
 
 function topKey(counts: Map<string, number>): string | null {
   const values = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  if (!values.length || values[0][1] <= 0) return null;
+  if (!values.length || values[0][1] <= 0 || values[0][1] === values[1]?.[1]) return null;
   return values[0][0];
 }
 
@@ -373,7 +355,6 @@ export function buildUltimateCodexSynthesis(
   const astrology = (profile?.verifiedAstrologyData ?? profile?.astrologyData ?? {}) as AnyRecord;
   const numerology = (profile?.numerologyData ?? {}) as AnyRecord;
   const hd = (access.humanDesignCore === false ? {} : (profile?.humanDesignData ?? {})) as AnyRecord;
-  const personalityData = (profile?.personalityData ?? {}) as AnyRecord;
 
   const placements: UltimateCodexPlacement[] = [];
   for (const key of PLANETS) {
@@ -795,11 +776,6 @@ export function buildUltimateCodexSynthesis(
     });
   }
 
-  const personalityEvidenceState =
-    typeof personalityData.evidenceState === "string" ? personalityData.evidenceState : null;
-  const personalityAssessed =
-    personalityEvidenceState === "assessed" || personalityEvidenceState === "verified";
-
   const systemSummary = [
     {
       system: "Natal planets / Big Three",
@@ -830,7 +806,7 @@ export function buildUltimateCodexSynthesis(
     },
     {
       system: "Numerology",
-      status: completeNumerology ? "deterministic stable core" : lifePath ? "partial deterministic core" : "unresolved",
+      status: completeNumerology ? "deterministic stable core" : lifePath || birthday || expression || soulUrge || personality || maturity ? "partial deterministic core" : "unresolved",
       detail: unique([
         lifePath ? `LP ${lifePath}` : null,
         birthday ? `Birthday ${birthday}` : null,
@@ -852,10 +828,8 @@ export function buildUltimateCodexSynthesis(
     },
     {
       system: "Personality assessments",
-      status: personalityAssessed ? "user-assessed supporting evidence" : "not assessed / excluded",
-      detail: personalityAssessed
-        ? "Explicit user assessment may support reflection but is not diagnostic evidence."
-        : "No explicit governed assessment state is present, so personality labels do not influence the combined Codex.",
+      status: "not assessed / excluded",
+      detail: "Questionnaire-based systems are outside the birth-derived Codex, even if a legacy assessment exists.",
     },
     {
       system: "Astrocartography",
