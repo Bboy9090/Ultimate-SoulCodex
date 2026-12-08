@@ -61,7 +61,7 @@ test("Omniverse atmosphere is decorative and integrated with existing evidence c
  const css=readFileSync("client/src/theme/soul-astral-instruments.css","utf8");
  assert.match(field,/aria-hidden="true"/);
  assert.doesNotMatch(field,/Math\.random|requestAnimationFrame|setInterval|fetch\(/);
- assert.match(atlas,/pulseKey=\{focus.id\}/);
+ assert.match(atlas,/pulseKey=\{focus.id\+":"\+view\}/);
  assert.match(atlas,/11,22,33\].includes\(m.value\)/);
  assert.match(orbit,/pulseKey=\{selected\?\.id\?\?"none"\}/);
  assert.match(css,/prefers-reduced-motion:reduce/);
