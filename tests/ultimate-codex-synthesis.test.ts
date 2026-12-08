@@ -347,3 +347,25 @@ test("missing numeric chart fields cannot become zero-degree geometry or zero-or
   assert.equal(result.aspects.length,1);
   assert.equal(result.aspects[0].orb,0);
 });
+
+test("numerology dependencies are independent and missing vowel results stay absent",()=>{
+  const result=buildUltimateCodexSynthesis({birthDate:"1990-09-17",fullBirthName:"Lynn"});
+  assert.ok(result.evidenceSignature.includes("num:lp:9"));
+  assert.ok(result.evidenceSignature.some(value=>value.startsWith("num:expression:")));
+  assert.ok(result.evidenceSignature.some(value=>value.startsWith("num:personality:")));
+  assert.ok(!result.evidenceSignature.some(value=>value.startsWith("num:soul:")));
+  const nameOnly=buildUltimateCodexSynthesis({birthDate:"1990-02-30",fullBirthName:"Ada"});
+  assert.ok(nameOnly.evidenceSignature.includes("num:expression:6"));
+  assert.ok(nameOnly.evidenceSignature.includes("num:soul:2"));
+  assert.ok(!nameOnly.evidenceSignature.some(value=>value.startsWith("num:lp:")||value.startsWith("num:maturity:")));
+});
+test("equal element and modality counts do not create a false dominant label",()=>{
+  const p=(sign:string)=>({sign,verificationStatus:"verified",evidence:placementEvidence});
+  const result=buildUltimateCodexSynthesis({verifiedAstrologyData:{planets:{sun:p("Aries"),moon:p("Taurus")}}});
+  assert.equal(result.dominantElement,null);
+  assert.equal(result.dominantModality,null);
+});
+test("stored questionnaire results cannot alter birth-derived fusion",()=>{
+  const base={birthDate:"1990-09-17"};
+  assert.deepEqual(buildUltimateCodexSynthesis({...base,personalityData:{evidenceState:"assessed",mbti:{type:"INFP"},enneagram:{type:9}}}),buildUltimateCodexSynthesis(base));
+});
