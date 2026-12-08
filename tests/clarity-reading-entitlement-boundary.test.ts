@@ -106,6 +106,51 @@ test("verified planet must not erase an entitled authored depth summary", () => 
   assert.match(withoutAuthoredSummary.summary, /Your reading follows Sun in Virgo/);
 });
 
+test("saved interpretation provenance never invents freshness or leaks through Free", () => {
+  const entitled = { fullNameNumerology: true, humanDesignCore: true, interpretationDepth: true };
+  const freeAccess = { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false };
+  const legacy = buildClarityReadingModel(cachedPlusProfile, entitled);
+  assert.deepEqual(legacy.summaryProvenance, { status: "not-established", linkedReferences: 0 },
+    "legacy stored prose has no directly linked source receipts");
+  assert.equal(buildClarityReadingModel(cachedPlusProfile, freeAccess).summaryProvenance, undefined,
+    "Free cannot receive premium source metadata or text");
+
+  const structured = {
+    ...cachedPlusProfile,
+    depthInterpretation: {
+      claritySummary: {
+        summary: "An evidence-referenced symbolic reflection.",
+        claimKind: "derived",
+        evidenceIds: ["source-sun", "source-moon"],
+      },
+      evidence: [{ id: "source-sun", system: "astrology" }, { id: "source-moon", system: "astrology" }],
+    },
+  };
+  const linked = buildClarityReadingModel(structured, entitled);
+  assert.equal(linked.summary, "An evidence-referenced symbolic reflection.");
+  assert.deepEqual(linked.summaryProvenance, { status: "references-linked", linkedReferences: 2 });
+  assert.equal(buildClarityReadingModel(structured, freeAccess).summaryProvenance, undefined);
+
+  const missing = buildClarityReadingModel({
+    ...structured,
+    depthInterpretation: { ...structured.depthInterpretation, evidence: [{ id: "source-sun" }] },
+  }, entitled);
+  assert.deepEqual(missing.summaryProvenance, { status: "not-established", linkedReferences: 0 },
+    "a partially missing source trail must not pass");
+  const unavailable = buildClarityReadingModel({
+    ...structured,
+    depthInterpretation: { ...structured.depthInterpretation,
+      claritySummary: { ...structured.depthInterpretation.claritySummary, claimKind: "unavailable" } },
+  }, entitled);
+  assert.deepEqual(unavailable.summaryProvenance, { status: "not-established", linkedReferences: 0 });
+
+  const legacyOverride = buildClarityReadingModel({
+    ...structured, depthInterpretation: { ...structured.depthInterpretation, summary: "Older uncited text." },
+  }, entitled);
+  assert.deepEqual(legacyOverride.summaryProvenance, { status: "not-established", linkedReferences: 0 },
+    "do not assign a structured layer's receipts to a different legacy summary");
+});
+
 test("distinct Life Paths yield different Free reflections without manufacturing birth-chart evidence", () => {
   const nine = buildClarityReadingModel({ birthDate: "1990-09-17" }, { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false });
   const one = buildClarityReadingModel({ birthDate: "1990-09-18" }, { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false });
