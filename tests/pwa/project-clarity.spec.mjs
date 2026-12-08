@@ -140,6 +140,17 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
   await expect(planetFocus.getByTestId("planetary-focus-result").getByRole("heading", {name:"Potential tension"})).toBeVisible();
   await expect(planetFocus.getByTestId("planetary-focus-result")).toContainText("One thing to try:");
   await expect(planetFocus.getByRole("button", {name:/Mercury in Virgo/})).toHaveAttribute("aria-pressed", "true");
+  const observatory=planetFocus.getByTestId("personal-planet-observatory");
+  await expect(observatory.getByTestId("personal-orbit-node-mercury")).toBeVisible();
+  const before=await observatory.getByTestId("personal-orbit-node-mercury").locator("circle").getAttribute("cx");
+  await observatory.getByRole("button",{name:/Moon in Virgo/}).focus();
+  await page.keyboard.press("Enter");
+  await expect(planetFocus.getByTestId("planetary-focus-result")).toContainText("Moon in Virgo");
+  await expect(observatory.getByTestId("personal-orbit-node-mercury").locator("circle")).toHaveAttribute("cx",before);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  expect(await observatory.locator(".sco-personal-core").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await observatory.getByRole("button",{name:/Mercury in Virgo/}).click();
   const fullLibrary = readings.getByTestId("planetary-full-library");
   await expect(fullLibrary).not.toHaveAttribute("open", "");
   await expect(planetFocus.getByTestId("planetary-focus-result")).toBeVisible();
