@@ -116,3 +116,15 @@ Reconciled branch at e91373a3f666462dcfa0a328bf6a511e2844ef66; preserved the pre
 - At observation, e91373a had ten successful, four cancelled, one running workflow. Cancelled jobs are not successful. Final exact-head compilation, browser rendering, report execution, rights review and physical-device performance remain outstanding.
 
 No new system admitted into production identity synthesis. No questionnaires, sharing expansion, merge, deployment or store publication.
+
+### Wave 16 follow-through — procedural material environments
+
+Reconciled existing 25a0ffe8bafc8e50c61fcd183ced7ca93bf95dc9 friend-control fix before editing. Previous fc0f84d1d58a575cca90aefdf0e88703487ccc33 reported 14 successful workflows and two cancelled (personal chart and store candidate); BaZi reference workflow 48143446178 reported success including the combined report suite in its command. These are previous-head receipts, not qualification for this wave.
+
+- CelestialMaterial renders ten named, original SVG procedural styles (corona, crater, cloud, rocky terrain, banded gas giant, rings, ice, storm). It is decorative, not a scientific surface map or scale model; no external assets, canvas or GPU allocation.
+- Reuse in the personal and educational planet selectors. Selected body controls the material; unknown keys render nothing. Personal Orbit/Surface controls switch SVG viewBox, not the underlying chart or selection geometry. Native buttons retain keyboard and touch access; no continuous motion.
+- ElementalMaterial supplies five distinct original art styles. Chinese calendar observatory uses the actual lunar-year candidate element, not a calculated BaZi strength or a guessed personal balance. Only the existing four calendar examples are selectable at present.
+- Added browser assertions for all ten material selections, personal camera mode, unchanged selection coordinates, existing motion policy, four reference-year material transitions, mobile overflow and screenshot capture. Added component paths to Astral workflow triggers.
+- New runtime assertions and screenshots require exact-head CI execution; no local app build, frame-rate, battery, GPU or visual screenshot inspection claimed. No changes to calculated values, production admission, consent or entitlement. Vedic rights review, complete Four Pillars/BodyGraph admission, hardware-accelerated renderer and device qualification remain open.
+
+Rollback: revert this wave's isolated commits; existing chart and report engines remain untouched.
