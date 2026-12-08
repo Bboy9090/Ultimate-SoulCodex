@@ -289,6 +289,13 @@ export default function ClarityReadingExperience({ profileId, profileName, model
           </div>
         </div>}
         {model.concentrations?.map(group => <article key={group.label} className="sc-panel p-4"><h2 className="font-semibold">{group.label}</h2><p className="mt-2 text-sm leading-6">{group.explanation}</p></article>)}
+        <details className="sm:col-span-2 rounded-2xl border border-[var(--sc-line)] bg-white/[0.025] p-4 sm:p-5" data-testid="planetary-full-library">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg font-semibold text-[var(--sc-ivory)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sc-gold)]">
+            Explore all detailed planetary cards
+            <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0 text-[var(--sc-gold)]" />
+          </summary>
+          <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]">Open the full placement library when you want to compare every supported planet. Your focused reading above stays available without scrolling through duplicate interpretations.</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
         {model.planetaryReadings?.map((reading) => <article key={reading.key} className="sc-panel p-5">
           <p className="sc-eyebrow">{reading.evidence}</p><h2 className="mt-3 font-serif text-2xl">{reading.title}</h2>
           <p className="mt-3 text-sm leading-7 text-[var(--sc-ivory-soft)]">{reading.meaning}</p>
@@ -296,6 +303,8 @@ export default function ClarityReadingExperience({ profileId, profileName, model
           <h3 className="mt-4 font-semibold">One placement-specific practice</h3><p className="mt-2 text-sm leading-7">{reading.action}</p>
           {reading.depth && <PlanetaryDepthPanel depth={reading.depth} />}
         </article>)}
+          </div>
+        </details>
       </section>}
 
       {Boolean(model.planetaryReadings?.length) && !model.planetaryReadings?.some((reading) => reading.depth) && <PlanetaryDepthPanel />}
