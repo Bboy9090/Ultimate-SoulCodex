@@ -23,7 +23,7 @@ const MASTER_NUMBERS = new Set<number>(NUMEROLOGY_POLICY.masterNumbers);
 const KARMIC_DEBT_NUMBERS = new Set<number>(NUMEROLOGY_POLICY.karmicDebtNumbers);
 
 export function reduceNumerology(num: number): NumerologyReduction {
-  if (!Number.isInteger(num) || num < 0) {
+  if (!Number.isSafeInteger(num) || num < 0) {
     throw new Error('Numerology reduction requires a non-negative integer');
   }
 
@@ -163,4 +163,21 @@ export function calcCoreNumerology(dateISO: string, fullName: string) {
     personality: calcPersonality(fullName),
     maturity: calcMaturity(dateISO, fullName),
   } as const;
+}
+
+/** Shared nullable presentation contract. Unsupported scripts, omitted names
+ * and empty vowel/consonant subsets cannot erase date-based calculations. */
+export function calcAvailableNameNumerology(fullName: string | null | undefined, birthDate?: string) {
+  const available = (fn:()=>number):number|null => {
+    try { const value=fn(); return [1,2,3,4,5,6,7,8,9,11,22,33].includes(value)?value:null; }
+    catch { return null; }
+  };
+  if(typeof fullName!=="string" || !fullName.trim())return {expression:null,soulUrge:null,personality:null,maturity:null};
+  const expression=available(()=>calcExpression(fullName));
+  return {
+    expression,
+    soulUrge:available(()=>calcSoulUrge(fullName)),
+    personality:available(()=>calcPersonality(fullName)),
+    maturity:birthDate&&expression!==null?available(()=>calcMaturity(birthDate,fullName)):null,
+  };
 }
