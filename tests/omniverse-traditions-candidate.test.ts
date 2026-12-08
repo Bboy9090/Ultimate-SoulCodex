@@ -73,7 +73,8 @@ test("visual enhancements remain bounded and evidence-admitted",()=>{
  assert.match(atlas,/data-cut-state=\{f.signal\?"admitted":"unavailable"\}/);
  assert.doesNotMatch(planets,/repeat:\s*Infinity|requestAnimationFrame/);
  assert.match(planets,/sco-planet-core/);
- assert.match(relation,/sco-fusion-art/);
+ assert.match(relation,/<ConnectionCrystalScene matches=\{available\}/);
+ assert.match(readFileSync("client/src/components/ConnectionCrystalScene.tsx","utf8"),/sco-fusion-art/);
  assert.match(css,/data-cosmic-motion="still".*sco-fusion-art/);
  assert.match(css,/prefers-reduced-motion:reduce.*sco-fusion-art/);
 });
