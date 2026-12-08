@@ -2,7 +2,7 @@ import { chartPlacementReading, type ChartPlacementReading } from "./chartPlacem
 import { ATLAS_SIGNS, ATLAS_HOUSES, atlasSignMeaning, type AtlasSign } from "./astrologyAtlas";
 import { calcExpression, calcLifePath, calcSoulUrge, hasCompleteMinuteRangeEvidence } from "@soulcodex/core";
 import { hasVerifiedHumanDesignTrust } from "./humanDesignTrust";
-import { getSynthesisPlacement } from "./placementVerification";
+import { getSynthesisPlacement,reconciledPlacementRecord } from "./placementVerification";
 export type ClarityConfidence =
   | "verified"
   | "deterministic"
@@ -332,9 +332,9 @@ export function buildClarityReadingModel(
   const soulTheme = soulUrge ? SOUL_URGE_THEMES[soulUrge] : undefined;
 
   const freeIdentityParts = [
-    getSynthesisPlacement(verified.planets?.sun ?? verified.sun)?.sign ? `${getSynthesisPlacement(verified.planets?.sun ?? verified.sun)?.sign} Sun` : null,
-    getSynthesisPlacement(verified.planets?.moon ?? verified.moon)?.sign ? `${getSynthesisPlacement(verified.planets?.moon ?? verified.moon)?.sign} Moon` : null,
-    getSynthesisPlacement(verified.rising)?.sign ? `${getSynthesisPlacement(verified.rising)?.sign} Rising` : null,
+    getSynthesisPlacement(reconciledPlacementRecord(verified,"sun"))?.sign ? `${getSynthesisPlacement(reconciledPlacementRecord(verified,"sun"))?.sign} Sun` : null,
+    getSynthesisPlacement(reconciledPlacementRecord(verified,"moon"))?.sign ? `${getSynthesisPlacement(reconciledPlacementRecord(verified,"moon"))?.sign} Moon` : null,
+    getSynthesisPlacement(reconciledPlacementRecord(verified,"rising"))?.sign ? `${getSynthesisPlacement(reconciledPlacementRecord(verified,"rising"))?.sign} Rising` : null,
     lifePath ? `Life Path ${lifePath}` : null,
   ].filter((value): value is string => Boolean(value));
 
@@ -402,7 +402,7 @@ export function buildClarityReadingModel(
     protectiveEvidenceIds.some((id: string) => behavioralEvidenceIds.has(id));
 
   const planetaryReadings = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto"].flatMap((body) => {
-    const placement = getSynthesisPlacement(verified.planets?.[body] ?? verified[body]);
+    const placement = getSynthesisPlacement(reconciledPlacementRecord(verified,body));
     if (!placement) return [];
     const house = placement.evidenceState === "verified" && verifiedEqualHouses(verified) && validHouse(verified.planetaryHouses?.[body])
       ? verified.planetaryHouses[body] : null;
@@ -479,7 +479,7 @@ export function buildClarityReadingModel(
 
   const signals: ClaritySignal[] = [];
   const addAstrologySignal = (key: "sun" | "moon" | "rising", label: string) => {
-    const placement = getSynthesisPlacement(verified.planets?.[key] ?? verified[key]);
+    const placement = getSynthesisPlacement(reconciledPlacementRecord(verified,key));
     if (!placement) return;
     addSignal(
       signals,
@@ -508,7 +508,7 @@ export function buildClarityReadingModel(
   }
   const planetaryHouses = (verified.planetaryHouses ?? {}) as AnyRecord;
   for (const body of ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto"]) {
-    const placement = verifiedPlacement(verified.planets?.[body] ?? verified[body]);
+    const placement = verifiedPlacement(reconciledPlacementRecord(verified,body));
     const house = planetaryHouses[body];
     if (equalHousesVerified && placement && validHouse(house)) {
       addSignal(signals, `placement-${body}`, body.charAt(0).toUpperCase() + body.slice(1), `${placement.sign} · House ${house}`, "verified", "verified natal placement and house assignment");
