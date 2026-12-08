@@ -172,6 +172,7 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
     await expect(planetFocus.getByTestId("planetary-focus-result")).toBeVisible();
   }
   await expect(page.getByTestId("planetary-plus-depth")).toHaveCount(0);
+  await expect(page.getByTestId("diamond-saved-depth-summary")).toHaveCount(0);
   await expect(page.getByRole("complementary", { name: "Free and Plus placement access", exact: true })).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready);
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
@@ -197,6 +198,12 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
   await depth.locator("summary").click();
   await expect(depth.getByRole("heading", { name: "Relationship context", exact: true })).toBeVisible();
   await expect(depth.getByRole("heading", { name: "Decision worksheet", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Deep dive", exact: true }).click();
+  const savedSummary = page.getByTestId("diamond-saved-depth-summary");
+  await expect(savedSummary).toBeVisible();
+  await expect(savedSummary.getByRole("heading", { name: "Your deeper reading", exact: true })).toBeVisible();
+  await expect(savedSummary.getByTestId("diamond-summary-provenance")).toContainText("Source trail:");
+  await expect(savedSummary).not.toContainText("verified personal finding.");
   await page.goto("/pricing");
   await expect(page.getByText("Soul Codex+ active · Complimentary lifetime owner access", { exact: true })).toBeVisible();
   expect(runtimeErrors).toEqual([]);
