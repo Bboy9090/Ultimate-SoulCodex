@@ -143,3 +143,22 @@ test("cross-system bridges require admitted astrology and deterministic date evi
   assert.match(competing.groundedAction, /reversible change/);
   assert.equal(competing.diamondConnections?.[0]?.kind, "competing priorities");
 });
+
+test("birth-only reading ignores legacy questionnaire fields in both access tiers", () => {
+  const base={birthDate:"1990-09-17"};
+  const injected={...base,personalityData:{evidenceState:"assessed",enneagram:{type:9},mbti:{type:"INFP"},relationshipStyle:"UNSUPPORTED_ASSESSMENT_TEXT"}};
+  for(const interpretationDepth of [false,true]){
+    const access={fullNameNumerology:interpretationDepth,humanDesignCore:true,interpretationDepth};
+    assert.deepEqual(buildClarityReadingModel(injected,access),buildClarityReadingModel(base,access));
+  }
+});
+test("distinct cross-system matches preserve both reinforcement and contrast with a counterexample", () => {
+  const evidence={source:"test reference",engine:"test@1",calculatedAt:"2026-11-28T12:00:00Z"};
+  const placement=(sign:string)=>({sign,verificationStatus:"verified",evidence});
+  const model=buildClarityReadingModel({birthDate:"1990-09-22",verifiedAstrologyData:{sun:placement("Gemini"),moon:placement("Taurus"),rising:placement("Gemini")}}, {fullNameNumerology:false,humanDesignCore:false,interpretationDepth:false});
+  assert.deepEqual(model.diamondConnections?.map(row=>row.kind),["shared theme","competing priorities"]);
+  assert.deepEqual(model.diamondConnections?.map(row=>row.signalIds),[["sun","life-path"],["moon","life-path"]]);
+  assert.ok(model.diamondConnections?.every(row=>row.action&&row.counterexample));
+  assert.match(model.coreContradiction??"",/Stability and freedom/);
+  assert.equal(model.diamondBrief?.split("Exploration and expressive freedom").length,2);
+});
