@@ -150,3 +150,27 @@ html[data-cosmic-motion="still"] .scj-scene{animation:none!important}
 @media(min-width:700px){.scs-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}}
 @media(prefers-reduced-motion:reduce){.scs-orbits{animation:none!important}}
 html[data-cosmic-motion="still"] .scs-orbits{animation:none!important}
+
+/* Omniverse: local SVG atmosphere, finite motion, actual controls remain fixed. */
+.sco-stage{position:relative;isolation:isolate;overflow:hidden;border-radius:24px;background:radial-gradient(ellipse at 50% 45%,#212039 0%,#0c1325 65%,#080d19)}
+.sco-stage>.sco-field{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;opacity:.92;filter:none}
+.sco-stage:not(.sco-orbit-stage)>svg:not(.sco-field){position:relative;z-index:0}
+.sco-nebula{transform-origin:300px 180px;animation:sco-nebula-arrival 1.7s cubic-bezier(.22,1,.36,1) both}
+.sco-pulse{transform-origin:300px 180px;animation:sco-selection 1.25s cubic-bezier(.18,.8,.24,1) both}
+@keyframes sco-nebula-arrival{from{opacity:.35;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
+@keyframes sco-selection{from{opacity:.68;transform:scale(.74)}to{opacity:0;transform:scale(1.5)}}
+.sco-facet-active>polygon{filter:drop-shadow(0 0 7px #f3d5a188)}
+.sco-orbit-stage{border:1px solid #647398;box-shadow:inset 0 0 38px #0008,0 12px 42px #0005;color:#f5eddc}
+.sco-orbit-lines{pointer-events:none}
+.sco-orbit-lines line{transition:stroke-width .28s ease,stroke-opacity .28s ease}
+.sco-orbit-core{background:radial-gradient(circle at 36% 30%,#514b75,#1d2e47 55%,#101522)!important;box-shadow:0 0 0 5px #a6b8ef20,0 0 28px #b79df15c;border-color:#d5bb8a!important}
+.sco-orbit-node{background:linear-gradient(150deg,#273b59,#151b30)!important;border-color:#7787a5!important;color:#f3edf9!important;box-shadow:0 5px 15px #0005;transition:background .25s,box-shadow .25s,border-color .25s}
+.sco-orbit-node[aria-pressed=true]{background:linear-gradient(150deg,#564064,#26304e)!important;border-color:#ffe0a1!important;box-shadow:0 0 0 2px #d8bf8870,0 0 24px #bd98ef80}
+.sco-orbit-node:focus-visible{outline:2px solid #fff0c9;outline-offset:2px}
+.sco-orbit-preview dl>div{background:linear-gradient(140deg,#26334a,#172131);border-color:#6f7890}
+.sco-orbit-preview dl>div:nth-child(3){background:linear-gradient(145deg,#392838,#202232);border-color:#987080}
+@media(max-width:380px){.sco-orbit-node{width:27%;padding:3px;min-height:44px;font-size:11px}}
+@media(prefers-contrast:more){.sco-field{opacity:.35!important}.sco-orbit-node{border-color:#f5dca9!important}}
+@media(prefers-reduced-motion:reduce){.sco-stage *,.sco-orbit-node{animation:none!important;transition:none!important}.sco-pulse{opacity:0}}
+html[data-cosmic-motion="still"] .sco-stage *,html[data-cosmic-motion="still"] .sco-orbit-node{animation:none!important;transition:none!important}
+html[data-cosmic-motion="still"] .sco-pulse{opacity:0}
