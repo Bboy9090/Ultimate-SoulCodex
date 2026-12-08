@@ -435,3 +435,25 @@ test("personal Atlas opens supported placement meaning and remains usable on pho
   await expect(reading).toContainText("Sun in Virgo");
   await expect(reading).not.toContainText("Mercury in Virgo");
 });
+
+test("Soul Circle refuses old shared fields when the roster narrows consent mid-request", async ({ page }) => {
+  test.skip(process.env.SOUL_CODEX_TEST_PARTIAL_CHART !== "1", "Requires explicit isolated conflicting-HTTP-response fixture.");
+  await createProfile(page, "10:10");
+  await page.getByRole("button", { name: "Verify complete profile systems", exact: true }).click();
+  await expect(page.getByTestId("verified-natal-chart")).toBeVisible();
+  await page.request.post("/__test/owner-access");
+  await page.request.post("/__test/circle-roster-reduced");
+
+  await page.goto("/circle", { waitUntil: "domcontentloaded" });
+  const orbit = page.getByTestId("circle-orbit");
+  await expect(orbit).toBeVisible();
+  await orbit.getByTestId("circle-orbit-select-qa-circle-first").click();
+  await expect(orbit.getByTestId("circle-orbit-preview")).toContainText("Shared results could not be loaded.");
+  await expect(orbit.getByTestId("circle-orbit-insights")).toHaveCount(0);
+
+  await page.goto("/circle/qa-circle-first", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("alert").filter({ hasText: "Sharing changed while this connection was loading" })).toBeVisible();
+  await expect(page.getByTestId("circle-compare")).toHaveCount(0);
+  await expect(page.getByTestId("circle-theirs")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Refresh shared results", exact: true })).toBeVisible();
+});
