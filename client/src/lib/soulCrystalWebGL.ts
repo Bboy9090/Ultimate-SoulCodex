@@ -56,36 +56,61 @@ void main(){
  gl_FragColor=vec4(clamp(lit,0.0,1.0),vMaterial.a);
 }
 `;
-/** One event-driven WebGL frame. No render loop or GPU identity probing. */
-export function drawCrystalFrame(gl:WebGLRenderingContext,data:Float32Array):boolean{
+/** Own one linked program and vertex buffer for an explicitly mounted preview.
+ * Reuse across event-driven draws; dispose on unmount or context failure. */
+export function createCrystalRenderer(gl:WebGLRenderingContext){
  let vs:WebGLShader|null=null,fs:WebGLShader|null=null,program:WebGLProgram|null=null,buffer:WebGLBuffer|null=null;
+ let disposed=false;
  const enabled:number[]=[];
- try{
-  if(gl.isContextLost()||!data.length||data.length%(CRYSTAL_VERTEX_STRIDE*3)!==0||!data.every(Number.isFinite))return false;
-  vs=gl.createShader(gl.VERTEX_SHADER);fs=gl.createShader(gl.FRAGMENT_SHADER);
-  if(!vs||!fs)return false;
-  gl.shaderSource(vs,VERTEX);gl.compileShader(vs);
-  gl.shaderSource(fs,FRAGMENT);gl.compileShader(fs);
-  if(!gl.getShaderParameter(vs,gl.COMPILE_STATUS)||!gl.getShaderParameter(fs,gl.COMPILE_STATUS))return false;
-  program=gl.createProgram();buffer=gl.createBuffer();
-  if(!program||!buffer)return false;
-  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
-  if(!gl.getProgramParameter(program,gl.LINK_STATUS))return false;
-  gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
-  for(const [name,size,offset] of [["aPosition",3,0],["aNormal",3,3],["aBary",3,6],["aMaterial",4,9],["aStyle",2,13]] as const){
-   const loc=gl.getAttribLocation(program,name);
-   if(loc<0)return false;
-   gl.enableVertexAttribArray(loc);enabled.push(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,CRYSTAL_VERTEX_STRIDE*4,offset*4);
-  }
-  gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
-  gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
-  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-  gl.drawArrays(gl.TRIANGLES,0,data.length/CRYSTAL_VERTEX_STRIDE);gl.flush();
-  return !gl.isContextLost()&&gl.getError()===gl.NO_ERROR;
- }catch{return false;}
- finally{
+ const dispose=()=>{
+  if(disposed)return;
+  disposed=true;
   for(const loc of enabled)gl.disableVertexAttribArray(loc);
   gl.bindBuffer(gl.ARRAY_BUFFER,null);gl.useProgram(null);
-  if(buffer)gl.deleteBuffer(buffer);if(program)gl.deleteProgram(program);if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs);
- }
+  if(buffer)gl.deleteBuffer(buffer);if(program)gl.deleteProgram(program);
+  if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs);
+ };
+ try{
+  if(gl.isContextLost())return null;
+  vs=gl.createShader(gl.VERTEX_SHADER);fs=gl.createShader(gl.FRAGMENT_SHADER);
+  if(!vs||!fs){dispose();return null;}
+  gl.shaderSource(vs,VERTEX);gl.compileShader(vs);
+  gl.shaderSource(fs,FRAGMENT);gl.compileShader(fs);
+  if(!gl.getShaderParameter(vs,gl.COMPILE_STATUS)||!gl.getShaderParameter(fs,gl.COMPILE_STATUS)){dispose();return null;}
+  program=gl.createProgram();buffer=gl.createBuffer();
+  if(!program||!buffer){dispose();return null;}
+  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS)){dispose();return null;}
+  gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+  for(const [name,size,offset] of [["aPosition",3,0],["aNormal",3,3],["aBary",3,6],["aMaterial",4,9],["aStyle",2,13]] as const){
+   const loc=gl.getAttribLocation(program,name);
+   if(loc<0){dispose();return null;}
+   gl.enableVertexAttribArray(loc);enabled.push(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,CRYSTAL_VERTEX_STRIDE*4,offset*4);
+  }
+  if(gl.getError()!==gl.NO_ERROR){dispose();return null;}
+  // Linked program retains shader code; shader handles need not survive draws.
+  gl.deleteShader(vs);gl.deleteShader(fs);vs=null;fs=null;
+  let allocated=0;
+  return {
+   draw(data:Float32Array):boolean{
+    if(disposed||gl.isContextLost()||!data.length||data.length%(CRYSTAL_VERTEX_STRIDE*3)!==0||!data.every(Number.isFinite))return false;
+    try{
+     gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+     if(allocated!==data.byteLength){gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);allocated=data.byteLength;}
+     else gl.bufferSubData(gl.ARRAY_BUFFER,0,data);
+     gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
+     gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
+     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+     gl.drawArrays(gl.TRIANGLES,0,data.length/CRYSTAL_VERTEX_STRIDE);gl.flush();
+     return !gl.isContextLost()&&gl.getError()===gl.NO_ERROR;
+    }catch{return false;}
+   },dispose
+  };
+ }catch{dispose();return null;}
+}
+/** One-shot compatibility entry for isolated callers. */
+export function drawCrystalFrame(gl:WebGLRenderingContext,data:Float32Array):boolean{
+ const renderer=createCrystalRenderer(gl);
+ if(!renderer)return false;
+ try{return renderer.draw(data);}finally{renderer.dispose();}
 }
