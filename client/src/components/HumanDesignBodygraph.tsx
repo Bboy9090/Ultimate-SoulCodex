@@ -1,3 +1,5 @@
+import BodygraphConstellation from "./BodygraphConstellation";
+import {buildHumanDesignGraph} from "@/lib/humanDesignGraph";
 import { HD_CENTERS, HD_GATES } from "@soulcodex/astrology/human-design-display-data";
 import { hasVerifiedHumanDesignTrust } from "@/lib/profileVerificationReconciliation";
 import { humanDesignChannelLabel, humanDesignDefinedChannels, humanDesignGateLabel, humanDesignGateNumber, normalizeHumanDesignCenters } from "@/lib/humanDesignDisplay";
@@ -15,31 +17,6 @@ const CENTER_POSITIONS: Record<string, { x: number; y: number; shape: "triangle-
   Sacral: { x: 150, y: 245, shape: "square" },
   Root: { x: 150, y: 306, shape: "square" },
 };
-
-const CHANNELS: Record<string, [string, string]> = {
-  "1-8": ["G", "Throat"], "2-14": ["G", "Sacral"], "3-60": ["Sacral", "Root"], "4-63": ["Ajna", "Head"],
-  "5-15": ["Sacral", "G"], "6-59": ["Solar Plexus", "Sacral"], "7-31": ["G", "Throat"], "9-52": ["Sacral", "Root"],
-  "10-20": ["G", "Throat"], "10-34": ["G", "Sacral"], "10-57": ["G", "Spleen"], "11-56": ["Ajna", "Throat"],
-  "12-22": ["Throat", "Solar Plexus"], "13-33": ["G", "Throat"], "16-48": ["Throat", "Spleen"], "17-62": ["Ajna", "Throat"],
-  "18-58": ["Spleen", "Root"], "19-49": ["Root", "Solar Plexus"], "20-34": ["Throat", "Sacral"], "20-57": ["Throat", "Spleen"],
-  "21-45": ["Heart", "Throat"], "23-43": ["Throat", "Ajna"], "24-61": ["Ajna", "Head"], "25-51": ["G", "Heart"],
-  "26-44": ["Heart", "Spleen"], "27-50": ["Sacral", "Spleen"], "28-38": ["Spleen", "Root"], "29-46": ["Sacral", "G"],
-  "30-41": ["Solar Plexus", "Root"], "32-54": ["Spleen", "Root"], "34-57": ["Sacral", "Spleen"], "35-36": ["Throat", "Solar Plexus"],
-  "37-40": ["Solar Plexus", "Heart"], "39-55": ["Root", "Solar Plexus"], "42-53": ["Sacral", "Root"], "47-64": ["Ajna", "Head"],
-};
-
-function channelKey(value: unknown): string | null {
-  if (typeof value === "string") {
-    const match = value.match(/\b(\d{1,2})\s*[-/]\s*(\d{1,2})\b/);
-    if (!match) return null;
-    return [Number(match[1]), Number(match[2])].sort((a, b) => a - b).join("-");
-  }
-  if (value && typeof value === "object" && Array.isArray((value as AnyRecord).gates)) {
-    const gates = (value as AnyRecord).gates.map(Number).filter(Number.isFinite).sort((a: number, b: number) => a - b);
-    return gates.length === 2 ? gates.join("-") : null;
-  }
-  return null;
-}
 
 function gateMeta(gate: string | number) {
   return (HD_GATES as Record<number, { name: string; center: string; keywords: string[] }>)[Number(gate)] ?? null;
@@ -63,16 +40,6 @@ function activationRows(hd: AnyRecord) {
   return result;
 }
 
-function shapePoints(name: string) {
-  const position = CENTER_POSITIONS[name];
-  if (!position) return "";
-  const { x, y, shape } = position;
-  if (shape === "diamond") return String(x) + "," + String(y - 20) + " " + String(x + 24) + "," + String(y) + " " + String(x) + "," + String(y + 20) + " " + String(x - 24) + "," + String(y);
-  if (shape === "triangle-up") return String(x) + "," + String(y - 18) + " " + String(x + 22) + "," + String(y + 18) + " " + String(x - 22) + "," + String(y + 18);
-  if (shape === "triangle-down") return String(x - 22) + "," + String(y - 18) + " " + String(x + 22) + "," + String(y - 18) + " " + String(x) + "," + String(y + 18);
-  return String(x - 21) + "," + String(y - 18) + " " + String(x + 21) + "," + String(y - 18) + " " + String(x + 21) + "," + String(y + 18) + " " + String(x - 21) + "," + String(y + 18);
-}
-
 export default function HumanDesignBodygraph({ data }: { data: Record<string, any> }) {
   if (!hasVerifiedHumanDesignTrust(data)) {
     return (
@@ -86,19 +53,14 @@ export default function HumanDesignBodygraph({ data }: { data: Record<string, an
     );
   }
 
+  const graph=buildHumanDesignGraph(data);
+  if(!graph.coherent)return <section className="sc-panel p-6" data-testid="human-design-topology-unresolved"><h2 className="font-serif text-2xl">BodyGraph evidence unresolved</h2><p role="status">The stored activation, gate, channel or center inventory is incomplete or inconsistent. Your existing core reading is not changed; advanced geometry is withheld.</p></section>;
   const normalizedCenters = normalizeHumanDesignCenters(data.centers);
   const centers = {
     defined: new Set(normalizedCenters.defined),
     undefined: new Set(normalizedCenters.undefined),
   };
   const channels = humanDesignDefinedChannels(data.channels);
-  const drawableChannels = channels
-    .map((value: unknown) => {
-      const key = channelKey(value);
-      const pair = key ? CHANNELS[key] : null;
-      return key && pair ? { key, pair, label: humanDesignChannelLabel(value) } : null;
-    })
-    .filter((value): value is NonNullable<typeof value> => Boolean(value));
   const gates: Array<{ value: unknown; label: string; gateNumber: number | null }> = Array.isArray(data.activatedGates)
     ? data.activatedGates
         .map((value: unknown) => ({
@@ -130,32 +92,7 @@ export default function HumanDesignBodygraph({ data }: { data: Record<string, an
 
       <div className="grid gap-5 xl:grid-cols-[330px_1fr]">
         <div className="mx-auto w-full max-w-[330px]">
-          <svg viewBox="0 0 300 345" role="img" aria-label="Verified Human Design bodygraph centers and channels" className="h-auto w-full">
-            {drawableChannels.map((channel) => {
-              const a = CENTER_POSITIONS[channel.pair[0]];
-              const b = CENTER_POSITIONS[channel.pair[1]];
-              return <line key={channel.key} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--sc-gold-bright)" strokeWidth="5" opacity=".58" />;
-            })}
-
-            {Object.entries(CENTER_POSITIONS).map(([name, position]) => {
-              const isDefined = centers.defined.has(name);
-              const isUnresolved = !isDefined && !centers.undefined.has(name);
-              return (
-                <g key={name}>
-                  <polygon
-                    points={shapePoints(name)}
-                    fill={isDefined ? "rgba(217,182,111,.28)" : "rgba(255,255,255,.025)"}
-                    stroke={isDefined ? "var(--sc-gold-bright)" : "rgba(255,255,255,.24)"}
-                    strokeWidth={isDefined ? "2" : "1.2"}
-                    strokeDasharray={isUnresolved ? "3 3" : undefined}
-                  />
-                  <text x={position.x} y={position.y + 3} textAnchor="middle" fill={isDefined ? "var(--sc-ivory)" : "var(--sc-stone)"} fontSize="8">
-                    {name === "Solar Plexus" ? "Solar" : name}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
+          <BodygraphConstellation model={graph}/>
 
           <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
             <div className="rounded-xl border border-[var(--sc-line-gold)] bg-[rgba(217,182,111,.05)] p-3">
