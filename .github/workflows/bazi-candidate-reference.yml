@@ -4,6 +4,10 @@ on:
     paths:
       - "packages/astrology/bazi-calendar-candidate.ts"
       - "tests/bazi-calendar-candidate.test.ts"
+      - "shared/omniverse-system-candidates.ts"
+      - "scripts/omniverse-candidate-report.ts"
+      - "tests/omniverse-candidate-report.test.ts"
+      - "server/services/vedic-sidereal-candidate.ts"
       - "shared/system-registry.ts"
       - ".github/workflows/bazi-candidate-reference.yml"
   workflow_dispatch:
@@ -27,4 +31,4 @@ jobs:
       - name: Isolated typecheck
         run: ./node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target ES2022 --module nodenext --moduleResolution nodenext packages/astrology/bazi-calendar-candidate.ts
       - name: Reference and negative cases
-        run: node --import tsx --test tests/bazi-calendar-candidate.test.ts
+        run: node --import tsx --test tests/bazi-calendar-candidate.test.ts tests/omniverse-candidate-report.test.ts
