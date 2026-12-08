@@ -12,6 +12,7 @@ import {
   circleSharedPlacements,
   circleViewerPlacements,
   disclosedChips,
+  friendProjectionsAgree,
   explainSoulCircleError,
   inviteMessage,
   inviteUrl,
@@ -282,4 +283,35 @@ test("private detail view discards stale and hidden projections and gates on hyd
   assert.match(page,/version !== requestVersion\.current/);
   assert.match(page,/isHydrated \? circleViewerPlacements/);
   assert.match(page,/admittedMatches\.length\}\/4 friendship placements/);
+});
+
+test("friend roster and detail projections reject stale or expanded disclosure", () => {
+  const roster = {
+    id: "link-1",
+    displayName: "Soul Circle friend",
+    theirChartStatus: "shared" as const,
+    theirChart: { sunSign: "Virgo", moonSign: "Cancer" },
+    iShare: null,
+  };
+  assert.equal(friendProjectionsAgree(roster, { ...roster, myPreview: null }), true);
+
+  // A revocation or partial field reduction must defeat a formerly allowed view.
+  assert.equal(friendProjectionsAgree(
+    { ...roster, theirChartStatus: "not_shared", theirChart: null },
+    roster,
+  ), false);
+  assert.equal(friendProjectionsAgree(
+    { ...roster, theirChart: { sunSign: "Virgo" } },
+    roster,
+  ), false, "even unchanged 'shared' status does not authorize an old Moon");
+  assert.equal(friendProjectionsAgree(
+    { ...roster, displayName: "Soul Circle friend" },
+    { ...roster, displayName: "Old consented display name" },
+  ), false);
+  assert.equal(friendProjectionsAgree(
+    { ...roster, id: "different-link" },
+    roster,
+  ), false);
+  const changedMyGrant = { ...roster, iShare: { fields: ["sunSign" as const], expiresAt: "2026-12-09T12:00:00Z" } };
+  assert.equal(friendProjectionsAgree(changedMyGrant, roster), false, "old outgoing grant must not be displayed alongside a new roster");
 });
