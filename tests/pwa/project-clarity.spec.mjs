@@ -140,6 +140,12 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
   await expect(planetFocus.getByTestId("planetary-focus-result").getByRole("heading", {name:"Potential tension"})).toBeVisible();
   await expect(planetFocus.getByTestId("planetary-focus-result")).toContainText("One thing to try:");
   await expect(planetFocus.getByRole("button", {name:/Mercury in Virgo/})).toHaveAttribute("aria-pressed", "true");
+  const fullLibrary = readings.getByTestId("planetary-full-library");
+  await expect(fullLibrary).not.toHaveAttribute("open", "");
+  await expect(planetFocus.getByTestId("planetary-focus-result")).toBeVisible();
+  await fullLibrary.locator("summary").click();
+  await expect(fullLibrary).toHaveAttribute("open", "");
+  await expect(fullLibrary.getByRole("heading", {name:/Moon in Virgo/})).toBeVisible();
   await expect(page.getByTestId("planetary-plus-depth")).toHaveCount(0);
   await expect(page.getByRole("complementary", { name: "Free and Plus placement access", exact: true })).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready);
