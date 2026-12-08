@@ -2,10 +2,7 @@ import { canonicalNumberPattern } from '@shared/symbolic-vocabulary';
 import {
   calcLifePath,
   calcBirthday,
-  calcExpression,
-  calcSoulUrge,
-  calcPersonality,
-  calcMaturity,
+  calcAvailableNameNumerology,
   calcPersonalYear,
 } from '@soulcodex/core';
 
@@ -67,12 +64,6 @@ function isValidDate(dateStr: string): boolean {
   );
 }
 
-function isValidName(name: string): boolean {
-  if (!name || typeof name !== 'string') return false;
-  const letters = name.replace(/[^A-Za-z]/g, '');
-  return letters.length > 0;
-}
-
 function lifePathInterpretation(lifePath: number): string {
   const pattern = canonicalNumberPattern(lifePath);
   if (!pattern) return `Life Path ${lifePath}: deterministic number, symbolic interpretation.`;
@@ -93,18 +84,7 @@ export function calculateNumerology(fullBirthName: string | null | undefined, bi
   const birthday = calcBirthday(birthDate);
   const personalYear = calcPersonalYear(birthDate);
 
-  const normalizedBirthName =
-    typeof fullBirthName === 'string' && fullBirthName.trim()
-      ? fullBirthName.trim()
-      : null;
-  const usableBirthName =
-    normalizedBirthName && isValidName(normalizedBirthName)
-      ? normalizedBirthName
-      : null;
-  const expression = usableBirthName ? calcExpression(usableBirthName) : null;
-  const soulUrge = usableBirthName ? calcSoulUrge(usableBirthName) : null;
-  const personality = usableBirthName ? calcPersonality(usableBirthName) : null;
-  const maturity = usableBirthName ? calcMaturity(birthDate, usableBirthName) : null;
+  const { expression, soulUrge, personality, maturity } = calcAvailableNameNumerology(fullBirthName, birthDate);
 
   return {
     status: 'resolved',
@@ -119,18 +99,18 @@ export function calculateNumerology(fullBirthName: string | null | undefined, bi
       lifePath: lifePathInterpretation(lifePath),
       birthday: `Birthday Number ${birthday}: a deterministic reduction of the calendar day of birth used as symbolic reflection.`,
       expression: expression === null
-        ? "Expression unavailable: full birth name was not supplied."
+        ? "Expression unavailable: the required name letters were missing or unsupported."
         : `Expression Number ${expression}: deterministic from the supplied full birth name; interpretation is symbolic.`,
       soulUrge: soulUrge === null
-        ? "Soul Urge unavailable: full birth name was not supplied."
+        ? "Soul Urge unavailable: the required name letters were missing or unsupported."
         : `Soul Urge ${soulUrge}: deterministic from vowels in the supplied full birth name; interpretation is symbolic.`,
       personality: personality === null
-        ? "Personality Number unavailable: full birth name was not supplied."
+        ? "Personality Number unavailable: the required name letters were missing or unsupported."
         : `Personality Number ${personality}: deterministic from consonants in the supplied full birth name; interpretation is symbolic.`,
       maturity: maturity === null
-        ? "Maturity Number unavailable: full birth name was not supplied."
+        ? "Maturity Number unavailable: the required name letters were missing or unsupported."
         : `Maturity Number ${maturity}: deterministic from Life Path plus Expression using the supplied full birth name; interpretation is symbolic.`,
-      personalYear: `Personal Year ${personalYear}: This year brings opportunities aligned with your current growth cycle.`
+      personalYear: `Personal Year ${personalYear}: a deterministic calendar-year cycle; its interpretation is symbolic, not a forecast.`
     }
   };
 }
