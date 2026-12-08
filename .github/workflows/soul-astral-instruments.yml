@@ -4,6 +4,8 @@ on:
     paths:
       - "client/src/components/SoulAtlasInstruments.tsx"
       - "client/src/components/OmniverseField.tsx"
+      - "client/src/components/OmniverseTraditions.tsx"
+      - "shared/omniverse-system-candidates.ts"
       - "client/src/components/NumerologyConstellation.tsx"
       - "packages/core/compute/numerology.ts"
       - "client/src/components/SoulJourneyNavigator.tsx"
