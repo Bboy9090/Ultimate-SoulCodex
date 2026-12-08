@@ -8,10 +8,12 @@ function finiteNumber(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 function gateInteger(value:unknown):number|null {
+  if (typeof value === "string" && !/^\d{1,2}$/.test(value.trim())) return null;
   const number=finiteNumber(value);
   return number!==null&&Number.isInteger(number)&&number>=1&&number<=64?number:null;
 }
 function lineInteger(value:unknown):number|null {
+  if (typeof value === "string" && !/^[1-6]$/.test(value.trim())) return null;
   const number=finiteNumber(value);
   return number!==null&&Number.isInteger(number)&&number>=1&&number<=6?number:null;
 }
