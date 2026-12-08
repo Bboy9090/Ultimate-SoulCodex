@@ -286,6 +286,8 @@ test("Soul Circle hides previous friend and account results, including revocatio
   const lens = page.getByTestId("circle-relationship-lens");
   await expect(lens).toBeVisible();
   await expect(lens.getByRole("button",{name:"Emotional rhythm"})).toHaveAttribute("aria-pressed","true");
+  // The active friend comparison must expose the selected theme and both perspectives to assistive technology.
+  await expect(lens.getByRole("status",{name:/Emotional rhythm comparison: your .+, their .+/})).toBeVisible();
   await expect(lens.getByRole("group",{name:"Selected shared placement"})).toContainText("Virgo");
   await lens.getByText("When this reading may not fit",{exact:true}).click();
   await expect(lens.getByTestId("circle-lens-counterexample")).toContainText("shared symbolism is not a reason to expect agreement");
