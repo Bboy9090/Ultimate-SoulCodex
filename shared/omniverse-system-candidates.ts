@@ -43,3 +43,21 @@ export const TRIGRAMS=[
  {id:"gen",name:"Gen",symbol:"Mountain",lines:[0,0,1]},
  {id:"dui",name:"Dui",symbol:"Lake",lines:[1,1,0]},
 ] as const;
+
+/** Gregorian civil-date sexagenary day, not a Four Pillars birth chart.
+ * Anchor: 2019-01-27 (JDN 2458511) = Jia-Zi.
+ * https://ytliu0.github.io/ChineseCalendar/sexagenary
+ * UTC noon is a date-only arithmetic representation, not a birth instant.
+ * No hour, solar terms or alternate 23:00 rollover inferred.
+ */
+export function sexagenaryCivilDay(date:string){
+ if(typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date))return null;
+ const year=Number(date.slice(0,4));
+ if(year<1901||year>2100)return null;
+ const noon=new Date(date+"T12:00:00Z");
+ if(!Number.isFinite(noon.getTime())||noon.toISOString().slice(0,10)!==date)return null;
+ const jdn=noon.getTime()/86400000+2440587.5;
+ const index=mod(jdn-2458511,60);
+ const stem=index%10,branch=index%12;
+ return {status:"calculated_unverified" as const,convention:"Gregorian civil day · midnight boundary" as const,jdn,cycleNumber:index+1,stem:STEMS[stem],branch:BRANCHES[branch],element:ELEMENTS[Math.floor(stem/2)],polarity:stem%2===0?"Yang":"Yin"};
+}
