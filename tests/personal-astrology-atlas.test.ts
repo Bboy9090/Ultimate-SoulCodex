@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PERSONAL_ATLAS_HOUSE_CONTRACT, personalAtlasPlacements, verifiedHouseCusps } from "../client/src/lib/personalAstrologyAtlas";
+import { PERSONAL_ATLAS_HOUSE_CONTRACT, personalAtlasPlacements, personalAtlasOverview, verifiedHouseCusps } from "../client/src/lib/personalAstrologyAtlas";
 
 const placementEvidence = {
   source: "independent ephemeris comparison",
@@ -76,4 +76,34 @@ test("verified records with unsupported sign labels fail closed", () => {
   invalidCusp.houses[3].sign = "Ophiuchus";
   assert.deepEqual(personalAtlasPlacements(invalidCusp), []);
   assert.deepEqual(verifiedHouseCusps(invalidCusp), []);
+});
+
+test("overview preserves verified signs when houses are absent without widening sharing", () => {
+  const input = chart();
+  input.houses.pop();
+  const rows = personalAtlasOverview(input);
+  assert.equal(rows.length,11);
+  assert.equal(rows.find(row=>row.key==="sun")?.sign,"Virgo");
+  assert.equal(rows.find(row=>row.key==="sun")?.house,undefined);
+  assert.deepEqual(personalAtlasPlacements(input),[]);
+  assert.deepEqual(verifiedHouseCusps(input),[]);
+});
+test("overview withholds conflicting aliases and unsupported labels", () => {
+  const input = chart();
+  const conflicted = {...input,sun:{sign:"Libra",verificationStatus:"verified",evidence:placementEvidence}};
+  assert.equal(personalAtlasOverview(conflicted).some(row=>row.key==="sun"),false);
+  const malformed = {planets:{sun:{sign:"Virgo",verificationStatus:"verified"},moon:{sign:"Not a sign",verificationStatus:"verified",evidence:placementEvidence}}};
+  assert.deepEqual(personalAtlasOverview(malformed),[]);
+});
+test("full-range stable sign is available without borrowing a house", () => {
+  const input = chart();
+  input.planets.sun = {sign:"Virgo",verificationStatus:"calculated",evidenceState:"stable_across_range",rangeEvidence:{resolutionMinutes:1,rangeStartLocal:"1990-09-17T00:00",rangeEndLocal:"1990-09-17T23:59",timezone:"America/New_York",testedValues:1440}} as any;
+  const sun=personalAtlasOverview(input).find(row=>row.key==="sun");
+  assert.equal(sun?.evidenceState,"stable_across_range");
+  assert.equal(sun?.house,undefined);
+  assert.equal(personalAtlasPlacements(input).some(row=>row.key==="sun"),false);
+});
+test("overview retains existing governed full chart and angle results", () => {
+  const input=chart();
+  assert.deepEqual(personalAtlasOverview(input).map(({evidenceState,...row})=>row),personalAtlasPlacements(input));
 });
