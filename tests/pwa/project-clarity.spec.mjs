@@ -203,7 +203,7 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
   await expect(savedSummary).toBeVisible();
   await expect(savedSummary.getByRole("heading", { name: "Your deeper reading", exact: true })).toBeVisible();
   await expect(savedSummary.getByTestId("diamond-summary-provenance")).toContainText("Source trail:");
-  await expect(savedSummary).not.toContainText("verified personal finding.");
+  await expect(savedSummary.getByTestId("diamond-summary-provenance")).toContainText(/not proof|not a verified personal finding/);
   await page.goto("/pricing");
   await expect(page.getByText("Soul Codex+ active · Complimentary lifetime owner access", { exact: true })).toBeVisible();
   expect(runtimeErrors).toEqual([]);
