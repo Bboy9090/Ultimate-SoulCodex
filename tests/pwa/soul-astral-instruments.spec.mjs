@@ -61,6 +61,21 @@ test("signature uses admitted core signals, changes with profile and withholds a
  await expect(sig.getByText("2 of 4 core inputs available")).toBeVisible();
  await expect(sig.getByTestId("signature-facet-sun")).toHaveAttribute("data-value","Virgo");
  await expect(sig.getByTestId("signature-facet-moon")).toHaveAttribute("data-value","unavailable");
+ const mesh=sig.getByTestId("soul-crystal-mesh");
+ await expect(mesh).toHaveAttribute("data-view","front");
+ const getPoints=()=>mesh.locator("polygon").evaluateAll(nodes=>nodes.map(n=>n.getAttribute("points")));
+ const front=await getPoints();
+ await sig.getByRole("button",{name:"Quarter",exact:true}).focus();
+ await page.keyboard.press("Enter");
+ await expect(mesh).toHaveAttribute("data-view","quarter");
+ expect(await getPoints()).not.toEqual(front);
+ await sig.getByRole("button",{name:"Reverse",exact:true}).click();
+ await expect(mesh).toHaveAttribute("data-view","reverse");
+ expect(await getPoints()).not.toEqual(front);
+ await sig.getByRole("button",{name:"Front",exact:true}).click();
+ expect(await getPoints()).toEqual(front);
+ const sunBefore=await mesh.locator('[data-facet="sun"]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute("points")));
+ expect(sunBefore.length).toBeGreaterThan(0);
  await sig.getByRole("button",{name:"Life Path 9"}).click();
  await expect(sig.getByRole("heading",{name:"9",exact:true})).toBeVisible();
  await expect(sig.getByText("Fixture arithmetic")).toBeVisible();
@@ -68,6 +83,7 @@ test("signature uses admitted core signals, changes with profile and withholds a
  await expect(sig.getByRole("heading",{name:"Not established"})).toBeVisible();
  await page.getByRole("button",{name:"Fixture change sign"}).click();
  await expect(sig.getByTestId("signature-facet-sun")).toHaveAttribute("data-value","Aries");
+ expect(await mesh.locator('[data-facet="sun"]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute("points")))).not.toEqual(sunBefore);
  await sig.getByRole("button",{name:"Sun Aries"}).click();
  await expect(sig.getByRole("heading",{name:"Aries",exact:true})).toBeVisible();
  mkdirSync("artifacts/soul-astral",{recursive:true});
@@ -76,6 +92,7 @@ test("signature uses admitted core signals, changes with profile and withholds a
  await expect(sig.getByTestId("signature-facet-sun")).toHaveAttribute("data-value","unavailable");
  await page.getByRole("button",{name:"Fixture invalid inputs"}).click();
  await expect(sig.getByText("0 of 4 core inputs available")).toBeVisible();
+ await expect(mesh.locator('[data-cut-state="admitted"]')).toHaveCount(0);
  await expect(sig.getByTestId("signature-facet-life-path")).toHaveAttribute("data-value","unavailable");
  await page.evaluate(()=>document.documentElement.dataset.cosmicMotion="still");
  expect(await sig.locator(".scs-orbits").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
