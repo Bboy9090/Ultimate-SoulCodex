@@ -30,8 +30,6 @@ test("structured gate-lines retain canonical gate numbers for metadata lookup", 
 });
 test("gate and line display refuses malformed values rather than rounding or coercing",()=>{
   for(const input of [null,true,false,[],{},0,65,12.7,"12.7","12.25","12.0","", "  ", {gate:12,line:0},{gate:12,line:7},{gate:12,line:null},{gate:12.5,line:2}]){
-    // 12.0 is an integer-valued string; it is accepted as gate 12, not line zero.
-    if(input==="12.0") continue;
     assert.equal(humanDesignGateNumber(input),null);
     assert.equal(humanDesignGateLabel(input),"");
   }
