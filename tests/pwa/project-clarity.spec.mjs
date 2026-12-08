@@ -132,6 +132,11 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
   await expect(readings).toContainText("Moon in Virgo · House 11");
   await expect(readings).toContainText("Mercury in Virgo · House 11");
   await expect(readings).toContainText("friendships, groups, collective projects");
+  const planetFocus = readings.getByTestId("planetary-reading-focus");
+  await expect(planetFocus.getByRole("button", {name:/Sun in Virgo/})).toHaveAttribute("aria-pressed", "true");
+  await planetFocus.getByRole("button", {name:/Mercury in Virgo/}).click();
+  await expect(planetFocus.getByTestId("planetary-focus-result")).toContainText("Mercury in Virgo");
+  await expect(planetFocus.getByRole("button", {name:/Mercury in Virgo/})).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("planetary-plus-depth")).toHaveCount(0);
   await expect(page.getByRole("complementary", { name: "Free and Plus placement access", exact: true })).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready);
