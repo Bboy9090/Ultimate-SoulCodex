@@ -21,3 +21,10 @@ Run workspace build, TypeScript, existing diamond synthesis gate (including soul
 
 ## Follow-up
 Personal Soul Atlas progressive-disclosure and chart parity audit, exact aspect admission, independently qualified Human Design comparison and further birth-derived systems require their own evidence contracts. Existing optional discussion prompts are not prerequisites for generation.
+
+## Wave 2 — Personal Atlas
+- Separate display-only sign admission from the existing strict Equal House and friend-sharing selector. Preserve supported signs even when house geometry is incomplete, and withhold contradictory aliases.
+- Add selected placement strength, shadow, practical integration and interactive governed cusp exploration to the existing Atlas route. Keep the educational wheel explicitly separate from personal geometry.
+- Reject null, blank and nonnumeric values rather than displaying them as zero degrees or exact aspects.
+- Added node:test regressions and a fixture-backed Playwright mobile/keyboard journey. Exact-head execution is required before promotion.
+- Do not claim new house-system support, independently calculated aspects, or new Human Design gates from this presentation change.
