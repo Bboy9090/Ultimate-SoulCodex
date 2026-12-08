@@ -6,8 +6,8 @@ import { useProductAccess } from "@/hooks/useProductAccess";
 import { tierAllowsCapability } from "@shared/product-access";
 import { circleOrbitInsights, compareFriendCharts } from "@/lib/friendChartCompatibility";
 import { circleSharedPlacements, circleViewerPlacements, soulCircleApi, type SoulCircleFriend } from "@/lib/soulCircleClient";
+import { resolveSoulOrbitPage, SOUL_ORBIT_PAGE_SIZE } from "@/lib/soulOrbitNavigation";
 
-const PAGE_SIZE = 6;
 const PREVIEW_LIFETIME_MS = 60_000;
 
 /** Fresh single-friend projection, discarded on selection/account change, hidden
@@ -91,15 +91,13 @@ function ConnectionPreview({ id }: { id: string }) {
 export default function SoulOrbit({ friends }: { friends: SoulCircleFriend[] }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [page, setPage] = useState(0);
-  const pageCount = Math.ceil(friends.length / PAGE_SIZE);
-  const currentPage = Math.max(0, Math.min(page, pageCount - 1));
-  const visible = friends.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+  const { pageCount, currentPage, selectedIndex } = resolveSoulOrbitPage(friends, selectedId, page);
+  const visible = friends.slice(currentPage * SOUL_ORBIT_PAGE_SIZE, (currentPage + 1) * SOUL_ORBIT_PAGE_SIZE);
   const selected = visible.find(row => row.id === selectedId);
-  const selectedIndex = friends.findIndex(row => row.id === selectedId);
   const selectAdjacentFriend = (direction: -1 | 1) => {
     const nextIndex = selectedIndex + direction;
     if (selectedIndex < 0 || nextIndex < 0 || nextIndex >= friends.length) return;
-    setPage(Math.floor(nextIndex / PAGE_SIZE));
+    setPage(Math.floor(nextIndex / SOUL_ORBIT_PAGE_SIZE));
     setSelectedId(friends[nextIndex].id);
   };
   if (!friends.length) return null;
