@@ -2,6 +2,7 @@ import { apiFetch } from "./queryClient";
 import { ATLAS_SIGNS, type AtlasSign } from "./astrologyAtlas";
 import type { SharedChartPlacement } from "./friendChartCompatibility";
 import { personalAtlasPlacements } from "./personalAstrologyAtlas";
+import { CONNECTION_PLACEMENT_KEYS, type ConnectionPlacementKey } from "./connectionRepository";
 import { getVerifiedPlacement } from "./placementVerification";
 
 /**
@@ -175,9 +176,14 @@ const SIGN_SET = new Set<string>(ATLAS_SIGNS);
 
 /** Placements a friend shared, shaped for compareFriendCharts. Unknown signs are dropped, not guessed. */
 export function comparablePlacements(chart: SoulCircleChart | null | undefined): SharedChartPlacement[] {
-  return (chart?.comparisonChart ?? []).flatMap((row) =>
-    SIGN_SET.has(row.sign) ? [{ key: row.key, sign: row.sign as AtlasSign, house: row.house }] : [],
-  );
+  const rows = Array.isArray(chart?.comparisonChart) ? chart.comparisonChart : [];
+  return CONNECTION_PLACEMENT_KEYS.flatMap(key => {
+    const matches = rows.filter(row => row && row.key === key);
+    if (matches.length !== 1 || !SIGN_SET.has(matches[0].sign)) return [];
+    const row = matches[0];
+    const house = Number.isInteger(row.house) && row.house >= 1 && row.house <= 12 ? row.house : undefined;
+    return [{key: key as ConnectionPlacementKey, sign: row.sign as AtlasSign, ...(house === undefined ? {} : {house})}];
+  });
 }
 
 export function inviteUrl(origin: string, path: string): string {
@@ -244,7 +250,9 @@ export function splitUpdates<T extends { read: boolean }>(items: T[], showAll: b
  */
 export function circleSharedPlacements(chart: SoulCircleChart | null | undefined): SharedChartPlacement[] {
   const rows = comparablePlacements(chart).filter(row => row.key !== "moon");
+  const rawMoons = Array.isArray(chart?.comparisonChart) ? chart.comparisonChart.filter(row => row?.key === "moon") : [];
   const moons = comparablePlacements(chart).filter(row => row.key === "moon");
+  if (rawMoons.length > 1 || (rawMoons.length === 1 && moons.length !== 1)) return rows;
   const sign = typeof chart?.moonSign === "string" && SIGN_SET.has(chart.moonSign) ? chart.moonSign as AtlasSign : undefined;
   if (moons.length > 1 || (moons.length === 1 && sign && moons[0].sign !== sign)) return rows;
   if (moons.length === 1) return [...rows, moons[0]];
