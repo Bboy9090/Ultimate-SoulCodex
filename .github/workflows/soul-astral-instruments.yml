@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - "client/src/components/SoulAtlasInstruments.tsx"
+      - "client/src/lib/soulCrystalGeometry.ts"
       - "client/src/components/OmniverseField.tsx"
       - "client/src/components/OmniverseTraditions.tsx"
       - "client/src/components/ElementalMaterial.tsx"
