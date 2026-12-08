@@ -29,7 +29,7 @@ export function isCurrentOrbitProjection<T extends {
   theirChartStatus: "not_shared" | "shared" | "unavailable";
 }>(
   currentRow: T,
-  loaded: { listRow: T; friend: T } | null,
+  loaded: { listRow: T; friend: { id: string; theirChartStatus: "not_shared" | "shared" | "unavailable" } } | null,
 ): boolean {
   if (!loaded || loaded.listRow !== currentRow || loaded.friend.id !== currentRow.id) return false;
   return currentRow.theirChartStatus === "shared" || loaded.friend.theirChartStatus !== "shared";
