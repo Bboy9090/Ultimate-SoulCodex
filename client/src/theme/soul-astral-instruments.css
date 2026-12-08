@@ -241,3 +241,22 @@ html[data-cosmic-motion="still"] .sco-orbit-preview{animation:none!important}
 .sco-friend-step button{min-width:0}
 .sco-friend-step span{white-space:nowrap}
 @media(max-width:380px){.sco-friend-step button{font-size:12px;padding:8px}}
+
+/* Omniverse structural observatories: six-line geometry and calendar evidence. */
+.sco-hex-atlas{display:grid;gap:12px;min-width:0;padding-top:18px;border-top:1px solid #776c92}
+.sco-hex-atlas header p:not(.sca-eyebrow){font-size:14px;line-height:1.6;color:#d6d9e8}
+.sco-hex-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;min-width:0}
+.sco-hex-grid button{min-width:0;min-height:48px;display:grid;place-items:center;gap:2px;padding:3px;border:1px solid #667b9a;border-radius:9px;background:#142136;color:#f3d69f;cursor:pointer}
+.sco-hex-grid button span{font-size:24px;line-height:1.1}
+.sco-hex-grid button small{font-size:11px;color:#d5deeb}
+.sco-hex-grid button[aria-pressed=true]{background:#393752;border-color:#ffe0a1;box-shadow:inset 0 0 0 1px #e1c68e,0 0 12px #c49af44d}
+.sco-hex-grid button:focus-visible{outline:2px solid #ffe0a1;outline-offset:2px}
+.sco-hex-scene{padding:12px;border:1px solid #84789b}
+.sco-hex-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:center}
+.sco-hex-pair article{min-width:0;background:#101b2dba;border:1px solid #6e7791;border-radius:16px;padding:8px;overflow-wrap:anywhere}
+.sco-hex-figure{display:block;width:100%;height:auto;max-width:190px;margin:auto}
+.sco-hex-pair h4{font-family:Georgia,serif;font-size:21px;color:#f3d69f}
+.sco-hex-pair p{font-size:12px;color:#dce4ed}
+#sco-civil-date{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid #9d8cac;border-radius:10px;background:#132035;color:#f4e6c9;color-scheme:dark}
+#sco-civil-date:focus-visible{outline:2px solid #ffe0a1;outline-offset:2px}
+@media(max-width:540px){.sco-hex-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.sco-hex-grid button{min-height:52px}}
