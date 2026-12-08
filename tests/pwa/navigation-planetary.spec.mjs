@@ -285,3 +285,25 @@ test("Navigation and planetary browser acceptance: cosmic shared-chart orbit res
     await assertNoOverflow(page, "populated orbit " + width);
   }
 });
+
+test("Omniverse procedural surfaces follow all ten educational planet selections",async({page},testInfo)=>{
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.setViewportSize({width:390,height:844});
+ await page.goto("/systems",{waitUntil:"domcontentloaded"});
+ const explorer=page.getByTestId("planetary-educational-preview");
+ const group=explorer.getByRole("group",{name:"Interactive ring of ten selectable planetary symbols"});
+ for(const key of ["sun","moon","mercury","venus","mars","jupiter","saturn","uranus","neptune","pluto"]){
+  const label=key[0].toUpperCase()+key.slice(1);
+  await group.getByRole("button",{name:"Explore "+label,exact:true}).click();
+  await expect(explorer.locator(".sco-material")).toHaveCount(1);
+  await expect(explorer.locator(".sco-material")).toHaveAttribute("data-material",key);
+  await expect(explorer.getByTestId("planetary-preview-selection")).toContainText(label);
+  await expect(explorer.getByTestId("celestial-material-pattern")).toHaveCount(1);
+ }
+ await group.getByRole("button",{name:"Explore Saturn",exact:true}).click();
+ await page.emulateMedia({reducedMotion:"reduce"});
+ expect(await explorer.locator(".sco-planet-core").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
+ await assertNoOverflow(page,"procedural Saturn mobile");
+ await testInfo.attach("omniverse-saturn-mobile.png",{body:await explorer.screenshot({animations:"disabled"}),contentType:"image/png"});
+ expect(errors).toEqual([]);
+});
