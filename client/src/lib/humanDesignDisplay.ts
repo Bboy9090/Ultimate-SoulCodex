@@ -1,24 +1,34 @@
 type AnyRecord = Record<string, unknown>;
 
+const CENTER_NAMES = ["Head","Ajna","Throat","G","Heart","Spleen","Solar Plexus","Sacral","Root"] as const;
+
 function finiteNumber(value: unknown): number | null {
-  const parsed = typeof value === "number" ? value : Number(value);
+  if (typeof value !== "number" && (typeof value !== "string" || !/^\d+(?:\.\d+)?$/.test(value.trim()))) return null;
+  const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
+}
+function gateInteger(value:unknown):number|null {
+  const number=finiteNumber(value);
+  return number!==null&&Number.isInteger(number)&&number>=1&&number<=64?number:null;
+}
+function lineInteger(value:unknown):number|null {
+  const number=finiteNumber(value);
+  return number!==null&&Number.isInteger(number)&&number>=1&&number<=6?number:null;
 }
 
 export function normalizeHumanDesignCenters(value: unknown): { defined: string[]; undefined: string[] } {
-  if (!value || typeof value !== "object") return { defined: [], undefined: [] };
+  if (!value || typeof value !== "object" || Array.isArray(value)) return { defined: [], undefined: [] };
   const centers = value as AnyRecord;
-
+  const defined: string[] = [], undefinedCenters: string[] = [];
   if (Array.isArray(centers.defined) || Array.isArray(centers.undefined)) {
-    return {
-      defined: Array.isArray(centers.defined) ? centers.defined.map(String).filter(Boolean) : [],
-      undefined: Array.isArray(centers.undefined) ? centers.undefined.map(String).filter(Boolean) : [],
-    };
-  }
-
-  const defined: string[] = [];
-  const undefinedCenters: string[] = [];
-  for (const [name, row] of Object.entries(centers)) {
+    const a = Array.isArray(centers.defined) ? centers.defined : [];
+    const b = Array.isArray(centers.undefined) ? centers.undefined : [];
+    for (const name of CENTER_NAMES) {
+      if (a.includes(name) && !b.includes(name)) defined.push(name);
+      if (b.includes(name) && !a.includes(name)) undefinedCenters.push(name);
+    }
+  } else for (const name of CENTER_NAMES) {
+    const row = Object.hasOwn(centers,name) ? centers[name] : null;
     if (!row || typeof row !== "object") continue;
     if ((row as AnyRecord).defined === true) defined.push(name);
     if ((row as AnyRecord).defined === false) undefinedCenters.push(name);
@@ -50,31 +60,34 @@ export function humanDesignChannelLabel(value: unknown): string {
   return [gatePair || key, name].filter(Boolean).join(" · ") || "Structured channel";
 }
 
+/** Accept exact gate integers or an explicit gate.line token. Never truncate
+ * arbitrary decimal values or coerce null, booleans, arrays or blank strings. */
 export function humanDesignGateNumber(value: unknown): number | null {
-  const primitive = finiteNumber(value);
-  if (primitive !== null) {
-    const whole = Math.trunc(primitive);
-    return whole >= 1 && whole <= 64 ? whole : null;
+  if (typeof value === "string") {
+    const match = /^(\d{1,2})\.([1-6])$/.exec(value.trim());
+    if (match) return gateInteger(match[1]);
   }
-  if (!value || typeof value !== "object") return null;
+  const primitive = gateInteger(value);
+  if (primitive !== null) return primitive;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const row = value as AnyRecord;
-  const gate = finiteNumber(row.gate ?? row.number ?? row.id);
-  if (gate === null) return null;
-  const whole = Math.trunc(gate);
-  return whole >= 1 && whole <= 64 ? whole : null;
+  const gate = gateInteger(row.gate ?? row.number ?? row.id);
+  if (gate === null || (Object.hasOwn(row,"line") && lineInteger(row.line)===null)) return null;
+  return gate;
 }
 
 export function humanDesignGateLabel(value: unknown): string {
-  const primitive = finiteNumber(value);
-  if (primitive !== null) return String(primitive);
-  if (!value || typeof value !== "object") return String(value ?? "").trim();
-
+  const gate = humanDesignGateNumber(value);
+  if (gate === null) return "";
+  if (typeof value === "string") {
+    const line = /^(\d{1,2})\.([1-6])$/.exec(value.trim())?.[2];
+    return line ? `${gate}.${line}` : String(gate);
+  }
+  if (typeof value === "number") return String(gate);
   const row = value as AnyRecord;
-  const gate = finiteNumber(row.gate ?? row.number ?? row.id);
-  const line = finiteNumber(row.line);
+  const line = lineInteger(row.line);
   const name = typeof row.name === "string" ? row.name.trim() : "";
-  const gatePart = gate === null ? "" : line === null ? String(gate) : `${gate}.${line}`;
-  return [gatePart, name].filter(Boolean).join(" · ") || "Structured gate";
+  return [line === null ? String(gate) : `${gate}.${line}`, name].filter(Boolean).join(" · ");
 }
 
 export function humanDesignListLabel(
