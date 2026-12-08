@@ -104,6 +104,7 @@ jobs:
             server/__tests__/numerology-core-contract.test.ts \
             tests/human-design-display-contract.test.ts \
             tests/human-design-graph.test.ts \
+            tests/soul-crystal-geometry.test.ts \
             tests/human-design-shape-normalization-contract.test.ts \
             tests/human-design-trust.test.ts \
             tests/human-design-progressive-disclosure-contract.test.ts \
