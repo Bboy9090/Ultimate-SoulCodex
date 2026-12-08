@@ -115,10 +115,23 @@ export function SoulSignature({signals}:{signals:readonly ClaritySignal[]}){
     <svg viewBox="0 0 360 360" role="img" aria-label="Four-facet crystal: a symbolic illustration of available core profile inputs">
      <defs><radialGradient id={id("halo")}><stop stopColor="#b2a5e8" stopOpacity=".3"/><stop offset="1" stopColor="#101624" stopOpacity="0"/></radialGradient>{facets.map(f=><linearGradient key={f.id} id={id(f.id)} x1="0" y1="0" x2="1" y2="1"><stop stopColor={f.color} stopOpacity={f.signal?.confidence==="stable"?.48:.86}/><stop offset=".58" stopColor={f.color} stopOpacity=".25"/><stop offset="1" stopColor="#111928" stopOpacity=".95"/></linearGradient>)}</defs>
      <circle cx="180" cy="180" r="179" fill={"url(#"+id("halo")+")"}/>
+     <g className="sco-crystal-crown" fill="none" stroke="#d8bf91" strokeOpacity=".52"><path d="M180 36 285 96 285 248 180 324 75 248 75 96Z"/><path d="M180 36 180 324 M75 96 285 248 M285 96 75 248" strokeWidth=".5" strokeDasharray="2 5"/></g>
      {[151,132,101].map(radius=><circle key={radius} cx="180" cy="180" r={radius} fill="none" stroke="#c2a77a" strokeOpacity=".55" strokeWidth=".7"/>)}
      {Array.from({length:48},(_,i)=>{const a=i*Math.PI/24,from=i%4===0?146:151;return <line key={i} x1={180+Math.cos(a)*from} y1={180+Math.sin(a)*from} x2={180+Math.cos(a)*159} y2={180+Math.sin(a)*159} stroke="#d9bd86" opacity={i%4===0?.85:.25}/>})}
      <g className="scs-orbits" fill="none" stroke="#a7b5d3" strokeOpacity=".4" strokeWidth=".8">{[-32,32,90].map(a=><ellipse key={a} cx="180" cy="180" rx="148" ry="53" transform={"rotate("+a+" 180 180)"}/>)}</g>
      {facets.map((f,i)=><g key={f.id} data-testid={"signature-facet-"+f.id} data-value={f.signal?.value??"unavailable"} className={f.id===focus.id?"sco-facet-active":undefined}><polygon points={shapes[i]} fill={"url(#"+id(f.id)+")"} stroke={f.id===focus.id?"#ffebc2":f.color} strokeWidth={f.id===focus.id?2:1} strokeDasharray={f.signal?.confidence==="stable"?"4 3":undefined}/><path d={"M180 171 L"+anchors[i].x+" "+anchors[i].y} fill="none" stroke={f.color} strokeOpacity={f.signal?.confidence==="stable"?.45:.65} strokeDasharray="2 5"/><circle cx={anchors[i].x} cy={anchors[i].y} r="19" fill="#101a2a" stroke={f.color}/><text x={anchors[i].x} y={anchors[i].y+6} fill={f.color} textAnchor="middle" fontSize="18">{f.glyph}</text></g>)}
+     {/* Categorical cuts: available values choose decorative patterns, not strength or rank. */}
+     {facets.map((f,i)=>{
+       if(!f.signal)return null;
+       const category=f.signIndex??Number(f.signal.value);
+       const cut=category%4;
+       const a=i*Math.PI/2-Math.PI/2;
+       const px=180+Math.cos(a)*57,py=171+Math.sin(a)*57;
+       return <g key={"cut-"+f.id} transform={"translate("+px+" "+py+") rotate("+(i*90)+")"} fill="none" stroke={f.color} strokeOpacity=".85" pointerEvents="none" data-testid={"signature-cut-"+f.id} data-cut={cut}>
+         <path d={["M0 -19 13 0 0 19 -13 0Z M0 -19V19","M-15 -12H15L0 17Z M-15 -12 0 0 15 -12","M-14 0 0 -14 14 0 0 14Z M-14 0H14","M-13 -13H13V13H-13Z M-13 -13 13 13 M13 -13 -13 13"][cut]} strokeWidth="1"/>
+         <circle r="3" fill={f.color} stroke="none"/>
+       </g>;
+     })}
      <path d="M180 136 208 171 180 206 152 171Z" fill="#1d243c" fillOpacity=".6" stroke="#dcc292" strokeWidth=".8"/><circle cx="180" cy="171" r="4" fill={illuminated?"#fff0c9":"#657082"}/>
     </svg>
    </div>
