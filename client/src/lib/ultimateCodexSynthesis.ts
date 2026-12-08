@@ -236,13 +236,7 @@ function placementDegree(placement: AnyRecord | undefined): number | null {
   return longitude === null ? null : Math.min(29.99,Math.round((longitude % 30) * 100) / 100);
 }
 
-function numericValue(value: unknown): number | null {
-  if (value === null || value === undefined || value === "") return null;
-  const n = Number(value);
-  return Number.isInteger(n) ? n : null;
-}
-
-function canonicalNumerology(profile: AnyRecord, numerology: AnyRecord, includeNameNumerology = true) {
+function canonicalNumerology(profile: AnyRecord, targetYear:number, includeNameNumerology = true) {
   const birthDate = typeof profile?.birthDate === "string" ? profile.birthDate.slice(0, 10) : null;
   const fullBirthName = includeNameNumerology && typeof profile?.fullBirthName === "string" && profile.fullBirthName.trim()
     ? profile.fullBirthName.trim()
@@ -261,7 +255,7 @@ function canonicalNumerology(profile: AnyRecord, numerology: AnyRecord, includeN
   const personality = fullBirthName ? calculate(() => calcPersonality(fullBirthName)) : null;
   const maturity = birthDate && fullBirthName ? calculate(() => calcMaturity(birthDate, fullBirthName)) : null;
 
-  const personalYear = birthDate ? calculate(() => calcPersonalYear(birthDate, new Date().getFullYear())) : null;
+  const personalYear = birthDate ? calculate(() => calcPersonalYear(birthDate, targetYear)) : null;
 
   return { lifePath, birthday, expression, soulUrge, personality, maturity, personalYear };
 }
@@ -349,9 +343,9 @@ export type UltimateCodexAccess = {
 export function buildUltimateCodexSynthesis(
   profile: AnyRecord,
   access: UltimateCodexAccess = { fullNameNumerology: true, humanDesignCore: true, humanDesignDetails: true },
+  targetYear = new Date().getFullYear(),
 ): UltimateCodexSynthesis {
   const astrology = (profile?.verifiedAstrologyData ?? profile?.astrologyData ?? {}) as AnyRecord;
-  const numerology = (profile?.numerologyData ?? {}) as AnyRecord;
   const hd = (access.humanDesignCore === false ? {} : (profile?.humanDesignData ?? {})) as AnyRecord;
 
   const placements: UltimateCodexPlacement[] = [];
@@ -405,8 +399,8 @@ export function buildUltimateCodexSynthesis(
       label,
       sign: point.sign,
       house,
-      degree: placementDegree(point),
-      longitude: placementLongitude(point),
+      degree: key==="rising"&&getSynthesisPlacement(point)?.evidenceState!=="verified"?null:placementDegree(point),
+      longitude: key==="rising"&&getSynthesisPlacement(point)?.evidenceState!=="verified"?null:placementLongitude(point),
     });
   }
 
@@ -462,7 +456,7 @@ export function buildUltimateCodexSynthesis(
     personality,
     maturity,
     personalYear,
-  } = canonicalNumerology(profile, numerology, access.fullNameNumerology !== false);
+  } = canonicalNumerology(profile, targetYear, access.fullNameNumerology !== false);
 
   const verifiedHd = hasVerifiedHumanDesignTrust(hd);
   const stableHdComponent = (key: string): string | null => {
@@ -665,7 +659,7 @@ export function buildUltimateCodexSynthesis(
       ? "Separate public expression from private need: ask which number describes what you are doing outwardly and which describes what you need internally before deciding that they conflict."
       : null,
     hdAuthority
-      ? `Use verified Human Design Authority (${hdAuthority}) as one optional decision ritual, then compare the outcome with lived experience instead of treating the system as a command.`
+      ? `Use the admitted Human Design Authority (${hdAuthority}) as one optional decision ritual, then compare the outcome with lived experience instead of treating the system as a command.`
       : null,
     "When systems disagree, prefer observed lived experience over symbolic interpretation. Keep the evidence, revise the meaning.",
   ]);
@@ -824,7 +818,7 @@ export function buildUltimateCodexSynthesis(
         soulUrge ? `Soul Urge ${soulUrge}` : null,
         personality ? `Personality ${personality}` : null,
         maturity ? `Maturity ${maturity}` : null,
-        personalYear ? `Personal Year ${personalYear} (${new Date().getFullYear()} local calendar year; excluded from stable fingerprint)` : null,
+        personalYear ? `Personal Year ${personalYear} (${targetYear} calendar year; excluded from stable fingerprint)` : null,
       ]).join(" · ") || "No governed number available.",
     },
     {
