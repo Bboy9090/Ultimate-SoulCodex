@@ -29,6 +29,8 @@ export interface ClaritySignal {
 export interface ClarityReadingModel {
   title: string;
   summary: string;
+  /** Evidence lineage of the selected saved narrative; never a personality-verification claim. */
+  summaryProvenance?: { status: "references-linked" | "not-established"; linkedReferences: number };
   coreContradiction?: string;
   visiblePattern: string;
   protectiveFunction: string;
@@ -354,8 +356,28 @@ export function buildClarityReadingModel(
 
   // An admitted chart must not silently replace the deeper editorial summary
   // the current entitlement is allowed to show. Free never reads cached Plus prose.
-  const authoredDepthSummary = interpretationDepth
-    ? firstSupportedText(depth.summary, sectionText(depth.claritySummary))
+  const directSavedSummary = interpretationDepth ? firstSupportedText(depth.summary) : undefined;
+  const structuredSavedSummary = interpretationDepth ? sectionText(depth.claritySummary) : undefined;
+  const authoredDepthSummary = directSavedSummary ?? structuredSavedSummary;
+  // Only the structured layer can attest its own evidence IDs. An unrelated
+  // evidence array cannot validate a legacy plain-text summary. A reference
+  // means traceability, not scientific proof of the interpretation.
+  const structuredLayer = !directSavedSummary && structuredSavedSummary && depth.claritySummary && typeof depth.claritySummary === "object"
+    ? depth.claritySummary as AnyRecord : null;
+  const referencedIds = Array.isArray(structuredLayer?.evidenceIds)
+    ? [...new Set(structuredLayer.evidenceIds.filter((id: unknown): id is string => typeof id === "string" && id.trim().length > 0))]
+    : [];
+  const presentEvidenceIds = new Set(
+    (Array.isArray(depth.evidence) ? depth.evidence : [])
+      .filter((entry: AnyRecord) => entry && typeof entry.id === "string" && entry.id.trim())
+      .map((entry: AnyRecord) => entry.id as string),
+  );
+  const provenanceLinked = Boolean(
+    structuredLayer && ["observed", "derived", "inferred"].includes(structuredLayer.claimKind) &&
+    referencedIds.length > 0 && referencedIds.every(id => presentEvidenceIds.has(id))
+  );
+  const summaryProvenance: ClarityReadingModel["summaryProvenance"] = authoredDepthSummary
+    ? { status: provenanceLinked ? "references-linked" : "not-established", linkedReferences: provenanceLinked ? referencedIds.length : 0 }
     : undefined;
   let summary = interpretationDepth
     ? authoredDepthSummary ?? firstSupportedText(profile.biography, archetype.description) ?? freeSummary
@@ -661,6 +683,7 @@ export function buildClarityReadingModel(
   return {
     title,
     summary,
+    ...(summaryProvenance ? { summaryProvenance } : {}),
     diamondBrief,
     diamondConnections,
     concentrations,
