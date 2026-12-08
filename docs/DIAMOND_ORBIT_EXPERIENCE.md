@@ -128,3 +128,13 @@ Reconciled existing 25a0ffe8bafc8e50c61fcd183ced7ca93bf95dc9 friend-control fix 
 - New runtime assertions and screenshots require exact-head CI execution; no local app build, frame-rate, battery, GPU or visual screenshot inspection claimed. No changes to calculated values, production admission, consent or entitlement. Vedic rights review, complete Four Pillars/BodyGraph admission, hardware-accelerated renderer and device qualification remain open.
 
 Rollback: revert this wave's isolated commits; existing chart and report engines remain untouched.
+
+### Wave 17 — Four Pillars elemental architecture
+
+Reconciled the existing 155-commit branch at be080a327302d4de3b9da2829dbbb7d1c475f2e7 before editing; preserved concurrent friend navigation/reorder changes. Its BaZi reference gate 48146787367 completed exact-source, isolated typecheck and reference/negative cases successfully. Its returned workflow inventory was eight successes and eight cancellations. Wave 16 Astral gate 48146203960 also completed browser acceptance and screenshot upload. No screenshot contents inspected.
+
+- New FourPillarsObservatory consumes the actual civil or apparent-solar candidate output via typed props. Four selectable pillars expose heavenly stem, earthly branch, polarity, visible elements, animal and an explicit unresolved state. Day Master and visible eight-entry inventory are separate. No strength weighting, hidden stems or inferred personality.
+- New isolated FourPillarsFixture in the Astral browser harness calls the existing astronomy-engine-dependent BaZi candidate on four explicit public reference instants. Selectable civil/apparent-solar clock and midnight/Zi-hour day rollover. No personal input, profile loading, storage, API call or production route.
+- Responsive original elemental art with existing finite-motion and still-mode policies. Four-column desktop and two-column narrow presentation. Accessible native buttons and expandable calculation receipt with policy, UTC, zone, rollover, clock, dates and solar longitude.
+- New browser assertions compare the baseline four pillars and independently expected visible counts (Wood 2, Fire 2, Earth 2, Metal 1, Water 1), withhold year/month and counts near Li Chun, distinguish midnight/Zi rollover, compare civil and apparent-solar hours, verify keyboard selection, reduced motion and 320/390/768px overflow, and capture a screenshot.
+- Astral workflow watches both the renderer and BaZi engine. The workbench is intentionally isolated in the test harness until the candidate's production admission contract is approved. No new production system, data sharing, paid access, identity influence, merge or deployment. Exact-head browser/typecheck results and physical device evidence remain required.
