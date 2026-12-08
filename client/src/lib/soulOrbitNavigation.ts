@@ -19,3 +19,18 @@ export function resolveSoulOrbitPage(
     currentPage: selectedIndex >= 0 ? Math.floor(selectedIndex / pageSize) : clampedPage,
   };
 }
+
+/** A preview is displayable only for the exact friend-list row which initiated it.
+ * An updated list invalidates earlier responses immediately at render time, even
+ * before React runs effect cleanup. A revoked list row cannot be upgraded by a
+ * stale single-friend response claiming its chart was still shared. */
+export function isCurrentOrbitProjection<T extends {
+  id: string;
+  theirChartStatus: "not_shared" | "shared" | "unavailable";
+}>(
+  currentRow: T,
+  loaded: { listRow: T; friend: T } | null,
+): boolean {
+  if (!loaded || loaded.listRow !== currentRow || loaded.friend.id !== currentRow.id) return false;
+  return currentRow.theirChartStatus === "shared" || loaded.friend.theirChartStatus !== "shared";
+}
