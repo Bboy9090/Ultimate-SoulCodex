@@ -1,4 +1,5 @@
 import React,{useId,useState} from "react";
+import OmniverseField from "./OmniverseField";
 import {ShieldCheck,Orbit,ChevronLeft,ChevronRight} from "lucide-react";
 import type {ClaritySignal} from "../lib/clarityReadingModel";
 
@@ -31,7 +32,8 @@ export function EvidenceConstellation({signals}:{signals:readonly ClaritySignal[
   return <section className="sca-instrument" aria-label="Interactive evidence constellation">
     <div className="sca-instrument-top"><p className="sca-eyebrow"><ShieldCheck size={16} aria-hidden="true"/> Evidence atlas</p><span>{signals.length} source signals</span></div>
     <div className="sca-instrument-grid">
-      <div className="sca-wheel-box">
+      <div className="sca-wheel-box sco-stage">
+        <OmniverseField palette="evidence" pulseKey={focused.id}/>
         <svg viewBox="0 0 300 300" aria-hidden="true" focusable="false" className="sca-wheel">
           <circle cx="150" cy="150" r="131" fill="none" stroke="#775d98" strokeWidth=".6"/>
           <circle cx="150" cy="150" r="102" fill="none" stroke="#e8cb91" strokeOpacity=".35" strokeDasharray="2 6"/>
@@ -58,11 +60,12 @@ const monthNames=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","N
 export function CalendarCycleInstrument({year,personalYear,currentMonth,months}:{year:number;personalYear:number;currentMonth:number;months:readonly CycleMonth[]}){
   const [chosen,setChosen]=useState(currentMonth);
   const active=months.find(m=>m.month===chosen)??months.find(m=>m.month===currentMonth);
-  if(!active||months.length!==12||months.some((m,i)=>m.month!==i+1||!Number.isInteger(m.value)||m.value<1||m.value>9))return null;
+  if(!active||months.length!==12||months.some((m,i)=>m.month!==i+1||!Number.isInteger(m.value)||![1,2,3,4,5,6,7,8,9,11,22,33].includes(m.value)))return null;
   return <section className="sca-instrument sca-cycle" aria-label="Explore calendar numerology cycle">
     <div className="sca-instrument-top"><p className="sca-eyebrow"><Orbit size={17} aria-hidden="true"/> Cycle instrument</p><span>{year} · Personal Year {personalYear}</span></div>
     <div className="sca-instrument-grid">
-      <div className="sca-wheel-box">
+      <div className="sca-wheel-box sco-stage">
+        <OmniverseField palette="cycle" pulseKey={String(active.month)}/>
         <svg viewBox="0 0 300 300" className="sca-wheel" aria-hidden="true" focusable="false">
           <circle cx="150" cy="150" r="126" fill="none" stroke="#96784e" strokeWidth=".8"/>
           <circle cx="150" cy="150" r="94" fill="none" stroke="#b897de" strokeOpacity=".4" strokeDasharray="2 5"/>
@@ -107,14 +110,15 @@ export function SoulSignature({signals}:{signals:readonly ClaritySignal[]}){
  return <section className="scs-signature" aria-label="Personal Soul Signature" data-testid="soul-signature">
   <header className="scs-heading"><div><p className="sca-eyebrow">Identity instrument</p><h2>Your Soul Signature</h2></div><span>{illuminated} of 4 core inputs available</span></header>
   <div className="scs-grid">
-   <div className="scs-art">
+   <div className="scs-art sco-stage">
+    <OmniverseField palette="identity" pulseKey={focus.id}/>
     <svg viewBox="0 0 360 360" role="img" aria-label="Four-facet crystal: a symbolic illustration of available core profile inputs">
      <defs><radialGradient id={id("halo")}><stop stopColor="#b2a5e8" stopOpacity=".3"/><stop offset="1" stopColor="#101624" stopOpacity="0"/></radialGradient>{facets.map(f=><linearGradient key={f.id} id={id(f.id)} x1="0" y1="0" x2="1" y2="1"><stop stopColor={f.color} stopOpacity={f.signal?.confidence==="stable"?.48:.86}/><stop offset=".58" stopColor={f.color} stopOpacity=".25"/><stop offset="1" stopColor="#111928" stopOpacity=".95"/></linearGradient>)}</defs>
      <circle cx="180" cy="180" r="179" fill={"url(#"+id("halo")+")"}/>
      {[151,132,101].map(radius=><circle key={radius} cx="180" cy="180" r={radius} fill="none" stroke="#c2a77a" strokeOpacity=".55" strokeWidth=".7"/>)}
      {Array.from({length:48},(_,i)=>{const a=i*Math.PI/24,from=i%4===0?146:151;return <line key={i} x1={180+Math.cos(a)*from} y1={180+Math.sin(a)*from} x2={180+Math.cos(a)*159} y2={180+Math.sin(a)*159} stroke="#d9bd86" opacity={i%4===0?.85:.25}/>})}
      <g className="scs-orbits" fill="none" stroke="#a7b5d3" strokeOpacity=".4" strokeWidth=".8">{[-32,32,90].map(a=><ellipse key={a} cx="180" cy="180" rx="148" ry="53" transform={"rotate("+a+" 180 180)"}/>)}</g>
-     {facets.map((f,i)=><g key={f.id} data-testid={"signature-facet-"+f.id} data-value={f.signal?.value??"unavailable"}><polygon points={shapes[i]} fill={"url(#"+id(f.id)+")"} stroke={f.id===focus.id?"#ffebc2":f.color} strokeWidth={f.id===focus.id?2:1} strokeDasharray={f.signal?.confidence==="stable"?"4 3":undefined}/><path d={"M180 171 L"+anchors[i].x+" "+anchors[i].y} fill="none" stroke={f.color} strokeOpacity={f.signal?.confidence==="stable"?.45:.65} strokeDasharray="2 5"/><circle cx={anchors[i].x} cy={anchors[i].y} r="19" fill="#101a2a" stroke={f.color}/><text x={anchors[i].x} y={anchors[i].y+6} fill={f.color} textAnchor="middle" fontSize="18">{f.glyph}</text></g>)}
+     {facets.map((f,i)=><g key={f.id} data-testid={"signature-facet-"+f.id} data-value={f.signal?.value??"unavailable"} className={f.id===focus.id?"sco-facet-active":undefined}><polygon points={shapes[i]} fill={"url(#"+id(f.id)+")"} stroke={f.id===focus.id?"#ffebc2":f.color} strokeWidth={f.id===focus.id?2:1} strokeDasharray={f.signal?.confidence==="stable"?"4 3":undefined}/><path d={"M180 171 L"+anchors[i].x+" "+anchors[i].y} fill="none" stroke={f.color} strokeOpacity={f.signal?.confidence==="stable"?.45:.65} strokeDasharray="2 5"/><circle cx={anchors[i].x} cy={anchors[i].y} r="19" fill="#101a2a" stroke={f.color}/><text x={anchors[i].x} y={anchors[i].y+6} fill={f.color} textAnchor="middle" fontSize="18">{f.glyph}</text></g>)}
      <path d="M180 136 208 171 180 206 152 171Z" fill="#1d243c" fillOpacity=".6" stroke="#dcc292" strokeWidth=".8"/><circle cx="180" cy="171" r="4" fill={illuminated?"#fff0c9":"#657082"}/>
     </svg>
    </div>
