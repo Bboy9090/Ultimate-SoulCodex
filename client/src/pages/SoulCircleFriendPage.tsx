@@ -18,6 +18,7 @@ import {
   circleSharedPlacements,
   circleViewerPlacements,
   disclosedChips,
+  friendProjectionsAgree,
   needsVerification,
   soulCircleApi,
   toggleField,
@@ -92,6 +93,11 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
       const [loaded, rows] = await Promise.all([soulCircleApi.getFriend(id), soulCircleApi.listFriends()]);
       if (version !== requestVersion.current) return;
       if (!Array.isArray(rows) || loaded?.id !== id || !rows.some(row => row.id === id)) { setMissing(true); return; }
+      const currentRows = rows.filter(row => row.id === id);
+      if (currentRows.length !== 1 || !friendProjectionsAgree(currentRows[0], loaded)) {
+        setError("Sharing changed while this connection was loading. Refresh shared results to check the current permissions.");
+        return;
+      }
       setFriends(rows);
       setFriend(loaded);
       setFields(loaded.iShare?.fields ?? []);
