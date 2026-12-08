@@ -178,7 +178,7 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
         {friend ? (
           <div className="grid gap-5 lg:grid-cols-2">
             <section className="sc-panel p-5 lg:col-span-2" aria-labelledby="circle-compare-title" data-testid="circle-compare">
-              <p className="sc-eyebrow">Compared on your device</p>
+              <p className="sc-eyebrow">Combo &amp; Contrast · Compared on your device</p>
               <h2 id="circle-compare-title" className="mt-2 font-serif text-2xl text-[var(--sc-ivory)]">You &amp; {friend.displayName}</h2>
               <fieldset className="mt-4 min-w-0" data-testid="circle-relationship-mode"><legend className="text-sm font-semibold text-[var(--sc-ivory)]">Choose a relationship perspective</legend>
                 <div className="mt-2 flex flex-wrap gap-2">{CIRCLE_RELATIONSHIP_MODES.map(value=><label key={value} className="scr-mode inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-[var(--sc-line)] px-3 py-2 text-sm"><input type="radio" name="circle-relationship-perspective" value={value} checked={mode===value} onChange={()=>setMode(value)} className="accent-[var(--sc-gold)]" />{value==="friendship"?"Friendship":value==="romantic"?"Romantic":"Family"}</label>)}</div>
@@ -186,10 +186,10 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
               </fieldset>
               {comparison.result ? (
                 <>
-                  {story&&<div className="mt-4 space-y-4" data-testid="circle-relationship-story">
-                    <div><h3 className="font-semibold text-[var(--sc-ivory)]">How you might click</h3><p className="mt-1 text-base leading-7 text-[var(--sc-ivory-soft)]">{story.connection}</p></div>
-                    <div><h3 className="font-semibold text-[var(--sc-ivory)]">Where you may clash</h3><p className="mt-1 text-base leading-7 text-[var(--sc-ivory-soft)]">{story.friction}</p></div>
-                    <div className="rounded-xl border border-[var(--sc-line-gold)] p-4"><h3 className="font-semibold text-[var(--sc-gold-bright)]">Try this together</h3><p className="mt-1 text-sm leading-6 text-[var(--sc-ivory-soft)]">{story.action}</p></div>
+                  {story&&<div className="mt-4 grid gap-3 md:grid-cols-2" data-testid="circle-relationship-story">
+                    <div className="min-w-0 rounded-2xl border border-[var(--sc-line)] bg-white/5 p-4"><p className="sc-eyebrow">Combo</p><h3 className="mt-2 font-semibold text-[var(--sc-ivory)]">How you might click</h3><p className="mt-1 text-base leading-7 text-[var(--sc-ivory-soft)]">{story.connection}</p></div>
+                    <div className="min-w-0 rounded-2xl border border-[var(--sc-line)] bg-white/5 p-4"><p className="sc-eyebrow">Contrast</p><h3 className="mt-2 font-semibold text-[var(--sc-ivory)]">Where you may clash</h3><p className="mt-1 text-base leading-7 text-[var(--sc-ivory-soft)]">{story.friction}</p></div>
+                    <div className="rounded-2xl border border-[var(--sc-line-gold)] p-4 md:col-span-2"><p className="sc-eyebrow">Integration</p><h3 className="mt-2 font-semibold text-[var(--sc-gold-bright)]">Try this together</h3><p className="mt-1 text-sm leading-6 text-[var(--sc-ivory-soft)]">{story.action}</p></div>
                   </div>}
                   <RelationshipLens matches={admittedMatches} mode={mode}/>
                   {daily&&<section className="scr-daily mt-5 rounded-xl border border-[var(--sc-line)] p-4" aria-label="Today’s relationship practice" data-testid="circle-daily-reflection"><p className="sc-eyebrow"><time dateTime={daily.date}>{daily.date}</time> · {daily.focus}</p><h3 className="mt-2 font-serif text-xl text-[var(--sc-ivory)]">Today’s relationship practice</h3><p className="mt-2 text-sm leading-6 text-[var(--sc-ivory-soft)]">{daily.reflection}</p><p className="mt-2 text-sm font-semibold leading-6 text-[var(--sc-gold-bright)]">{daily.action}</p><details className="mt-2"><summary className="min-h-11 cursor-pointer text-sm">Why this theme?</summary><p className="text-xs leading-5 text-[var(--sc-stone)]">{daily.basis.label}: You — {daily.basis.yours}; them — {daily.basis.theirs}. This rotates existing shared chart themes by your local calendar date, not current planetary transits or a prediction.</p></details></section>}
