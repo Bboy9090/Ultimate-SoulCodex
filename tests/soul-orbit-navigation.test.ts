@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveSoulOrbitPage, SOUL_ORBIT_PAGE_SIZE } from "../client/src/lib/soulOrbitNavigation.ts";
+import { isCurrentOrbitProjection, resolveSoulOrbitPage, SOUL_ORBIT_PAGE_SIZE } from "../client/src/lib/soulOrbitNavigation.ts";
 
 const friends = (count: number) => Array.from({ length: count }, (_, i) => ({ id: `friend-${i + 1}` }));
 
@@ -33,4 +33,24 @@ test("manual page and invalid input clamp without fake selected identity", () =>
   assert.equal(resolveSoulOrbitPage(friends(7), null, -3).currentPage, 0);
   assert.equal(resolveSoulOrbitPage(friends(7), null, Number.NaN).currentPage, 0);
   assert.throws(() => resolveSoulOrbitPage(friends(7), null, 0, 0), RangeError);
+});
+
+test("stale private projection is hidden immediately after an updated friend list", () => {
+  const original = { id: "consented-friend", theirChartStatus: "shared" as const };
+  const fetched = { listRow: original, friend: { ...original } };
+  assert.equal(isCurrentOrbitProjection(original, fetched), true, "the currently admitted projection remains visible");
+  const refreshed = { ...original };
+  assert.equal(isCurrentOrbitProjection(refreshed, fetched), false, "a new server list row invalidates an earlier authorization snapshot");
+  assert.equal(isCurrentOrbitProjection(original, null), false, "pending and cleared projections are never visible");
+});
+
+test("revoked or missing friend never displays a stale shared response", () => {
+  const shared = { id: "friend", theirChartStatus: "shared" as const };
+  const revoked = { id: "friend", theirChartStatus: "not_shared" as const };
+  const unavailable = { id: "friend", theirChartStatus: "unavailable" as const };
+  assert.equal(isCurrentOrbitProjection(revoked, { listRow: revoked, friend: shared }), false);
+  assert.equal(isCurrentOrbitProjection(unavailable, { listRow: unavailable, friend: shared }), false);
+  assert.equal(isCurrentOrbitProjection(shared, { listRow: shared, friend: { id: "other", theirChartStatus: "shared" } }), false);
+  assert.equal(isCurrentOrbitProjection(revoked, { listRow: revoked, friend: revoked }), true, "an unshared name may be shown without privileged chart data");
+  assert.equal(isCurrentOrbitProjection(shared, { listRow: shared, friend: revoked }), true, "newer unshared response must not be upgraded to sharing");
 });
