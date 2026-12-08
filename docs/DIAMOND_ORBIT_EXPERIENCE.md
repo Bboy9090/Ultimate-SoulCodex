@@ -88,3 +88,17 @@ References:
 - https://ctext.org/book-of-changes/shuo-gua
 
 The tradition observatory is educational on both guest and saved-profile Systems journeys; it consumes no profile or assessment inputs and does not mutate the governed registry. No paid feature promise, consent field, identity fingerprint algorithm or production deployment was changed.
+
+### Waves 7–14 follow-through — structural observatory and render efficiency
+Reconciled the existing draft branch at 2550960a6336872fb85a182be3f96a5c2ce8c8cb (28 commits ahead of the Wave 6 link). At observation, that head had 12 successful workflows and three cancelled workflows, including successful exact-head Diamond synthesis and Astral Instrument acceptance; cancelled native/store/personal-chart workflows are not acceptance evidence.
+
+- Vedic observatory: three selectable independent Swiss Ephemeris reference epochs display the actual supplied longitude minus the epoch offset, including sign, mansion and pada. No automatic personal ephemeris or ayanamsha computation is claimed.
+- Chinese calendar: Gregorian civil-day sexagenary candidate, supported dates 1901–2100, declared midnight boundary, Julian day arithmetic and stem/branch/element/polarity. The selected date is transient UI state, not a saved birth input. BaZi year/month/hour remain unqualified.
+- I Ching: all 64 traditional King Wen structures, original Chinese titles, Unicode glyphs, upper/lower trigrams, six selectable changing lines and exact resulting geometry. No text translation, oracle, birth assignment, forecasts or profile fusion. Gene Keys remains excluded pending rights and independently qualified sequence mapping.
+- Graphics: dual-figure celestial gallery, selection pulses and responsive layout. Memoized static galaxy layers reduce selection-driven reconciliation; finite motion and existing reduced-motion policy retained. No physical battery improvement claimed.
+- Browser regression exercises reference selection, valid/empty civil dates, all 64 controls, keyboard line selection, transformations, reset, 320/390/768 widths and reduced-motion behavior. Screenshot capture belongs to existing Astral Instrument fixture workflow.
+- Local exact-source receipt: Git blob hashes ae924adc26b4d567bc7a7b1eebfc066dffd405d2 (omniverse-hexagrams.ts) and 11c1c58460a7388f172b541dd4772d45a0ad0203 (omniverse-system-candidates.ts) verified via git hash-object. `tsc --strict --target ES2022 --module commonjs` compiled both successfully. Node v22.16.0 standalone assertions passed 64 independent structural patterns, 4096 figure/line-selection combinations, 73049 consecutive Gregorian civil dates (1901-01-01 through 2100-12-31), six calendar anchors, malformed-input checks and the 2000 Moon conversion. This is not a full-repository build or browser run.
+
+Structural references: https://iching.sourceforge.net/Documentation/design/design-one/index.html ; https://yiatlas.com/en/hexagrams ; https://ytliu0.github.io/ChineseCalendar/sexagenary ; https://cellariushoroscope.com/en-gb/four-pillars-of-destiny .
+
+No registry promotion, paid entitlement changes, privacy scope expansion, main merge or store release. Final-head qualification and actual device graphics performance remain outstanding.
