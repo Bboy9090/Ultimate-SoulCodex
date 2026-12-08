@@ -1,4 +1,6 @@
-import React,{useId,useState} from "react";
+import React,{useId,useState,useMemo} from "react";
+import SoulCrystalWebGLCanvas,{type CrystalRenderStatus} from "./SoulCrystalWebGLCanvas";
+import type {CrystalMaterial} from "../lib/soulCrystalWebGL";
 import OmniverseField from "./OmniverseField";
 import {buildSoulCrystal,CRYSTAL_VIEWS,type CrystalView} from "../lib/soulCrystalGeometry";
 import {ShieldCheck,Orbit,ChevronLeft,ChevronRight} from "lucide-react";
@@ -109,6 +111,15 @@ export function SoulSignature({signals}:{signals:readonly ClaritySignal[]}){
  const [view,setView]=useState<CrystalView>("front");
  const categories=facets.map(f=>!f.signal?null:f.signIndex??[1,2,3,4,5,6,7,8,9,11,22,33].indexOf(Number(f.signal.value)));
  const mesh=buildSoulCrystal(categories,view);
+ const [renderer,setRenderer]=useState<"svg"|"webgl">("svg");
+ const [renderStatus,setRenderStatus]=useState<CrystalRenderStatus>("idle");
+ const [retry,setRetry]=useState(0);
+ const gpuKey=JSON.stringify(categories);
+ const materialKey=JSON.stringify(facets.map(f=>({color:f.color,confidence:f.signal?.confidence??"unavailable"})));
+ const gpuCategories=useMemo(()=>JSON.parse(gpuKey) as (number|null)[],[gpuKey]);
+ const gpuMaterials=useMemo(()=>JSON.parse(materialKey) as CrystalMaterial[],[materialKey]);
+ const gpuReady=renderer==="webgl"&&renderStatus==="ready";
+ const chooseRenderer=(next:"svg"|"webgl")=>{setRenderStatus("idle");setRenderer(next);setRetry(n=>n+1);};
  const anchors=[{x:180,y:23},{x:326,y:176},{x:180,y:335},{x:34,y:176}];
  return <section className="scs-signature" aria-label="Personal Soul Signature" data-testid="soul-signature">
   <header className="scs-heading"><div><p className="sca-eyebrow">Identity instrument</p><h2>Your Soul Signature</h2></div><span>{illuminated} of 4 core inputs available</span></header>
@@ -122,7 +133,7 @@ export function SoulSignature({signals}:{signals:readonly ClaritySignal[]}){
      {[151,132,101].map(radius=><circle key={radius} cx="180" cy="180" r={radius} fill="none" stroke="#c2a77a" strokeOpacity=".55" strokeWidth=".7"/>)}
      {Array.from({length:48},(_,i)=>{const a=i*Math.PI/24,from=i%4===0?146:151;return <line key={i} x1={180+Math.cos(a)*from} y1={180+Math.sin(a)*from} x2={180+Math.cos(a)*159} y2={180+Math.sin(a)*159} stroke="#d9bd86" opacity={i%4===0?.85:.25}/>})}
      <g className="scs-orbits" fill="none" stroke="#a7b5d3" strokeOpacity=".4" strokeWidth=".8">{[-32,32,90].map(a=><ellipse key={a} cx="180" cy="180" rx="148" ry="53" transform={"rotate("+a+" 180 180)"}/>)}</g>
-     <g data-testid="soul-crystal-mesh" data-view={view} className="sco-crystal-mesh">
+     <g data-testid="soul-crystal-mesh" data-view={view} className="sco-crystal-mesh" style={{visibility:gpuReady?"hidden":"visible"}}>
       {mesh.map(face=>{const f=facets[face.slot];return <polygon key={face.key} points={face.points} fill={f.signal?"url(#"+id(f.id)+")":f.color} fillOpacity={f.signal?(f.signal.confidence==="stable"?.48:.83)*[.56,.83,1][face.shade]:.17} stroke={f.id===focus.id?"#ffebc2":f.color} strokeOpacity={f.signal?.confidence==="stable"?.6:.84} strokeWidth={f.id===focus.id?1.35:.65} strokeDasharray={f.signal?.confidence==="stable"?"3 3":undefined} data-facet={f.id} data-cut-state={f.signal?"admitted":"unavailable"}/>})}
      </g>
      {facets.map((f,i)=><g key={f.id} data-testid={"signature-facet-"+f.id} data-value={f.signal?.value??"unavailable"}>
@@ -132,8 +143,9 @@ export function SoulSignature({signals}:{signals:readonly ClaritySignal[]}){
      </g>)}
      <circle cx="180" cy="180" r="3" fill={illuminated?"#fff0c9":"#657082"}/>
     </svg>
+    {renderer==="webgl"&&<SoulCrystalWebGLCanvas key={retry} categories={gpuCategories} materials={gpuMaterials} view={view} focus={facets.indexOf(focus)} visible={gpuReady} onStatus={setRenderStatus}/>}
    </div>
-   <div className="scs-controls"><div className="sco-view-toggle sco-crystal-views" role="group" aria-label="Crystal viewing angle">{CRYSTAL_VIEWS.map(v=><button type="button" key={v} aria-pressed={view===v} onClick={()=>setView(v)}>{v==="front"?"Front":v==="quarter"?"Quarter":"Reverse"}</button>)}</div><div role="group" aria-label="Inspect signature facet" className="scs-facets">{facets.map(f=><button key={f.id} type="button" aria-pressed={f.id===focus.id} onClick={()=>setSelected(f.id)}><span className="scs-glyph" aria-hidden="true" style={{color:f.color}}>{f.glyph}</span><span><small>{f.label}</small><strong>{f.signal?.value??"Unavailable"}</strong></span></button>)}</div>
+   <div className="scs-controls"><div className="sco-view-toggle" role="group" aria-label="Crystal rendering mode"><button type="button" aria-pressed={renderer==="svg"} onClick={()=>chooseRenderer("svg")}>SVG artwork</button><button type="button" aria-pressed={renderer==="webgl"} onClick={()=>chooseRenderer("webgl")}>WebGL preview</button></div><p className="sca-footnote" role="status" data-testid="crystal-render-status">{renderer==="svg"?"SVG artwork active":gpuReady?"WebGL preview active (device acceleration not measured)":renderStatus==="lost"?"WebGL context lost; SVG artwork restored":renderStatus==="unavailable"?"WebGL unavailable; SVG artwork restored":"Preparing WebGL preview…"}</p><div className="sco-view-toggle sco-crystal-views" role="group" aria-label="Crystal viewing angle">{CRYSTAL_VIEWS.map(v=><button type="button" key={v} aria-pressed={view===v} onClick={()=>setView(v)}>{v==="front"?"Front":v==="quarter"?"Quarter":"Reverse"}</button>)}</div><div role="group" aria-label="Inspect signature facet" className="scs-facets">{facets.map(f=><button key={f.id} type="button" aria-pressed={f.id===focus.id} onClick={()=>setSelected(f.id)}><span className="scs-glyph" aria-hidden="true" style={{color:f.color}}>{f.glyph}</span><span><small>{f.label}</small><strong>{f.signal?.value??"Unavailable"}</strong></span></button>)}</div>
    <div className="scs-inspection" aria-live="polite"><p className="sca-eyebrow">{focus.label} · {focus.signal?.confidence??"unavailable"}</p><h3>{focus.signal?.value??"Not established"}</h3>{focus.signal?<dl><dt>Source</dt><dd>{focus.signal.source}</dd><dt>Calculation</dt><dd>{focus.signal.calculationCertainty}</dd><dt>Evidence</dt><dd>{focus.signal.evidenceStatus}</dd></dl>:<p>No admitted core result for this facet. It remains unlit rather than guessed.</p>}</div>
    </div>
   </div>
