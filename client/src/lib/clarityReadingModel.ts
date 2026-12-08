@@ -318,18 +318,15 @@ export function buildClarityReadingModel(
     profile.fullBirthName.trim()
     ? profile.fullBirthName.trim()
     : null;
-  let lifePath: number | undefined;
-  let expression: number | undefined;
-  let soulUrge: number | undefined;
-  try {
-    lifePath = birthDate ? validatedCoreNumber(calcLifePath(birthDate)) : undefined;
-    expression = fullBirthName ? validatedCoreNumber(calcExpression(fullBirthName)) : undefined;
-    soulUrge = fullBirthName ? validatedCoreNumber(calcSoulUrge(fullBirthName)) : undefined;
-  } catch {
-    lifePath = undefined;
-    expression = undefined;
-    soulUrge = undefined;
-  }
+  // Each result has its own source boundary. An unsupported name must never
+  // erase a valid birth-date calculation (and vice versa).
+  const supportedNumber = (calculate: () => number): number | undefined => {
+    try { return validatedCoreNumber(calculate()); }
+    catch { return undefined; }
+  };
+  const lifePath = birthDate ? supportedNumber(() => calcLifePath(birthDate)) : undefined;
+  const expression = fullBirthName ? supportedNumber(() => calcExpression(fullBirthName)) : undefined;
+  const soulUrge = fullBirthName ? supportedNumber(() => calcSoulUrge(fullBirthName)) : undefined;
   const expressionTheme = expression ? EXPRESSION_THEMES[expression] : undefined;
   const soulTheme = soulUrge ? SOUL_URGE_THEMES[soulUrge] : undefined;
 
