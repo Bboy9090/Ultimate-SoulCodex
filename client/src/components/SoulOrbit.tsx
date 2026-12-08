@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import OmniverseField from "./OmniverseField";
 import { Link } from "wouter";
 import { useActiveProfile } from "@/hooks/useActiveProfile";
 import { useProductAccess } from "@/hooks/useProductAccess";
@@ -66,7 +67,7 @@ function ConnectionPreview({ id }: { id: string }) {
   const matches = compareFriendCharts(mine, theirs).friendshipMatches;
   const admitted = tierAllowsCapability(tier, "interpretation_depth") ? matches : matches.slice(0, 1);
   const insights = state === "ready" && isHydrated ? circleOrbitInsights(admitted) : [];
-  return <div className="mt-4 space-y-3" aria-live="polite" data-testid="circle-orbit-preview">
+  return <div className="sco-orbit-preview mt-4 space-y-3" aria-live="polite" data-testid="circle-orbit-preview">
     {state === "loading" || !isHydrated ? <p className="text-sm text-[var(--sc-stone)]">Checking shared results…</p> : null}
     {state === "ready" && isHydrated && friend ? <>
       <h3 className="break-words font-serif text-xl text-[var(--sc-ivory)]">{friend.displayName}</h3>
@@ -98,15 +99,16 @@ export default function SoulOrbit({ friends }: { friends: SoulCircleFriend[] }) 
   return <section className="sc-panel p-4" aria-label="Soul Orbit" data-testid="circle-orbit">
     <p className="sc-eyebrow">Soul Orbit</p>
     <h3 className="mt-1 font-serif text-2xl text-[var(--sc-ivory)]">Select a connection</h3>
-    <div className="relative mx-auto mt-3 aspect-square w-full max-w-[22rem]">
-      <svg viewBox="0 0 320 320" className="absolute inset-0 h-full w-full" aria-hidden="true">
+    <div className="sco-orbit-stage sco-stage relative mx-auto mt-3 aspect-square w-full max-w-[22rem]">
+      <OmniverseField palette="connection" pulseKey={selected?.id??"none"}/>
+      <svg viewBox="0 0 320 320" className="sco-orbit-lines absolute inset-0 h-full w-full" aria-hidden="true">
         {[68, 109, 128].map(radius => <circle key={radius} cx="160" cy="160" r={radius} fill="none" stroke="currentColor" strokeOpacity=".28" className="text-[var(--sc-gold)]" strokeDasharray={radius === 128 ? "3 5" : undefined}/>)}
         {visible.map((row, index) => {
           const angle = (index * 60 - 90) * Math.PI / 180;
-          return <line key={row.id} x1="160" y1="160" x2={160 + 109 * Math.cos(angle)} y2={160 + 109 * Math.sin(angle)} stroke="currentColor" strokeOpacity={selected?.id === row.id ? ".8" : ".15"} className="text-[var(--sc-gold)]"/>;
+          return <line key={row.id} x1="160" y1="160" x2={160 + 109 * Math.cos(angle)} y2={160 + 109 * Math.sin(angle)} stroke="currentColor" strokeWidth={selected?.id === row.id ? 2.3 : .7} strokeOpacity={selected?.id === row.id ? ".95" : ".22"} className="text-[var(--sc-gold)]"/>;
         })}
       </svg>
-      <div className="absolute left-1/2 top-1/2 flex aspect-square w-[22%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border border-[var(--sc-line-gold)] bg-[var(--sc-surface,#161c2a)] text-center">
+      <div className="sco-orbit-core absolute left-1/2 top-1/2 flex aspect-square w-[22%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border border-[var(--sc-line-gold)] bg-[var(--sc-surface,#161c2a)] text-center">
         <span aria-hidden="true" className="text-xl text-[var(--sc-gold-bright)]">◇</span><span className="text-xs">You</span>
       </div>
       {visible.map((row, index) => {
@@ -114,7 +116,7 @@ export default function SoulOrbit({ friends }: { friends: SoulCircleFriend[] }) 
         return <button key={row.id} type="button" aria-label={`Select ${row.displayName}`} aria-pressed={selected?.id === row.id}
           data-testid={`circle-orbit-select-${row.id}`} onClick={() => setSelectedId(row.id)}
           style={{ left: `${50 + 34 * Math.cos(angle)}%`, top: `${50 + 34 * Math.sin(angle)}%` }}
-          className={`absolute flex min-h-11 w-[28%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-xl border p-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-gold)] ${selected?.id === row.id ? "border-[var(--sc-gold)] bg-[#353044] text-[var(--sc-ivory)]" : "border-[var(--sc-line)] bg-[#202538] text-[var(--sc-ivory-soft)]"}`}>
+          className={`sco-orbit-node absolute flex min-h-11 w-[28%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-xl border p-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-gold)] ${selected?.id === row.id ? "border-[var(--sc-gold)] bg-[#353044] text-[var(--sc-ivory)]" : "border-[var(--sc-line)] bg-[#202538] text-[var(--sc-ivory-soft)]"}`}>
           <span aria-hidden="true" className="text-base text-[var(--sc-gold-bright)]">◇</span>
           <span className="block w-full truncate">{row.displayName}</span>
         </button>;
