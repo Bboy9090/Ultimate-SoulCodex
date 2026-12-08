@@ -83,6 +83,29 @@ test("Plus clarity model preserves cached deeper interpretation sources", () => 
 });
 
 
+test("verified planet must not erase an entitled authored depth summary", () => {
+  const sun = { sign: "Virgo", verificationStatus: "verified", evidence: { source: "test reference", engine: "test@1", calculatedAt: "2026-11-28T12:00:00Z" } };
+  const withChart = { ...cachedPlusProfile, verifiedAstrologyData: { planets: { sun } } };
+
+  const plus = buildClarityReadingModel(withChart, {
+    fullNameNumerology: true, humanDesignCore: true, interpretationDepth: true,
+  });
+  assert.equal(plus.summary, "Premium depth summary.", "planetary evidence must not erase the paid chapter introduction");
+  assert.ok(plus.planetaryReadings?.some(reading => reading.key === "sun"), "qualified planet remains available as a distinct interactive layer");
+
+  const free = buildClarityReadingModel(withChart, {
+    fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false,
+  });
+  assert.doesNotMatch(JSON.stringify(free), /Premium depth summary|Premium paid action/);
+  assert.match(free.summary, /Your reading follows Sun in Virgo/);
+  assert.ok(free.planetaryReadings?.some(reading => reading.key === "sun"));
+
+  const withoutAuthoredSummary = buildClarityReadingModel({
+    verifiedAstrologyData: { planets: { sun } },
+  }, { fullNameNumerology: true, humanDesignCore: true, interpretationDepth: true });
+  assert.match(withoutAuthoredSummary.summary, /Your reading follows Sun in Virgo/);
+});
+
 test("distinct Life Paths yield different Free reflections without manufacturing birth-chart evidence", () => {
   const nine = buildClarityReadingModel({ birthDate: "1990-09-17" }, { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false });
   const one = buildClarityReadingModel({ birthDate: "1990-09-18" }, { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false });
