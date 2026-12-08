@@ -146,6 +146,12 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
   await fullLibrary.locator("summary").click();
   await expect(fullLibrary).toHaveAttribute("open", "");
   await expect(fullLibrary.getByRole("heading", {name:/Moon in Virgo/})).toBeVisible();
+  for (const width of [320, 390]) {
+    await page.setViewportSize({width, height:844});
+    const geometry = await page.evaluate(() => ({viewport: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth}));
+    expect(geometry.scroll, `expanded personal reading overflow at ${width}px`).toBeLessThanOrEqual(geometry.viewport + 1);
+    await expect(planetFocus.getByTestId("planetary-focus-result")).toBeVisible();
+  }
   await expect(page.getByTestId("planetary-plus-depth")).toHaveCount(0);
   await expect(page.getByRole("complementary", { name: "Free and Plus placement access", exact: true })).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready);
