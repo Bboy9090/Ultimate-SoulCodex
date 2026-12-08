@@ -2,8 +2,9 @@ import { useState, useEffect } from 'react';
 import { Link } from 'wouter';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { BirthDateExploration } from '@/lib/birthDateExploration';
-import { PERSONAL_ATLAS_HOUSE_CONTRACT, personalAtlasPlacements, verifiedHouseCusps } from '@/lib/personalAstrologyAtlas';
+import { PERSONAL_ATLAS_HOUSE_CONTRACT, personalAtlasOverview, verifiedHouseCusps } from '@/lib/personalAstrologyAtlas';
 import Navigation from '@/components/navigation';
+import { chartPlacementReading } from '@/lib/chartPlacementReading';
 import { useActiveProfile } from '@/hooks/useActiveProfile';
 import { ATLAS_HOUSES, ATLAS_SIGNS, atlasEntry, birthInputGuidance, personalAngleMeaning, personalPlacementMeaning, type AtlasSign } from '@/lib/astrologyAtlas';
 
@@ -31,7 +32,7 @@ export default function AstrologyAtlasPage() {
   const reducedMotion = useReducedMotion();
   const entry = atlasEntry(sign, house);
   const guidance = birthInputGuidance(profile);
-  const personalPlacements = personalAtlasPlacements(profile?.astrologyData);
+  const personalPlacements = personalAtlasOverview(profile?.astrologyData);
   const houseCusps = verifiedHouseCusps(profile?.astrologyData);
   const selectedPersonal = personalPlacements.find(row => row.key === selectedPersonalKey);
   const selectedMeaning = selectedPersonal
@@ -41,6 +42,7 @@ export default function AstrologyAtlasPage() {
         ? personalAngleMeaning(selectedPersonal.key, selectedPersonal.sign)
         : null
     : null;
+  const selectedReading = selectedPersonal?.kind === 'planet' ? chartPlacementReading(selectedPersonal.key, selectedPersonal.sign, selectedPersonal.house ?? null, selectedPersonal.evidenceState === 'verified' ? 'Verified placement' : 'Stable across full birth-time range') : null;
   return <div className="sc-app-shell">
     <Navigation />
     <main className="sc-page mx-auto max-w-5xl pb-24">
@@ -54,30 +56,31 @@ export default function AstrologyAtlasPage() {
         <h2 id="input-guidance" className="text-xl font-semibold">{guidance.title}</h2>
         <p className="mt-3 leading-7 text-[var(--sc-stone)]">{guidance.detail}</p>
       </section>
-      {personalPlacements.length > 0 && <section className="sc-panel mb-6 p-5" aria-labelledby="personal-atlas">
+      {personalPlacements.length > 0 && <section className="sc-panel mb-6 p-5" aria-labelledby="personal-atlas" data-testid="personal-atlas-overview">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="sc-eyebrow">Verified Equal House chart</p>
-          <span className="sc-trust-chip">{PERSONAL_ATLAS_HOUSE_CONTRACT} · verified geometry</span>
+          <p className="sc-eyebrow">Personal chart · supported results</p>
+          <span className="sc-trust-chip">{houseCusps.length === 12 ? `${PERSONAL_ATLAS_HOUSE_CONTRACT} · verified geometry` : "House geometry unresolved"}</span>
         </div>
         <h2 id="personal-atlas" className="mt-3 font-serif text-3xl">Your personal Atlas</h2>
-        <p className="mt-3 leading-7 text-[var(--sc-stone)]">These links come from your verified chart record. Open one to explore its symbolic sign-and-house combination. The geometry is verified under Soul Codex's Equal-house policy; the written meaning remains symbolic reflection.</p>
-        <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+        <p className="mt-3 leading-7 text-[var(--sc-stone)]">Select a supported placement to explore its meaning, potential strength and tradeoff. Verified signs and full-range-stable signs remain distinct. Houses appear only under the qualified Equal House policy; written meanings are symbolic reflections.</p>
+        <ul className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {personalPlacements.map(placement => <li key={placement.key}>
             <button
               type="button"
               aria-pressed={selectedPersonalKey === placement.key}
+              data-testid={`atlas-select-${placement.key}`}
               onClick={() => {
                 setSelectedPersonalKey(placement.key);
                 setSign(placement.sign);
                 if (placement.house) setHouse(placement.house);
               }}
-              className="w-full rounded-xl border border-[var(--sc-line)] p-4 text-left hover:border-[var(--sc-gold)] focus-visible:outline focus-visible:outline-2"
+              className={`h-full min-h-16 w-full rounded-xl border p-3 text-left break-words focus-visible:outline focus-visible:outline-2 ${selectedPersonalKey === placement.key ? "border-[var(--sc-gold)] bg-white/10" : "border-[var(--sc-line)] hover:border-[var(--sc-gold)]"}`}
             >
               <strong>{placement.label} in {placement.sign}{placement.house ? ` · House ${placement.house}` : ""}</strong>
               <p className="mt-1 text-xs text-[var(--sc-stone)]">
                 {placement.house
                   ? "Verified Equal House geometry · symbolic interpretation"
-                  : "Verified angle · symbolic angle interpretation"}
+                  : placement.evidenceState === "stable_across_range" ? "Stable across full birth-time range · sign only" : placement.kind === "angle" ? "Verified angle · symbolic interpretation" : "Verified sign · house unresolved"}
               </p>
             </button>
           </li>)}
@@ -93,10 +96,21 @@ export default function AstrologyAtlasPage() {
           <h4 className="mt-5 font-semibold">Reflection question</h4><p className="mt-2 text-[var(--sc-stone)]">{selectedMeaning.question}</p>
           <h4 className="mt-5 font-semibold">Grounded practice</h4><p className="mt-2 text-[var(--sc-stone)]">{selectedMeaning.practice}</p>
         </article>}
-        <details className="mt-5 rounded-xl border border-[var(--sc-line)] p-4">
-          <summary className="cursor-pointer font-semibold">See all twelve verified cusp signs</summary>
-          <ol className="mt-3 grid gap-2 sm:grid-cols-2">{houseCusps.map(cusp => <li key={cusp.house}>House {cusp.house}: {cusp.sign}</li>)}</ol>
-        </details>
+        {selectedReading && <article className="mt-5 rounded-2xl border border-[var(--sc-line-gold)] p-4" aria-live="polite" data-testid="atlas-placement-reading">
+          <p className="sc-eyebrow">{selectedReading.evidence}</p>
+          <h3 className="mt-2 font-serif text-2xl">{selectedReading.title}</h3>
+          {!selectedMeaning && <p className="mt-2 text-sm leading-6">{selectedReading.meaning}</p>}
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-[var(--sc-line)] p-3"><h4 className="font-semibold">Possible strength</h4><p className="mt-1 text-sm leading-6">{selectedReading.gift}</p></div>
+            <div className="rounded-xl border border-[var(--sc-line)] p-3"><h4 className="font-semibold">Potential shadow</h4><p className="mt-1 text-sm leading-6">{selectedReading.tension}</p></div>
+          </div>
+          <h4 className="mt-4 font-semibold">Integration</h4><p className="mt-1 text-sm leading-6">{selectedReading.action}</p>
+        </article>}
+        {houseCusps.length === 12 && <details className="mt-5 rounded-xl border border-[var(--sc-line)] p-4">
+          <summary className="min-h-11 cursor-pointer font-semibold">Explore all twelve verified cusp signs</summary>
+          <p className="mt-2 text-xs text-[var(--sc-stone)]">Select a cusp to open its educational sign-and-house meaning below. A cusp is not a planetary placement.</p>
+          <ol className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">{houseCusps.map(cusp => <li key={cusp.house}><button type="button" aria-pressed={house === cusp.house && sign === cusp.sign} onClick={() => { setHouse(cusp.house); setSign(cusp.sign); }} className="min-h-11 w-full rounded-lg border border-[var(--sc-line)] p-2 text-left text-sm focus-visible:outline focus-visible:outline-2">House {cusp.house}: {cusp.sign}</button></li>)}</ol>
+        </details>}
       </section>}
       <section className="sc-panel mb-6 p-5" aria-labelledby="date-exploration">
         <h2 id="date-exploration" className="font-serif text-2xl">What could stay the same without a birth time?</h2>
