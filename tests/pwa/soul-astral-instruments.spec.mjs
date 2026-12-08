@@ -256,3 +256,50 @@ test("Four Pillars workbench renders engine outputs, explicit clock choices and 
  await atlas.screenshot({path:"artifacts/soul-astral/"+info.project.name+"-four-pillars.png",animations:"disabled"});
  expect(errors).toEqual([]);
 });
+
+test("BodyGraph topology exposes both activation layers and refuses inconsistent inventory",async({page},info)=>{
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.setContent('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#07060b;color:#f5efe6;font-family:system-ui"><div id="candidate-root"></div></body></html>');
+ await page.addStyleTag({path:"client/src/theme/soul-astral-instruments.css"});
+ await page.addScriptTag({path:process.env.SOUL_ASTRAL_BUNDLE});
+ const fixture=page.getByTestId("hd-fixture"),atlas=fixture.getByTestId("bodygraph-constellation");
+ await expect(atlas.locator('[data-testid^="hd-channel-"]')).toHaveCount(36);
+ await expect(atlas.locator('[data-testid^="hd-center-"]')).toHaveCount(9);
+ await expect(atlas.locator('[data-defined="true"]')).toHaveCount(1);
+ const channel=atlas.getByTestId("hd-channel-1-8");
+ await expect(channel).toHaveAttribute("data-defined","true");
+ await expect(channel.locator("path").nth(0)).toHaveAttribute("stroke","#f1d6a1");
+ await expect(channel.locator("path").nth(1)).toHaveAttribute("stroke","#dd86bc");
+ await atlas.getByRole("button",{name:"Personality",exact:true}).click();
+ await expect(channel.locator("path").nth(1)).toHaveAttribute("stroke","#64748e");
+ await atlas.getByRole("button",{name:"Design",exact:true}).click();
+ await expect(channel.locator("path").nth(0)).toHaveAttribute("stroke","#64748e");
+ await expect(channel).toHaveAttribute("data-defined","true");
+ await atlas.getByRole("button",{name:"Both layers",exact:true}).click();
+ const centers=atlas.getByRole("group",{name:"Inspect center"});
+ const gates=atlas.getByRole("group",{name:"Inspect gate"});
+ const seen=new Set();
+ for(const button of await centers.getByRole("button").all()){
+  await button.click();
+  for(const label of await gates.getByRole("button").allTextContents())seen.add(label.match(/Gate (\d+)/)?.[1]);
+ }
+ expect(seen.size).toBe(64);
+ await centers.getByRole("button",{name:/^G\s*defined$/}).focus();
+ await page.keyboard.press("Enter");
+ await gates.getByRole("button",{name:/^Gate 1\s*conscious$/}).click();
+ await expect(atlas.getByRole("heading",{name:"The Creative"})).toBeVisible();
+ await page.emulateMedia({reducedMotion:"reduce"});
+ expect(await atlas.getByTestId("omniverse-selection-pulse").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
+ for(const width of [320,390,768]){
+  await page.setViewportSize({width,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
+ mkdirSync("artifacts/soul-astral",{recursive:true});
+ await atlas.screenshot({path:"artifacts/soul-astral/"+info.project.name+"-bodygraph.png",animations:"disabled"});
+ await fixture.getByRole("button",{name:"Introduce inconsistent gate inventory"}).click();
+ await expect(atlas).toHaveCount(0);
+ await expect(fixture.getByRole("status")).toContainText("BodyGraph withheld");
+ await fixture.getByRole("button",{name:"Restore coherent fixture"}).click();
+ await expect(atlas).toBeVisible();
+ expect(errors).toEqual([]);
+});
