@@ -1,3 +1,4 @@
+import {CelestialMaterial} from "./CelestialMaterial";
 import {memo,useId} from "react";
 import type {ChartPlacementReading} from "@/lib/chartPlacementReading";
 import OmniverseField from "./OmniverseField";
@@ -44,9 +45,10 @@ export default function PersonalPlanetObservatory({readings,selected,onSelect}:{
     <g key={active?.key??"none"} className="sco-personal-core">
      <circle cx="160" cy="160" r="59" fill={"url(#"+uid+")"} stroke={active?.color??"#c6b4dc"} strokeWidth="1.1"/>
      <path d="M160 108 L212 160 L160 212 L108 160 Z M160 108 L160 212 M108 160 L212 160" stroke="#ead3a0" strokeOpacity=".4" fill="none"/>
-     <circle cx="160" cy="160" r="35" fill="#141f34" stroke="#ead3a0" strokeOpacity=".8"/>
-     <text x="160" y="158" textAnchor="middle" dominantBaseline="middle" fontSize="37" fill={active?.color??"#e8d0a0"}>{active?.glyph??"◇"}</text>
-     <text x="160" y="190" textAnchor="middle" fontSize="16" fill="#eedab7">{active?.reading.sign?ZODIAC[active.reading.sign]??"":""}</text>
+     {active&&<CelestialMaterial body={active.key} x={160} y={160} size={116}/>}
+     <circle cx="160" cy="160" r="18" fill="#141f34" fillOpacity=".82" stroke="#ead3a0" strokeOpacity=".8"/>
+     <text x="160" y="158" textAnchor="middle" dominantBaseline="middle" fontSize="25" fill={active?.color??"#e8d0a0"}>{active?.glyph??"◇"}</text>
+     <text x="160" y="204" textAnchor="middle" fontSize="16" fill="#eedab7">{active?.reading.sign?ZODIAC[active.reading.sign]??"":""}</text>
     </g>
    </svg>
   </div>
