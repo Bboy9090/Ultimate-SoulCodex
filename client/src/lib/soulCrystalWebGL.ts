@@ -6,15 +6,16 @@ const sub=(a:CrystalVertex,b:CrystalVertex):CrystalVertex=>[a[0]-b[0],a[1]-b[1],
 /** Interleaved camera-space vertex, normal, barycentric coordinate, color, opacity, cut shading, focus. */
 export const CRYSTAL_VERTEX_STRIDE=15;
 export function crystalVertexData(categories:readonly CrystalCategory[],view:CrystalView,materials:readonly CrystalMaterial[],focus:number){
- if(materials.length!==4)throw new RangeError("Four materials required");
+ if(materials.length!==4||categories.length!==4)throw new RangeError("Four material and category slots required");
+ const admittedCategories=Array.from(categories,(cat,i)=>typeof cat==="number"&&Number.isInteger(cat)&&cat>=0&&cat<=11&&["verified","stable","deterministic"].includes(materials[i]?.confidence)?cat:null);
  const values:number[]=[];
- for(const face of buildSoulCrystalTriangles(categories,view)){
+ for(const face of buildSoulCrystalTriangles(admittedCategories,view)){
   const [a,b,c]=face.vertices,u=sub(b,a),v=sub(c,a);
   const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
   const len=Math.hypot(...n);
   if(!Number.isFinite(len)||len<=0)throw new RangeError("Degenerate crystal face");
   const mat=materials[face.slot];
-  const admitted=categories[face.slot]!==null&&Number.isInteger(categories[face.slot])&&Number(categories[face.slot])>=0&&Number(categories[face.slot])<=11&&["verified","stable","deterministic"].includes(mat.confidence);
+  const admitted=admittedCategories[face.slot]!==null;
   const color=rgb(admitted?mat.color:"#556071");
   const opacity=admitted?(mat.confidence==="stable"?.55:.94):.18;
   for(let i=0;i<3;i++){
@@ -25,6 +26,7 @@ export function crystalVertexData(categories:readonly CrystalCategory[],view:Cry
  return new Float32Array(values);
 }
 const VERTEX=`
+precision mediump float;
 attribute vec3 aPosition;
 attribute vec3 aNormal;
 attribute vec3 aBary;
