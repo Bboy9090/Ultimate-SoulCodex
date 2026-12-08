@@ -1,3 +1,4 @@
+import HumanDesignCoreReflection from "@/components/HumanDesignCoreReflection";
 import { lazy, Suspense } from "react";
 import { Link } from "wouter";
 import {
@@ -341,6 +342,7 @@ export default function SystemsDetailsPage() {
                   <NumberRow label="Authority" value={humanDesign.authority} />
                   <NumberRow label="Profile" value={humanDesign.profile} />
                 </div>
+                <HumanDesignCoreReflection data={humanDesign} />
                 {canSeeHumanDesignDepth ? (
                   <>
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
