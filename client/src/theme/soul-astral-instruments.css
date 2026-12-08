@@ -174,3 +174,10 @@ html[data-cosmic-motion="still"] .scs-orbits{animation:none!important}
 @media(prefers-reduced-motion:reduce){.sco-stage *,.sco-orbit-node{animation:none!important;transition:none!important}.sco-pulse{opacity:0}}
 html[data-cosmic-motion="still"] .sco-stage *,html[data-cosmic-motion="still"] .sco-orbit-node{animation:none!important;transition:none!important}
 html[data-cosmic-motion="still"] .sco-pulse{opacity:0}
+.sco-pair-stage>.sco-field{position:absolute;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none;opacity:.8}
+.sco-pair-stage>.scr-pair-art{z-index:-1;opacity:.58}
+.sco-reduction{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-variant-numeric:tabular-nums;color:#f7d9a0}
+.sco-reduction strong{display:inline-block;background:#26334a;border:1px solid #817394;border-radius:7px;padding:5px 8px}
+.sco-number-atlas{margin-bottom:0}
+@media(prefers-reduced-motion:reduce){.sco-pair-stage *{animation:none!important;transition:none!important}}
+html[data-cosmic-motion="still"] .sco-pair-stage *{animation:none!important;transition:none!important}
