@@ -287,6 +287,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
             </div>
             <p className="mt-4 border-l-2 border-[var(--sc-gold)] pl-4 text-sm leading-7 text-[var(--sc-ivory)]"><strong>One thing to try: </strong>{focusedPlanet.action}</p>
           </div>
+          {deeperInterpretationUnlocked && focusedPlanet.depth && <PlanetaryDepthPanel key={focusedPlanet.key} depth={focusedPlanet.depth} />}
         </div>}
         {model.concentrations?.map(group => <article key={group.label} className="sc-panel p-4"><h2 className="font-semibold">{group.label}</h2><p className="mt-2 text-sm leading-6">{group.explanation}</p></article>)}
         <details className="sm:col-span-2 rounded-2xl border border-[var(--sc-line)] bg-white/[0.025] p-4 sm:p-5" data-testid="planetary-full-library">
@@ -301,7 +302,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
           <p className="mt-3 text-sm leading-7 text-[var(--sc-ivory-soft)]">{reading.meaning}</p>
           <p className="mt-3 text-sm leading-7">{reading.gift}</p><p className="mt-3 text-sm leading-7">{reading.tension}</p>
           <h3 className="mt-4 font-semibold">One placement-specific practice</h3><p className="mt-2 text-sm leading-7">{reading.action}</p>
-          {reading.depth && <PlanetaryDepthPanel depth={reading.depth} />}
+          {deeperInterpretationUnlocked && reading.depth && <PlanetaryDepthPanel depth={reading.depth} />}
         </article>)}
           </div>
         </details>
