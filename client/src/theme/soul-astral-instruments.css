@@ -311,3 +311,15 @@ html[data-cosmic-motion="still"] .sco-personal-core{animation:none!important}
 .sco-element-track{height:7px;border-radius:6px;background:#34425a;overflow:hidden}
 .sco-element-track>span{display:block;height:100%;background:#cfb783;border-radius:6px}
 @media(max-width:600px){.sco-pillars-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sco-pillars-scene{padding:10px}.sco-pillar-evidence{grid-template-columns:minmax(0,1fr)}}
+
+/* BodyGraph topology — fixed schematic, explicit layer controls. */
+.sco-hd-atlas{display:grid;gap:12px;min-width:0}
+.sco-hd-scene{border:1px solid #75839f;max-width:360px;width:100%;margin:auto}
+.sco-hd-scene>svg:not(.sco-field){display:block;width:100%;height:auto}
+.sco-hd-gates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0}
+.sco-hd-gates button{display:grid;gap:5px;align-content:center;min-height:48px;min-width:0;border:1px solid #71849c;border-radius:9px;padding:6px 3px;background:#17243a;color:#e6e9f5;font-size:12px;overflow-wrap:anywhere;cursor:pointer}
+.sco-hd-gates small,.sco-hd-atlas .sca-selector small{display:block;font-size:10px;line-height:1.4;color:#c6d0df}
+.sco-hd-gates button[aria-pressed=true]{background:#39354f;box-shadow:inset 0 0 0 1px #ffe1a3}
+.sco-hd-gates button:focus-visible{outline:2px solid #ffe1a3;outline-offset:2px}
+.sco-hd-atlas .sca-inspector ul{font-size:12px;line-height:1.6}
+@media(max-width:380px){.sco-hd-gates{grid-template-columns:repeat(2,minmax(0,1fr))}}
