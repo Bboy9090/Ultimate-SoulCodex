@@ -1,5 +1,5 @@
 import { ATLAS_SIGNS, type AtlasSign } from "./astrologyAtlas";
-import { getVerifiedPlacement } from "./placementVerification";
+import { getSynthesisPlacement, getVerifiedPlacement } from "./placementVerification";
 
 export const PERSONAL_ATLAS_HOUSE_CONTRACT = "ASTRO-EQUAL-HOUSE-v1";
 
@@ -114,4 +114,39 @@ export function verifiedHouseCusps(astrology: any): Array<{ house: number; sign:
   )
     ? astrology.houses.map((row: any) => ({ house: row.house, sign: atlasSign(row.sign)! }))
     : [];
+}
+
+export type PersonalAtlasOverviewPlacement = PersonalAtlasPlacement & {
+  evidenceState: "verified" | "stable_across_range";
+};
+
+/** Presentation-only extension. Keep personalAtlasPlacements unchanged: it is
+ * also used by consent-based sharing and requires governed Equal House records.
+ * A supported sign alone never admits a house or an exact position. */
+export function personalAtlasOverview(astrology: any): PersonalAtlasOverviewPlacement[] {
+  const governed = personalAtlasPlacements(astrology);
+  const rows: PersonalAtlasOverviewPlacement[] = [];
+  for (const key of PLANETS) {
+    const nested = astrology?.planets?.[key];
+    const root = key === "sun" || key === "moon" ? astrology?.[key] : undefined;
+    const primary = getSynthesisPlacement(nested);
+    const secondary = getSynthesisPlacement(root);
+    // Do not resolve disagreements by picking whichever result is convenient.
+    if (primary && secondary && primary.sign !== secondary.sign) continue;
+    const admitted = primary ?? (nested == null ? secondary : null);
+    if (!admitted || !atlasSign(admitted.sign)) continue;
+    const full = governed.find(row => row.key === key);
+    if (full && admitted.evidenceState === "verified" && full.sign === admitted.sign) {
+      rows.push({ ...full, evidenceState: "verified" });
+    } else {
+      rows.push({ key, label: title(key), sign: atlasSign(admitted.sign)!, kind: "planet", evidenceState: admitted.evidenceState });
+    }
+  }
+  const rising = getVerifiedPlacement(astrology?.rising);
+  const risingSign = atlasSign(rising?.sign);
+  if (risingSign) rows.push({key:"rising",label:"Ascendant / Rising",sign:risingSign,kind:"angle",evidenceState:"verified"});
+  for (const row of governed) {
+    if (row.kind !== "planet" && row.key !== "rising") rows.push({...row,evidenceState:"verified"});
+  }
+  return rows;
 }
