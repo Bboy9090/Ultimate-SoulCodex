@@ -85,3 +85,43 @@ export const HD_CENTERS = {
   "Sacral": { color: "#FA8072", description: "Life force and response" },
   "Root": { color: "#D2691E", description: "Stress, pressure, and fuel" }
 };
+
+// Shared channel topology; calculation and rendering use the same pairs.
+export const HD_CHANNELS = [
+  { gates: [1, 8], name: "Channel of Inspiration", description: "A design of creative inspiration", connects: ["G", "Throat"] },
+  { gates: [2, 14], name: "Channel of the Beat", description: "A design of being a keeper of the keys", connects: ["G", "Sacral"] },
+  { gates: [3, 60], name: "Channel of Mutation", description: "A design of energy for change", connects: ["Sacral", "Root"] },
+  { gates: [4, 63], name: "Channel of Logic", description: "A design of mental ease mixed with doubt", connects: ["Ajna", "Head"] },
+  { gates: [5, 15], name: "Channel of Rhythm", description: "A design of being in the flow", connects: ["Sacral", "G"] },
+  { gates: [6, 59], name: "Channel of Mating", description: "A design focused on reproduction", connects: ["Solar Plexus", "Sacral"] },
+  { gates: [7, 31], name: "Channel of the Alpha", description: "A design of leadership for the good of all", connects: ["G", "Throat"] },
+  { gates: [9, 52], name: "Channel of Concentration", description: "A design of determination", connects: ["Sacral", "Root"] },
+  { gates: [10, 20], name: "Channel of Awakening", description: "A design of commitment to higher principles", connects: ["G", "Throat"] },
+  { gates: [10, 34], name: "Channel of Exploration", description: "A design of following one's convictions", connects: ["G", "Sacral"] },
+  { gates: [10, 57], name: "Channel of Perfected Form", description: "A design of survival", connects: ["G", "Spleen"] },
+  { gates: [11, 56], name: "Channel of Curiosity", description: "A design of a searcher", connects: ["Ajna", "Throat"] },
+  { gates: [12, 22], name: "Channel of Openness", description: "A design of a social being", connects: ["Throat", "Solar Plexus"] },
+  { gates: [13, 33], name: "Channel of the Prodigal", description: "A design of a witness", connects: ["G", "Throat"] },
+  { gates: [16, 48], name: "Channel of Wavelength", description: "A design of the talent", connects: ["Throat", "Spleen"] },
+  { gates: [17, 62], name: "Channel of Acceptance", description: "A design of an organizational being", connects: ["Ajna", "Throat"] },
+  { gates: [18, 58], name: "Channel of Judgment", description: "A design of insatiability", connects: ["Spleen", "Root"] },
+  { gates: [19, 49], name: "Channel of Synthesis", description: "A design of being sensitive to needs", connects: ["Root", "Solar Plexus"] },
+  { gates: [20, 34], name: "Channel of Charisma", description: "A design of being present", connects: ["Throat", "Sacral"] },
+  { gates: [20, 57], name: "Channel of the Brainwave", description: "A design of intuitive awareness in the now", connects: ["Throat", "Spleen"] },
+  { gates: [21, 45], name: "Channel of Money", description: "A design of a material being", connects: ["Heart", "Throat"] },
+  { gates: [23, 43], name: "Channel of Structuring", description: "A design of individual knowing", connects: ["Throat", "Ajna"] },
+  { gates: [24, 61], name: "Channel of Awareness", description: "A design of a thinker", connects: ["Ajna", "Head"] },
+  { gates: [25, 51], name: "Channel of Initiation", description: "A design of needing to be first", connects: ["G", "Heart"] },
+  { gates: [26, 44], name: "Channel of Surrender", description: "A design of a transgressor", connects: ["Heart", "Spleen"] },
+  { gates: [27, 50], name: "Channel of Preservation", description: "A design of custodianship", connects: ["Sacral", "Spleen"] },
+  { gates: [28, 38], name: "Channel of Struggle", description: "A design of stubbornness", connects: ["Spleen", "Root"] },
+  { gates: [29, 46], name: "Channel of Discovery", description: "A design of succeeding where others fail", connects: ["Sacral", "G"] },
+  { gates: [30, 41], name: "Channel of Recognition", description: "A design of focused energy", connects: ["Solar Plexus", "Root"] },
+  { gates: [32, 54], name: "Channel of Transformation", description: "A design of being driven", connects: ["Spleen", "Root"] },
+  { gates: [34, 57], name: "Channel of Power", description: "A design of archetypal power", connects: ["Sacral", "Spleen"] },
+  { gates: [35, 36], name: "Channel of Transitoriness", description: "A design of a 'jack of all trades'", connects: ["Throat", "Solar Plexus"] },
+  { gates: [37, 40], name: "Channel of Community", description: "A design of part of the whole", connects: ["Solar Plexus", "Heart"] },
+  { gates: [39, 55], name: "Channel of Emoting", description: "A design of moodiness", connects: ["Root", "Solar Plexus"] },
+  { gates: [42, 53], name: "Channel of Maturation", description: "A design of balanced development", connects: ["Sacral", "Root"] },
+  { gates: [47, 64], name: "Channel of Abstraction", description: "A design of mental activity mixed with clarity", connects: ["Ajna", "Head"] }
+];
