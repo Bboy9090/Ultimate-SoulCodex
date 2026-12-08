@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
-import {siderealGeometryCandidate,lunarYearCandidate,NAKSHATRA_NAMES,TRIGRAMS} from "../shared/omniverse-system-candidates";
+import {siderealGeometryCandidate,lunarYearCandidate,NAKSHATRA_NAMES,TRIGRAMS,sexagenaryCivilDay} from "../shared/omniverse-system-candidates";
+import {KING_WEN,lookupHexagram,hexagramFromTrigrams,transformHexagram} from "../shared/omniverse-hexagrams";
 import {registryEntry} from "../shared/system-registry";
 import {calculateNumerology} from "../server/services/numerology";
 
@@ -74,4 +75,46 @@ test("visual enhancements remain bounded and evidence-admitted",()=>{
  assert.match(relation,/sco-fusion-art/);
  assert.match(css,/data-cosmic-motion="still".*sco-fusion-art/);
  assert.match(css,/prefers-reduced-motion:reduce.*sco-fusion-art/);
+});
+
+test("all 64 received structures match an independent bottom-to-top reference",()=>{
+ // https://yiatlas.com/en/hexagrams — compare line patterns, not the implementation's trigram-pair data.
+ const patterns="111111 000000 100010 010001 111010 010111 010000 000010 111011 110111 111000 000111 101111 111101 001000 000100 100110 011001 110000 000011 100101 101001 000001 100000 100111 111001 100001 011110 010010 101101 001110 011100 001111 111100 000101 101000 101011 110101 001010 010100 110001 100011 111110 011111 000110 011000 010110 011010 101110 011101 100100 001001 001011 110100 101100 001101 011011 110110 010011 110010 110011 001100 101010 010101".split(" ");
+ assert.equal(KING_WEN.length,64);
+ assert.equal(new Set(KING_WEN.map(h=>h.lines.join(""))).size,64);
+ for(const [i,h] of KING_WEN.entries()){
+  assert.equal(h.number,i+1);
+  assert.equal(h.lines.join(""),patterns[i]);
+  assert.equal(lookupHexagram(h.lines)?.number,h.number);
+  assert.equal(hexagramFromTrigrams(h.lower,h.upper)?.number,h.number);
+  assert.equal(h.glyph.codePointAt(0),0x4dc0+i);
+ }
+ for(const bad of [null,[],[1,1,1,1,1,2],[1,1,1,1,1,"1"],Array(6)])assert.equal(lookupHexagram(bad),null);
+});
+test("every hexagram and every possible line selection transforms reversibly",()=>{
+ let checked=0;
+ for(const h of KING_WEN)for(let mask=0;mask<64;mask++){
+  const lines=Array.from({length:6},(_,i)=>i+1).filter(n=>mask&(1<<(n-1)));
+  const result=transformHexagram(h.number,lines);assert.ok(result);
+  assert.deepEqual(result.lines,h.lines.map((v,i)=>lines.includes(i+1)?1-v:v));
+  assert.equal(transformHexagram(result.number,lines)?.number,h.number);
+  checked++;
+ }
+ assert.equal(checked,4096);
+ assert.equal(transformHexagram(1,[1,2,3,4,5,6])?.number,2);
+ assert.equal(transformHexagram(64,[1,2,3,4,5,6])?.number,63);
+ for(const bad of [[0],[7],[1,1],[NaN],Array(1)])assert.equal(transformHexagram(1,bad),null);
+ assert.equal(transformHexagram(65,[]),null);
+});
+test("civil day uses Gregorian validation and continuous 60-day arithmetic",()=>{
+ // Anchor and equation: https://ytliu0.github.io/ChineseCalendar/sexagenary
+ // Additional published anchor dates: https://cellariushoroscope.com/en-gb/four-pillars-of-destiny
+ for(const [date,stem,branch] of [["2019-01-27","Jia","Zi"],["2000-01-01","Wu","Wu"],["2024-02-10","Jia","Chen"],["2006-04-01","Geng","Shen"],["2019-01-26","Gui","Hai"],["2019-01-28","Yi","Chou"]]){
+  const row=sexagenaryCivilDay(date);assert.ok(row,date);
+  assert.deepEqual([row.stem,row.branch],[stem,branch],date);
+  assert.equal(row.status,"calculated_unverified");
+ }
+ assert.equal(sexagenaryCivilDay("2019-03-28")?.cycleNumber,1);
+ assert.equal(sexagenaryCivilDay("2024-02-29")?.cycleNumber,sexagenaryCivilDay("2024-02-28")!.cycleNumber+1===61?1:sexagenaryCivilDay("2024-02-28")!.cycleNumber+1);
+ for(const bad of ["2026-02-29","1900-01-01","2101-01-01","2026-01-01T00:00:00Z",""])assert.equal(sexagenaryCivilDay(bad),null);
 });
