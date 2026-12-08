@@ -266,3 +266,20 @@ test("orbit reuses the authenticated route, fresh projection and existing tier b
   assert.match(orbit, /visibilitychange/);
   assert.doesNotMatch(orbit, /localStorage|sessionStorage|birthDate|birthTime|latitude|longitude|humanDesign/i);
 });
+test("malformed or duplicate shared placements never produce artificial overlap",()=>{
+  const projected={comparisonChart:[
+    {key:"moon",sign:"Virgo",house:3},{key:"moon",sign:"Leo",house:4},
+    {key:"mercury",sign:"Virgo",house:0},{key:"unknown",sign:"Leo",house:1}
+  ],moonSign:"Virgo"};
+  assert.deepEqual(circleSharedPlacements(projected),[{key:"mercury",sign:"Virgo"}]);
+  assert.deepEqual(comparablePlacements({comparisonChart:"not-an-array" as any}),[]);
+  assert.deepEqual(circleSharedPlacements({moonSign:"Virgo",comparisonChart:[{key:"moon",sign:"invalid",house:4}]}),[]);
+});
+test("private detail view discards stale and hidden projections and gates on hydration",()=>{
+  const page=read("client/src/pages/SoulCircleFriendPage.tsx");
+  assert.match(page,/setTimeout\(discard, 60_000\)/);
+  assert.match(page,/document\.visibilityState !== "visible"\) discard\(\)/);
+  assert.match(page,/version !== requestVersion\.current/);
+  assert.match(page,/isHydrated \? circleViewerPlacements/);
+  assert.match(page,/admittedMatches\.length\}\/4 friendship placements/);
+});
