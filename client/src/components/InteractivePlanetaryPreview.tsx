@@ -1,3 +1,4 @@
+import {CelestialMaterial} from "./CelestialMaterial";
 import { useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import OmniverseField from "./OmniverseField";
@@ -104,9 +105,9 @@ export default function InteractivePlanetaryPreview() {
             <g key={"core-"+selectedKey} className="sco-planet-core" aria-hidden="true">
               <circle cx="180" cy="180" r="45" fill={color} fillOpacity=".08" stroke={color} strokeOpacity=".4"/>
               <ellipse cx="180" cy="180" rx="58" ry="19" transform="rotate(-28 180 180)" stroke={color} fill="none" strokeOpacity=".7"/>
-              <circle cx="180" cy="180" r="34" fill="#141f35" stroke={color} strokeWidth="1.6"/>
-              <path d="M159 160 Q180 145 201 160" fill="none" stroke={color} strokeOpacity=".55" strokeWidth="3" strokeLinecap="round"/>
-              <text x="180" y="180" textAnchor="middle" dominantBaseline="middle" fill={color} fontSize="32">{selected.glyph}</text>
+              <CelestialMaterial body={selectedKey} x={180} y={180} size={104}/>
+              <circle cx="180" cy="180" r="16" fill="#141f35" fillOpacity=".82" stroke={color} strokeWidth=".8"/>
+              <text x="180" y="180" textAnchor="middle" dominantBaseline="middle" fill={color} fontSize="23">{selected.glyph}</text>
             </g>
           </svg>
         </div>
