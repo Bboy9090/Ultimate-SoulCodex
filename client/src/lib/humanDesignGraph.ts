@@ -17,7 +17,7 @@ function storedChannelKey(v:unknown):string|null{
  }
  const row=record(v);
  if(!row||!Array.isArray(row.gates)||row.gates.length!==2)return null;
- const [a,b]=row.gates.map(g=>typeof g==="number"&&Number.isInteger(g)&&g>=1&&g<=64?g:null);
+ const [a,b]=Array.from(row.gates,g=>typeof g==="number"&&Number.isInteger(g)&&g>=1&&g<=64?g:null);
  return a===null||b===null?null:key(a,b);
 }
 export function buildHumanDesignGraph(data:Record<string,unknown>){
@@ -35,7 +35,7 @@ export function buildHumanDesignGraph(data:Record<string,unknown>){
   }
  }
  const gates=new Set(activations.map(a=>a.gate));
- const stored=Array.isArray(data.activatedGates)?data.activatedGates.map(humanDesignGateNumber):[];
+ const stored=Array.isArray(data.activatedGates)?Array.from(data.activatedGates,humanDesignGateNumber):[];
  const gateAgreement=Array.isArray(data.activatedGates)&&stored.every(g=>g!==null)&&new Set(stored).size===stored.length&&stored.length===gates.size&&stored.every(g=>g!==null&&gates.has(g));
  const expected=GRAPH_CHANNELS.filter(c=>c.gates.every(g=>gates.has(g)));
  const expectedKeys=new Set(expected.map(c=>c.key));
