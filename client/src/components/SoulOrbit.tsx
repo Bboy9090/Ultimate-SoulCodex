@@ -5,7 +5,7 @@ import { useActiveProfile } from "@/hooks/useActiveProfile";
 import { useProductAccess } from "@/hooks/useProductAccess";
 import { tierAllowsCapability } from "@shared/product-access";
 import { circleOrbitInsights, compareFriendCharts } from "@/lib/friendChartCompatibility";
-import { circleSharedPlacements, circleViewerPlacements, soulCircleApi, type SoulCircleFriend } from "@/lib/soulCircleClient";
+import { circleSharedPlacements, circleViewerPlacements, friendProjectionsAgree, soulCircleApi, type SoulCircleFriend } from "@/lib/soulCircleClient";
 import { isCurrentOrbitProjection, resolveSoulOrbitPage, SOUL_ORBIT_PAGE_SIZE } from "@/lib/soulOrbitNavigation";
 
 const PREVIEW_LIFETIME_MS = 60_000;
@@ -41,7 +41,9 @@ function ConnectionPreview({ listFriend }: { listFriend: SoulCircleFriend }) {
         const row = await soulCircleApi.getFriend(id);
         if (disposed || ticket !== generation) return;
         if (row?.id !== id) { clear(); setState("unavailable"); return; }
-        if (listFriend.theirChartStatus !== "shared" && row.theirChartStatus === "shared") {
+        // Both endpoints must agree on the exact consented fields, not merely
+        // the broad "shared" status (which can remain shared after a reduction).
+        if (!friendProjectionsAgree(listFriend, row)) {
           clear();
           setState("unavailable");
           return;
