@@ -1,4 +1,5 @@
 import {AstralSeal} from "@/components/SoulAtlasInstruments";
+import SoulOrbit from "@/components/SoulOrbit";
 import { useCallback, useEffect, useState } from "react";
 import PhoneAlertsCard from "@/components/PhoneAlertsCard";
 import { useQuery } from "@tanstack/react-query";
@@ -191,6 +192,7 @@ function SoulCircleAccountView({ user, userLoading }: { user: CurrentUser; userL
                   <p className="mt-3 text-sm leading-6 text-[var(--sc-stone)]">No one is in your circle yet. Create an invite link and send it to a friend.</p>
                 </div>
               ) : null}
+              {friends && friends.length > 0 ? <SoulOrbit friends={friends} /> : null}
               {friends?.map((friend) => (
                 <Link key={friend.id} href={`/circle/${friend.id}`} className="sc-panel sc-card-link block p-5 text-[var(--sc-ivory)] no-underline" data-testid={`circle-friend-${friend.id}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
