@@ -31,7 +31,7 @@ function profile(moonSign = "Virgo") {
   const planetaryHouses: Record<string, number> = {};
   Object.keys(signs).forEach((key, index) => {
     const sign = signs[key];
-    planets[key] = { verificationStatus: "verified", sign, evidence: placementEvidence, internalCandidate: { longitude: signStart[sign] + 3 + index } };
+    planets[key] = { verificationStatus: "verified", sign, evidence: placementEvidence, internalCandidate: { longitude: key === "sun" ? 151 : key === "mars" ? 239 : signStart[sign] + 3 + index } };
     planetaryHouses[key] = key === "sun" || key === "moon" || key === "mercury" ? 10 : ((index + 2) % 12) + 1;
   });
 
@@ -57,8 +57,8 @@ function profile(moonSign = "Virgo") {
         longitude: index * 30 + 12,
       })),
       aspects: [
-        { planet1: "sun", planet2: "mars", aspect: "square", orb: 2.1, policyId: "ASTRO-ASPECT-MAJOR-v1" },
-        { planet1: "moon", planet2: "venus", aspect: "trine", orb: 1.2, policyId: "ASTRO-ASPECT-MAJOR-v1" },
+        { planet1: "sun", planet2: "mars", aspect: "square", orb: 2, policyId: "ASTRO-ASPECT-MAJOR-v1" },
+        { planet1: "mercury", planet2: "jupiter", aspect: "trine", orb: 3, policyId: "ASTRO-ASPECT-MAJOR-v1" },
       ],
     },
     numerologyData: { lifePath: 4, birthday: 1, expression: 9, soulUrge: 9, personality: 9, maturity: 9, personalYear: 9, evidenceStates: { personalYear: "verified" } },
@@ -335,6 +335,7 @@ test("cross-system synthesis does not over-attribute single-system evidence", ()
 test("missing numeric chart fields cannot become zero-degree geometry or zero-orb aspects", () => {
   const input = profile();
   input.verifiedAstrologyData.planets.sun = {sign:"Virgo",verificationStatus:"verified",evidence:placementEvidence,degree:null,longitude:" "};
+  input.verifiedAstrologyData.planets.jupiter.internalCandidate.longitude=275;
   input.verifiedAstrologyData.aspects = [
     {planet1:"sun",planet2:"mars",aspect:"square",orb:null as any,policyId:"ASTRO-ASPECT-MAJOR-v1"},
     {planet1:"moon",planet2:"venus",aspect:"trine",orb:"" as any,policyId:"ASTRO-ASPECT-MAJOR-v1"},
@@ -368,4 +369,19 @@ test("equal element and modality counts do not create a false dominant label",()
 test("stored questionnaire results cannot alter birth-derived fusion",()=>{
   const base={birthDate:"1990-09-17"};
   assert.deepEqual(buildUltimateCodexSynthesis({...base,personalityData:{evidenceState:"assessed",mbti:{type:"INFP"},enneagram:{type:9}}}),buildUltimateCodexSynthesis(base));
+});
+test("stored aspect labels must agree with verified geometry; duplicates cannot inflate evidence",()=>{
+  const input=profile();
+  const valid={planet1:"sun",planet2:"mars",aspect:"square",orb:2,policyId:"ASTRO-ASPECT-MAJOR-v1"};
+  input.verifiedAstrologyData.aspects=[
+    valid,{...valid,planet1:"mars",planet2:"sun"},
+    {...valid,orb:2.1},{...valid,aspect:"trine",orb:0},
+    {...valid,planet2:"sun",aspect:"conjunction",orb:0},
+    {...valid,planet2:"unknown"},
+    {...valid,planet2:"moon",aspect:"conjunction",orb:3,policyId:"unapproved"},
+  ];
+  const result=buildUltimateCodexSynthesis(input);
+  assert.deepEqual(result.aspects,[{planet1:"sun",planet2:"mars",aspect:"square",orb:2}]);
+  input.verifiedAstrologyData.planets.mars.verificationStatus="candidate";
+  assert.deepEqual(buildUltimateCodexSynthesis(input).aspects,[]);
 });
