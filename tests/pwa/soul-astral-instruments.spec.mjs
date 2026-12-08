@@ -425,3 +425,33 @@ test("forced unavailable WebGL context never conceals the working SVG",async({pa
  await sig.getByRole("button",{name:"Reverse",exact:true}).click();
  await expect(sig.getByTestId("soul-crystal-mesh")).toHaveAttribute("data-view","reverse");
 });
+
+test("WebGL preview reuses linked program and buffer across camera and category changes",async({page},info)=>{
+ await page.setContent('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="candidate-root"></div></body></html>');
+ // Count real WebGL operations, not simulated draws. Test instrumentation only.
+ await page.evaluate(()=>{
+  const counters={createProgram:0,createBuffer:0,deleteProgram:0,deleteBuffer:0,drawArrays:0,bufferData:0,bufferSubData:0};
+  window.__crystalCounters=counters;
+  for(const key of Object.keys(counters)){
+   const original=WebGLRenderingContext.prototype[key];
+   WebGLRenderingContext.prototype[key]=function(...args){counters[key]++;return original.apply(this,args);};
+  }
+ });
+ await page.addStyleTag({path:"client/src/theme/soul-astral-instruments.css"});
+ await page.addScriptTag({path:process.env.SOUL_ASTRAL_BUNDLE});
+ const sig=page.getByTestId("soul-signature"),status=sig.getByTestId("crystal-render-status");
+ const read=()=>page.evaluate(()=>({...window.__crystalCounters}));
+ await sig.getByRole("button",{name:"WebGL preview",exact:true}).click();
+ const supported=(await status.textContent()).includes("WebGL preview active");
+ if(info.project.name==="chromium-desktop")expect(supported).toBe(true);
+ if(!supported){await expect(status).toContainText("SVG artwork restored");return;}
+ const initial=await read();expect(initial.createProgram).toBe(1);expect(initial.createBuffer).toBe(1);expect(initial.drawArrays).toBe(1);
+ for(const angle of ["Quarter","Reverse","Front"])await sig.getByRole("button",{name:angle,exact:true}).click();
+ await page.getByRole("button",{name:"Fixture change sign"}).click();
+ const after=await read();
+ expect(after.createProgram).toBe(1);expect(after.createBuffer).toBe(1);expect(after.drawArrays).toBe(5);
+ expect(after.bufferData).toBe(1);expect(after.bufferSubData).toBe(4);
+ await sig.getByRole("button",{name:"SVG artwork",exact:true}).click();
+ const released=await read();expect(released.deleteProgram).toBe(1);expect(released.deleteBuffer).toBe(1);
+ await expect(sig.getByTestId("soul-crystal-webgl")).toHaveCount(0);
+});
