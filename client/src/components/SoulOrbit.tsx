@@ -135,9 +135,9 @@ export default function SoulOrbit({ friends }: { friends: SoulCircleFriend[] }) 
       <button type="button" className="sc-button-secondary min-h-11" disabled={selectedIndex === friends.length - 1} onClick={() => selectAdjacentFriend(1)}>Next friend</button>
     </nav>}
     {pageCount > 1 && <nav className="flex items-center justify-between gap-2" aria-label="Orbit pages">
-      <button type="button" disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); setSelectedId(null); }} className="sc-button-secondary min-h-11">Previous</button>
+      <button type="button" disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); setSelectedId(null); }} className="sc-button-secondary min-h-11">Previous page</button>
       <span className="text-xs">{currentPage + 1} / {pageCount}</span>
-      <button type="button" disabled={currentPage + 1 === pageCount} onClick={() => { setPage(currentPage + 1); setSelectedId(null); }} className="sc-button-secondary min-h-11">Next</button>
+      <button type="button" disabled={currentPage + 1 === pageCount} onClick={() => { setPage(currentPage + 1); setSelectedId(null); }} className="sc-button-secondary min-h-11">Next page</button>
     </nav>}
     {selected ? <ConnectionPreview key={selected.id} id={selected.id}/> : <p className="text-sm text-[var(--sc-stone)]">Choose a friend for a short preview, then open the full comparison.</p>}
   </section>;
