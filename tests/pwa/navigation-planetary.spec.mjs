@@ -67,6 +67,11 @@ test("Navigation and planetary browser acceptance: clickable routes, alias, and 
     const explorer = page.getByTestId("planetary-educational-preview");
     await expect(explorer).toBeVisible();
     await expect(explorer).toContainText(/not a personal chart/i);
+    // Interactive SVG controls must be exposed in the accessibility tree, not hidden by role="img".
+    const planetGroup = explorer.getByRole("group", { name: "Interactive ring of ten selectable planetary symbols" });
+    await expect(planetGroup).toBeVisible();
+    await expect(planetGroup.getByRole("button", { name: "Explore Venus" })).toBeVisible();
+    await expect(planetGroup.getByRole("button", { name: "Explore Moon" })).toBeVisible();
     await expect(page.getByTestId("planetary-preview-selection")).toContainText("Sun");
 
     // Click the transparent outer band, outside the smaller painted planet.
