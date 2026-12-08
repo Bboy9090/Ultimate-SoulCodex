@@ -308,3 +308,17 @@ test("decision bridges combine admitted authority with actual chart or date cont
     assert.equal(result.diamondConnections?.some(row => row.kind === "decision reflection"), false);
   }
 });
+
+test("unsupported full birth name cannot erase valid Life Path", () => {
+  const access = {fullNameNumerology:true,humanDesignCore:false,interpretationDepth:true};
+  const model = buildClarityReadingModel({birthDate:"1990-09-17",fullBirthName:"李"},access);
+  assert.equal(String(model.signals.find(s=>s.id==="life-path")?.value),"9");
+  assert.equal(model.signals.some(s=>s.id==="expression"||s.id==="soul-urge"),false);
+});
+test("invalid date does not erase valid independent name calculations", () => {
+  const access = {fullNameNumerology:true,humanDesignCore:false,interpretationDepth:true};
+  const model = buildClarityReadingModel({birthDate:"1990-02-30",fullBirthName:"Ada"},access);
+  assert.equal(model.signals.some(s=>s.id==="life-path"),false);
+  assert.equal(String(model.signals.find(s=>s.id==="expression")?.value),"6");
+  assert.equal(String(model.signals.find(s=>s.id==="soul-urge")?.value),"2");
+});
