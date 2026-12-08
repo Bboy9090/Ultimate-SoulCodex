@@ -28,3 +28,13 @@ Personal Soul Atlas progressive-disclosure and chart parity audit, exact aspect 
 - Reject null, blank and nonnumeric values rather than displaying them as zero degrees or exact aspects.
 - Added node:test regressions and a fixture-backed Playwright mobile/keyboard journey. Exact-head execution is required before promotion.
 - Do not claim new house-system support, independently calculated aspects, or new Human Design gates from this presentation change.
+
+## Wave 3 — Birth-only Diamond intelligence and geometry integrity
+- Remove direct questionnaire-derived signals and relationship prose from the canonical clarity model, the saved-assessment chapter from the remote identity page, and assessment status as an input to combined synthesis. Preserve stored historical records and optional reflection feedback; no questionnaire is required for generation. Separate audit of cached legacy narrative and noncanonical assessment services is still required.
+- Retain every distinct matching editorial bridge in the inspector while keeping the initial brief focused. Each bridge exposes its source signal IDs, a practical action and a counterexample. Explicitly classify reinforcement versus competing priorities, not by incidental membership in a sign list.
+- Independently recompute each canonical numerology field from its own required inputs. Do not emit zero as a governed core number or let an invalid birth date erase name-only results.
+- Tied element and modality counts do not create an alphabetical dominant label.
+- Move the existing approved major-aspect engine into a dependency-free shared module; keep the server import path via re-export. The client reconciles stored aspects with actual verified longitude geometry, requires matching policy and orb, rejects unknown/unverified endpoints, and emits each pair once. A missing stored aspect is not invented or silently substituted. The current approved natal orb policy is unchanged.
+- Correct synthetic positive test geometry to match its asserted square/trine, and retain adversarial cases for false labels, missing values, wrong orbs, duplicates and unverified inputs.
+- The public reading levels and Free/Plus permissions remain unchanged. New systems, complete Human Design synastry, exact friend comparison, cached narrative provenance and full house geometry reconciliation remain separate qualification tasks.
+- All Wave 3 tests must execute at the final candidate SHA. A green result on Wave 2 is not a Wave 3 receipt.
