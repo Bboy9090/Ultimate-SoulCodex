@@ -1,3 +1,4 @@
+import PersonalPlanetObservatory from "./PersonalPlanetObservatory";
 import {SoulJourneyNavigator} from "./SoulJourneyNavigator";
 import {AstralSeal,EvidenceConstellation,SoulSignature} from "./SoulAtlasInstruments";
 import PlanetaryDepthPanel from "./PlanetaryDepthPanel";
@@ -275,13 +276,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
         <p className="sm:col-span-2 text-sm leading-6 text-[var(--sc-stone)]">Read shared sign and house themes together, then explore how each planet expresses a different function. These are symbolic reflections, not measured personality traits.</p>
         {focusedPlanet && <div className="sm:col-span-2 rounded-2xl border border-[var(--sc-line-gold)] bg-[linear-gradient(135deg,rgba(34,48,66,.95),rgba(26,24,41,.96))] p-4 sm:p-6" data-testid="planetary-reading-focus">
           <p className="sc-eyebrow mb-3">Explore an admitted placement</p>
-          <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Choose a personal planet">
-            {model.planetaryReadings?.map(reading => <button type="button" key={reading.key} aria-pressed={focusedPlanet.key === reading.key}
-              onClick={() => setSelectedPlanetKey(reading.key)}
-              className={`min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sc-gold)] ${focusedPlanet.key === reading.key ? "border-[var(--sc-gold)] bg-[rgba(217,182,111,.16)] text-[var(--sc-gold-bright)]" : "border-[var(--sc-line)] text-[var(--sc-ivory-soft)]"}`}>
-              {reading.title}
-            </button>)}
-          </div>
+          <PersonalPlanetObservatory readings={model.planetaryReadings ?? []} selected={focusedPlanet.key} onSelect={setSelectedPlanetKey}/>
           <div aria-live="polite" aria-atomic="true" data-testid="planetary-focus-result">
             <p className="text-xs font-semibold text-[var(--sc-gold-bright)]">{focusedPlanet.evidence}</p>
             <h3 className="mt-2 font-serif text-2xl text-[var(--sc-ivory)]">{focusedPlanet.title}</h3>
