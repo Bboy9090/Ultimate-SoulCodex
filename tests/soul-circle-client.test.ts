@@ -293,7 +293,8 @@ test("friend roster and detail projections reject stale or expanded disclosure",
     theirChart: { sunSign: "Virgo", moonSign: "Cancer" },
     iShare: null,
   };
-  assert.equal(friendProjectionsAgree(roster, { ...roster, myPreview: null }), true);
+  const detail = { ...roster, myPreview: null };
+  assert.equal(friendProjectionsAgree(roster, detail), true);
 
   // A revocation or partial field reduction must defeat a formerly allowed view.
   assert.equal(friendProjectionsAgree(
