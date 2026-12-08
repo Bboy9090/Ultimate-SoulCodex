@@ -331,3 +331,19 @@ test("cross-system synthesis does not over-attribute single-system evidence", ()
     "single-system natal hard aspects must remain in the natal tension ledger rather than being mislabeled as cross-system evidence",
   );
 });
+
+test("missing numeric chart fields cannot become zero-degree geometry or zero-orb aspects", () => {
+  const input = profile();
+  input.verifiedAstrologyData.planets.sun = {sign:"Virgo",verificationStatus:"verified",evidence:placementEvidence,degree:null,longitude:" "};
+  input.verifiedAstrologyData.aspects = [
+    {planet1:"sun",planet2:"mars",aspect:"square",orb:null as any,policyId:"ASTRO-ASPECT-MAJOR-v1"},
+    {planet1:"moon",planet2:"venus",aspect:"trine",orb:"" as any,policyId:"ASTRO-ASPECT-MAJOR-v1"},
+    {planet1:"mercury",planet2:"jupiter",aspect:"trine",orb:0,policyId:"ASTRO-ASPECT-MAJOR-v1"},
+  ];
+  const result = buildUltimateCodexSynthesis(input);
+  const sun = result.placements.find(row=>row.key==="sun");
+  assert.equal(sun?.longitude,null);
+  assert.equal(sun?.degree,null);
+  assert.equal(result.aspects.length,1);
+  assert.equal(result.aspects[0].orb,0);
+});
