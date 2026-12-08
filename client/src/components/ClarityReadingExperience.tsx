@@ -339,6 +339,19 @@ export default function ClarityReadingExperience({ profileId, profileName, model
         ) : null}
       </section>
 
+      {deeperInterpretationUnlocked && effectiveDepth === "deep" && model.summaryProvenance && (
+        <section className="mb-6 rounded-2xl border border-[var(--sc-line-gold)] bg-[linear-gradient(145deg,rgba(237,229,215,.08),rgba(34,29,47,.8))] p-5 sm:p-7" aria-label="Saved deeper interpretation" data-testid="diamond-saved-depth-summary">
+          <p className="sc-eyebrow mb-3">Soul Codex+ · Saved interpretation</p>
+          <h2 className="font-serif text-2xl text-[var(--sc-ivory)] sm:text-3xl">Your deeper reading</h2>
+          <p className="mt-3 text-base leading-8 text-[var(--sc-ivory-soft)]">{model.summary}</p>
+          <p className="mt-4 border-t border-[var(--sc-line)] pt-3 text-sm leading-6 text-[var(--sc-stone)]" data-testid="diamond-summary-provenance">
+            {model.summaryProvenance.status === "references-linked"
+              ? `Source trail: ${model.summaryProvenance.linkedReferences} saved evidence reference(s) matched. This supports traceability, not proof of a behavioral claim or that the sources are still current.`
+              : "Source trail: a matching evidence record for this saved interpretation is not established. Treat it as a reflection, not a verified personal finding."}
+          </p>
+        </section>
+      )}
+
       <section aria-label="Human-depth reading chapters" className="mb-6 grid gap-5">
         {model.protectiveFunctionAvailable === false && (
           <aside className="rounded-xl border border-[var(--sc-line)] p-4 text-sm leading-6 text-[var(--sc-stone)]" aria-label="Protective function unavailable">
