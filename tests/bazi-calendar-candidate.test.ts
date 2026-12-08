@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { calculateBaziCandidate, calculateBaziSolarClockCandidate, sexagenaryCivilDay, sexagenaryPillar } from "../packages/astrology/bazi-calendar-candidate";
 import { registryEntry } from "../shared/system-registry";
+import { sexagenaryCivilDay as observatoryCivilDay } from "../shared/omniverse-system-candidates";
 
 const chart=(birthInstantUtc:string,timezone="UTC",dayBoundary:"midnight"|"zi-hour"="midnight")=>calculateBaziCandidate({birthInstantUtc,timezone,dayBoundary});
 test("calendar reference: 1949-10-01 Jia-Zi",()=>assert.equal(sexagenaryCivilDay("1949-10-01").characters,"甲子"));
@@ -143,4 +144,21 @@ test("apparent day rollover convention and solar-hour guard",()=>{
 });
 test("solar clock never guesses missing or invalid coordinates",()=>{
   for(const [lat,lon] of [[NaN,0],[0,Infinity],[61,0],[0,180],[0,-181]])assert.throws(()=>solar("2000-01-07T12:00:00Z",lat,lon),RangeError);
+});
+
+test("observatory and BaZi candidate agree on every shared-range civil day",()=>{
+ const dayMs=86400000;
+ let compared=0;
+ for(let ms=Date.UTC(1901,0,1);ms<=Date.UTC(2099,11,31);ms+=dayMs){
+  const date=new Date(ms).toISOString().slice(0,10);
+  const simple=observatoryCivilDay(date),full=sexagenaryCivilDay(date);
+  assert.ok(simple,date);
+  assert.deepEqual([simple.stem,simple.branch,simple.element,simple.polarity],[full.stem,full.branch,full.stemElement,full.polarity],date);
+  compared++;
+ }
+ assert.equal(compared,(Date.UTC(2100,0,1)-Date.UTC(1901,0,1))/dayMs);
+ // The observatory extends one year beyond the candidate; it is not evidence
+ // that the candidate accepts that additional range.
+ assert.ok(observatoryCivilDay("2100-01-01"));
+ assert.throws(()=>sexagenaryCivilDay("2100-01-01"),RangeError);
 });
