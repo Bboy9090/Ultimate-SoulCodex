@@ -294,7 +294,7 @@ html[data-cosmic-motion="still"] .sco-personal-core{animation:none!important}
 .sco-pillars-grid button{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;min-height:44px;padding:10px 6px;background:linear-gradient(155deg,#27334be8,#101c2ce8);border:1px solid #687b98;border-radius:14px;color:#e6e9f2;overflow-wrap:anywhere;cursor:pointer}
 .sco-pillars-grid button[aria-pressed=true]{border-color:#f2d19a;box-shadow:0 0 0 1px #f2d19a,0 0 20px #d2b5f02b;background:linear-gradient(145deg,#3c3852,#1b3040)}
 .sco-pillars-grid button:focus-visible,.sco-pillar-inspector summary:focus-visible{outline:2px solid #ffe3a7;outline-offset:3px}
-.sco-pillars-grid button svg{width:100%;max-width:108px;height:auto}
+.sco-pillars-grid button>svg{width:100%;max-width:108px;height:auto}
 .sco-pillar-label{font-size:11px;text-transform:uppercase;letter-spacing:.13em;color:#e5c994}
 .sco-pillars-grid button strong{font-size:24px;font-family:Georgia,serif;color:#ffe1ac}
 .sco-pillars-grid button span:not(.sco-pillar-label){font-size:13px}
