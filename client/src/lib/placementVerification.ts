@@ -121,5 +121,6 @@ export function reconciledPlacementRecord(astrology: {planets?:Record<string,Pla
   const a=getSynthesisPlacement(primary),b=getSynthesisPlacement(secondary);
   if(a&&b&&a.sign!==b.sign)return null;
   const chosen=primary??secondary;
-  return getSynthesisPlacement(chosen)?chosen??null:null;
+  const admitted=getSynthesisPlacement(chosen);
+  return admitted&&["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"].includes(admitted.sign)?chosen??null:null;
 }
