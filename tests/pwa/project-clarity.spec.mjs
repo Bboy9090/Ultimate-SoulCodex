@@ -287,6 +287,22 @@ test("Soul Circle hides previous friend and account results, including revocatio
   await expect(lens).toBeVisible();
   await expect(lens.getByRole("button",{name:"Emotional rhythm"})).toHaveAttribute("aria-pressed","true");
   await expect(lens.getByRole("group",{name:"Selected shared placement"})).toContainText("Virgo");
+  await lens.getByText("When this reading may not fit",{exact:true}).click();
+  await expect(lens.getByTestId("circle-lens-counterexample")).toContainText("shared symbolism is not a reason to expect agreement");
+  // Test-only visibility override: exercise the real event handler and DOM removal.
+  await page.evaluate(() => {
+    Object.defineProperty(document,"visibilityState",{configurable:true,get:()=> "hidden"});
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(lens).toHaveCount(0);
+  await expect(page.getByTestId("circle-theirs")).toHaveCount(0);
+  await expect(page.getByTestId("circle-friend-name")).toHaveText("Shared view expired");
+  await page.evaluate(() => {
+    delete document.visibilityState;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(page.getByTestId("circle-friend-name")).toHaveText("Owner-only Cedar");
+  await expect(lens).toBeVisible();
   const daily = page.getByTestId("circle-daily-reflection");
   await expect(daily).toBeVisible();
   const cedarDaily = await daily.innerText();
