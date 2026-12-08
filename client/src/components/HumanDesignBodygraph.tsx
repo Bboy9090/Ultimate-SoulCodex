@@ -57,7 +57,7 @@ function activationRows(hd: AnyRecord) {
     for (const [body, value] of Object.entries(rows as AnyRecord)) {
       const gate = Number((value as AnyRecord)?.gate);
       const line = Number((value as AnyRecord)?.line);
-      if (Number.isFinite(gate) && Number.isFinite(line)) result.push({ side, body, gate, line });
+      if (humanDesignGateNumber(value) === gate && Number.isInteger(line) && line >= 1 && line <= 6) result.push({ side, body, gate, line });
     }
   }
   return result;
@@ -106,9 +106,13 @@ export default function HumanDesignBodygraph({ data }: { data: Record<string, an
           label: humanDesignGateLabel(value),
           gateNumber: humanDesignGateNumber(value),
         }))
-        .filter((row: { label: string }) => Boolean(row.label))
+        .filter((row: { label: string; gateNumber: number | null }) => Boolean(row.label) && row.gateNumber !== null)
     : [];
   const activations = activationRows(data);
+  const knownGates = new Set(gates.map(row => row.gateNumber));
+  const expectedBodies = ["sun","earth","moon","northNode","southNode","mercury","venus","mars","jupiter","saturn","uranus","neptune","pluto"];
+  const completeActivations = activations.length === 26 && ["conscious","unconscious"].every(side=>expectedBodies.every(body=>activations.some(row=>row.side===side&&row.body===body))) && new Set(activations.map(row=>row.gate)).size === knownGates.size && activations.every(row=>knownGates.has(row.gate));
+  const centerState = (name:string) => centers.defined.has(name) ? "defined" : !centers.undefined.has(name) ? "unresolved" : !completeActivations ? "undefined · gate coverage unresolved" : [...knownGates].some(gate=>gate!==null&&gateMeta(gate)?.center===name) ? "undefined · activated gate" : "completely open";
 
   return (
     <section className="sc-panel p-5 sm:p-6" data-testid="verified-human-design-bodygraph">
@@ -135,6 +139,7 @@ export default function HumanDesignBodygraph({ data }: { data: Record<string, an
 
             {Object.entries(CENTER_POSITIONS).map(([name, position]) => {
               const isDefined = centers.defined.has(name);
+              const isUnresolved = !isDefined && !centers.undefined.has(name);
               return (
                 <g key={name}>
                   <polygon
@@ -142,6 +147,7 @@ export default function HumanDesignBodygraph({ data }: { data: Record<string, an
                     fill={isDefined ? "rgba(217,182,111,.28)" : "rgba(255,255,255,.025)"}
                     stroke={isDefined ? "var(--sc-gold-bright)" : "rgba(255,255,255,.24)"}
                     strokeWidth={isDefined ? "2" : "1.2"}
+                    strokeDasharray={isUnresolved ? "3 3" : undefined}
                   />
                   <text x={position.x} y={position.y + 3} textAnchor="middle" fill={isDefined ? "var(--sc-ivory)" : "var(--sc-stone)"} fontSize="8">
                     {name === "Solar Plexus" ? "Solar" : name}
@@ -154,10 +160,10 @@ export default function HumanDesignBodygraph({ data }: { data: Record<string, an
           <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
             <div className="rounded-xl border border-[var(--sc-line-gold)] bg-[rgba(217,182,111,.05)] p-3">
               <strong className="text-[var(--sc-ivory)]">Defined</strong>
-              <p className="mt-1 leading-5 text-[var(--sc-stone)]">{[...centers.defined].join(", ") || "None resolved"}</p>
+              <p className="mt-1 leading-5 text-[var(--sc-stone)]">{[...centers.defined].join(", ") || (centers.undefined.size===9 ? "None" : "None resolved")}</p>
             </div>
             <div className="rounded-xl border border-[var(--sc-line)] bg-white/[0.02] p-3">
-              <strong className="text-[var(--sc-ivory)]">Open / undefined</strong>
+              <strong className="text-[var(--sc-ivory)]">Undefined</strong>
               <p className="mt-1 leading-5 text-[var(--sc-stone)]">{[...centers.undefined].join(", ") || "None resolved"}</p>
             </div>
           </div>
@@ -168,7 +174,7 @@ export default function HumanDesignBodygraph({ data }: { data: Record<string, an
                 <div key={name} className="rounded-lg border border-[var(--sc-line)] px-3 py-2">
                   <div className="flex items-center justify-between gap-2">
                     <strong className="text-xs text-[var(--sc-ivory)]">{name}</strong>
-                    <span className="text-[10px] uppercase tracking-[.08em] text-[var(--sc-gold)]">{centers.defined.has(name) ? "defined" : "open / undefined"}</span>
+                    <span className="text-[10px] uppercase tracking-[.08em] text-[var(--sc-gold)]">{centerState(name)}</span>
                   </div>
                   <p className="mt-1 text-[11px] leading-5 text-[var(--sc-stone)]">{centerDescription(name)}</p>
                 </div>
@@ -185,7 +191,7 @@ export default function HumanDesignBodygraph({ data }: { data: Record<string, an
               ["Authority", data.authority],
               ["Profile", data.profile],
               ["Definition · calculated only", data.definition],
-              ["Verified gates", gates.length],
+              ["Stored unique gates", knownGates.size],
             ].map(([label, value]) => (
               <div key={String(label)} className="rounded-xl border border-[var(--sc-line)] bg-white/[0.025] p-3">
                 <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[var(--sc-stone)]">{String(label)}</p>
