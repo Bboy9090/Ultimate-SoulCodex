@@ -4,8 +4,6 @@ import { HD_CENTERS, HD_GATES } from "@soulcodex/astrology/human-design-display-
 import { hasVerifiedHumanDesignTrust } from "@/lib/profileVerificationReconciliation";
 import { humanDesignChannelLabel, humanDesignDefinedChannels, humanDesignGateLabel, humanDesignGateNumber, normalizeHumanDesignCenters } from "@/lib/humanDesignDisplay";
 
-type AnyRecord = Record<string, any>;
-
 const CENTER_POSITIONS: Record<string, { x: number; y: number; shape: "triangle-up" | "triangle-down" | "diamond" | "square" }> = {
   Head: { x: 150, y: 32, shape: "triangle-up" },
   Ajna: { x: 150, y: 76, shape: "triangle-down" },
@@ -24,20 +22,6 @@ function gateMeta(gate: string | number) {
 
 function centerDescription(name: string): string {
   return (HD_CENTERS as Record<string, { description?: string }>)[name]?.description ?? "No governed center description is available.";
-}
-
-function activationRows(hd: AnyRecord) {
-  const result: Array<{ side: string; body: string; gate: number; line: number }> = [];
-  for (const side of ["conscious", "unconscious"]) {
-    const rows = hd?.activations?.[side];
-    if (!rows || typeof rows !== "object") continue;
-    for (const [body, value] of Object.entries(rows as AnyRecord)) {
-      const gate = Number((value as AnyRecord)?.gate);
-      const line = Number((value as AnyRecord)?.line);
-      if (humanDesignGateNumber(value) === gate && Number.isInteger(line) && line >= 1 && line <= 6) result.push({ side, body, gate, line });
-    }
-  }
-  return result;
 }
 
 export default function HumanDesignBodygraph({ data }: { data: Record<string, any> }) {
@@ -60,7 +44,7 @@ export default function HumanDesignBodygraph({ data }: { data: Record<string, an
     defined: new Set(normalizedCenters.defined),
     undefined: new Set(normalizedCenters.undefined),
   };
-  const channels = humanDesignDefinedChannels(data.channels);
+  const channels = humanDesignDefinedChannels(graph.channels);
   const gates: Array<{ value: unknown; label: string; gateNumber: number | null }> = Array.isArray(data.activatedGates)
     ? data.activatedGates
         .map((value: unknown) => ({
@@ -70,11 +54,9 @@ export default function HumanDesignBodygraph({ data }: { data: Record<string, an
         }))
         .filter((row: { label: string; gateNumber: number | null }) => Boolean(row.label) && row.gateNumber !== null)
     : [];
-  const activations = activationRows(data);
-  const knownGates = new Set(gates.flatMap(row => row.gateNumber === null ? [] : [row.gateNumber]));
-  const expectedBodies = ["sun","earth","moon","northNode","southNode","mercury","venus","mars","jupiter","saturn","uranus","neptune","pluto"];
-  const completeActivations = activations.length === 26 && ["conscious","unconscious"].every(side=>expectedBodies.every(body=>activations.some(row=>row.side===side&&row.body===body))) && new Set(activations.map(row=>row.gate)).size === knownGates.size && activations.every(row=>knownGates.has(row.gate));
-  const centerState = (name:string) => centers.defined.has(name) ? "defined" : !centers.undefined.has(name) ? "unresolved" : !completeActivations ? "undefined · gate coverage unresolved" : [...knownGates].some(gate=>gate!==null&&gateMeta(gate)?.center===name) ? "undefined · activated gate" : "completely open";
+  const activations = graph.activations;
+  const knownGates = new Set(activations.map(row=>row.gate));
+  const centerState = (name:string) => graph.centers.find(c=>c.name===name)?.state ?? "unresolved";
 
   return (
     <section className="sc-panel p-5 sm:p-6" data-testid="verified-human-design-bodygraph">
