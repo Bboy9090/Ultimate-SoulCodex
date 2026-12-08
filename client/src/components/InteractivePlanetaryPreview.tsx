@@ -51,7 +51,7 @@ export default function InteractivePlanetaryPreview() {
             <circle cx="180" cy="180" r="147" fill="none" stroke="rgba(217,182,111,.23)" />
             <circle cx="180" cy="180" r="104" fill="none" stroke="rgba(154,116,220,.17)" strokeDasharray="4 8" />
             <circle cx="180" cy="180" r="58" fill="rgba(217,182,111,.045)" stroke="rgba(217,182,111,.14)" />
-            <g aria-hidden="true" className="sco-planet-orbit" key={selectedKey}>
+            <g aria-hidden="true" className="sco-planet-orbit" key={"orbit-"+selectedKey}>
               <circle cx="180" cy="33" r="2" fill="#9de3d2"/>
               <circle cx="327" cy="180" r="2" fill="#efd08d"/>
               <circle cx="180" cy="327" r="2" fill="#c6a1ee"/>
@@ -101,7 +101,7 @@ export default function InteractivePlanetaryPreview() {
                 </g>
               );
             })}
-            <g key={selectedKey} className="sco-planet-core" aria-hidden="true">
+            <g key={"core-"+selectedKey} className="sco-planet-core" aria-hidden="true">
               <circle cx="180" cy="180" r="45" fill={color} fillOpacity=".08" stroke={color} strokeOpacity=".4"/>
               <ellipse cx="180" cy="180" rx="58" ry="19" transform="rotate(-28 180 180)" stroke={color} fill="none" strokeOpacity=".7"/>
               <circle cx="180" cy="180" r="34" fill="#141f35" stroke={color} strokeWidth="1.6"/>
