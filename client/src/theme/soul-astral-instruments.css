@@ -329,3 +329,12 @@ html[data-cosmic-motion="still"] .sco-personal-core{animation:none!important}
 .sco-crystal-mesh polygon{transition:fill-opacity .18s ease,stroke .18s ease}
 @media(prefers-reduced-motion:reduce){.sco-crystal-mesh polygon{transition:none!important}}
 html[data-cosmic-motion="still"] .sco-crystal-mesh polygon{transition:none!important}
+
+/* Equal-sized comparison crystals; the bridge is presentation, not a score. */
+.sco-connection-crystals{display:grid;gap:10px;min-width:0}
+.sco-crystal-dual-stage{width:100%;max-width:640px;margin:auto;border:1px solid #75809d}
+.sco-crystal-dual-stage>.sco-crystal-dual-art{position:relative;inset:auto;z-index:0;width:100%;height:auto;display:block}
+.sco-crystal-dual-art polygon{stroke-linejoin:round}
+.sco-connection-crystals .sca-footnote{margin:0}
+.sco-connection-crystals+.scr-pair-values{min-height:70px}
+@media(max-width:380px){.sco-crystal-dual-stage{border-radius:12px}}
