@@ -68,6 +68,9 @@ export function calculateNumerology(fullBirthName: string | null | undefined, bi
 
   const { expression, soulUrge, personality, maturity } = calcAvailableNameNumerology(fullBirthName, birthDate);
 
+  const nameMissing = typeof fullBirthName !== 'string' || !fullBirthName.trim();
+  const unavailable = (label: string) => `${label} unavailable: ${nameMissing ? 'full birth name was not supplied.' : 'the required name letters were missing or unsupported.'}`;
+
   return {
     status: 'resolved',
     lifePath,
@@ -81,16 +84,16 @@ export function calculateNumerology(fullBirthName: string | null | undefined, bi
       lifePath: lifePathInterpretation(lifePath),
       birthday: `Birthday Number ${birthday}: a deterministic reduction of the calendar day of birth used as symbolic reflection.`,
       expression: expression === null
-        ? "Expression unavailable: the required name letters were missing or unsupported."
+        ? unavailable("Expression")
         : `Expression Number ${expression}: deterministic from the supplied full birth name; interpretation is symbolic.`,
       soulUrge: soulUrge === null
-        ? "Soul Urge unavailable: the required name letters were missing or unsupported."
+        ? unavailable("Soul Urge")
         : `Soul Urge ${soulUrge}: deterministic from vowels in the supplied full birth name; interpretation is symbolic.`,
       personality: personality === null
-        ? "Personality Number unavailable: the required name letters were missing or unsupported."
+        ? unavailable("Personality Number")
         : `Personality Number ${personality}: deterministic from consonants in the supplied full birth name; interpretation is symbolic.`,
       maturity: maturity === null
-        ? "Maturity Number unavailable: the required name letters were missing or unsupported."
+        ? unavailable("Maturity Number")
         : `Maturity Number ${maturity}: deterministic from Life Path plus Expression using the supplied full birth name; interpretation is symbolic.`,
       personalYear: `Personal Year ${personalYear}: a deterministic calendar-year cycle; its interpretation is symbolic, not a forecast.`
     }
