@@ -1,4 +1,6 @@
 import { Link, useLocation } from "wouter";
+import {useState} from "react";
+import {REALMS,realmForPath} from "../lib/omniverseRealms";
 import {
   BookOpen,
   Compass,
@@ -13,13 +15,13 @@ import {
   UsersRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { useActiveProfile } from "../hooks/useActiveProfile";
 
 function isActive(pathname: string, href: string) {
-  if (href.startsWith("/profile/")) return pathname.startsWith("/profile/");
+  if (href.startsWith("/profile/") || href.startsWith("/reading/")) return pathname === href;
   if (href === "/compatibility") return pathname.startsWith("/compatibility");
-  if (href === "/connections") return pathname.startsWith("/connections");
+  if (href === "/connections") return pathname === "/connections" || pathname === "/people" || pathname === "/circle" || pathname.startsWith("/circle/");
   if (href === "/settings") return pathname.startsWith("/settings") || pathname.startsWith("/diagnostics");
   if (href === "/systems") return pathname.startsWith("/systems");
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -30,6 +32,8 @@ export default function Navigation() {
   const identityHref = profile?.id ? `/profile/${profile.id}` : "/create";
   const readingHref = profile?.id ? `/reading/${profile.id}` : "/create";
   const [pathname] = useLocation();
+  const [menuOpen,setMenuOpen]=useState(false);
+  const realm=REALMS[realmForPath(pathname)];
 
   const primaryLinks = [
     ...(profile ? [{ href: readingHref, label: "Reading", icon: BookOpen }] : []),
@@ -60,7 +64,7 @@ export default function Navigation() {
             </span>
             <span className="leading-none">
               <span className="block font-serif text-[1.04rem] font-semibold tracking-[-.015em] sm:text-[1.1rem]">Soul Codex</span>
-              <span className="mt-1 hidden text-[9px] font-semibold uppercase tracking-[.19em] text-[var(--sc-stone)] sm:block">Clarity Engine</span>
+              <span className="mt-1 hidden text-[9px] font-semibold uppercase tracking-[.19em] text-[var(--sc-stone)] sm:block">{realm.title}</span>
             </span>
           </Link>
 
@@ -107,13 +111,14 @@ export default function Navigation() {
             </Link>
           </div>
 
-          <Sheet>
+          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" className="h-11 w-11 rounded-xl border border-white/[0.065] bg-white/[0.025] text-[var(--sc-ivory)] hover:bg-white/[0.06] xl:hidden" data-testid="button-menu" aria-label="Open navigation menu">
                 <Menu className="h-5 w-5" />
               </Button>
             </SheetTrigger>
-            <SheetContent className="w-[min(88vw,360px)] border-l border-white/[0.07] bg-[var(--sc-ink)]/[.98] px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[var(--sc-ivory)] backdrop-blur-2xl">
+            <SheetContent className="overflow-y-auto overscroll-contain w-[min(88vw,360px)] border-l border-white/[0.07] bg-[var(--sc-ink)]/[.98] px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[var(--sc-ivory)] backdrop-blur-2xl">
+              <SheetTitle className="sr-only">Soul Codex navigation</SheetTitle><SheetDescription className="sr-only">Open an existing section of Soul Codex.</SheetDescription>
               <div className="mt-[max(2rem,env(safe-area-inset-top))]">
                 <div className="mb-7 flex items-center gap-3 border-b border-white/[0.07] pb-5">
                   <span className="grid h-10 w-10 place-items-center rounded-full border border-[rgba(217,182,111,.25)] bg-[rgba(217,182,111,.06)] text-[var(--sc-gold-bright)]">
@@ -121,7 +126,7 @@ export default function Navigation() {
                   </span>
                   <div>
                     <p className="m-0 font-serif text-lg font-semibold">Soul Codex</p>
-                    <p className="mt-1 text-[10px] uppercase tracking-[.18em] text-[var(--sc-stone)]">Clarity Engine</p>
+                    <p className="mt-1 text-[10px] uppercase tracking-[.18em] text-[var(--sc-stone)]">{realm.title}</p>
                   </div>
                 </div>
 
@@ -132,6 +137,7 @@ export default function Navigation() {
                       <Link
                         key={label}
                         href={href}
+                        onClick={()=>setMenuOpen(false)}
                         data-testid={`link-${label.toLowerCase()}-mobile`}
                         aria-current={active ? "page" : undefined}
                         className={`flex min-h-12 items-center gap-3 rounded-xl border px-3.5 text-sm font-semibold no-underline ${
@@ -147,6 +153,7 @@ export default function Navigation() {
                   })}
                   <Link
                     href="/settings"
+                    onClick={()=>setMenuOpen(false)}
                     aria-current={isActive(pathname, "/settings") ? "page" : undefined}
                     className="flex min-h-12 items-center gap-3 rounded-xl border border-white/[0.055] bg-white/[0.018] px-3.5 text-sm font-semibold text-[var(--sc-ivory-soft)] no-underline"
                   >
@@ -155,7 +162,7 @@ export default function Navigation() {
                   </Link>
                 </div>
 
-                <Link href={profile ? readingHref : "/create"} className="mt-5 block no-underline">
+                <Link href={profile ? readingHref : "/create"} onClick={()=>setMenuOpen(false)} className="mt-5 block no-underline">
                   <Button className="h-12 w-full rounded-xl border border-[rgba(239,208,141,.28)] bg-[linear-gradient(135deg,#efd08d,#cda458)] font-bold text-[#170f07]" data-testid="button-create-profile-mobile">
                     {profile ? <BookOpen className="mr-2 h-4 w-4" /> : <Sparkles className="mr-2 h-4 w-4" />}
                     {profile ? "Open My Codex" : "Create profile"}
