@@ -57,15 +57,21 @@ function reduceToSingleDigit(num: number): number {
  * The entered calendar date is parsed as a date-only value; host timezone
  * must never alter the birth day.
  */
-export function calcLifePath(dateISO: string): number {
+export function calcLifePathReduction(dateISO: string): NumerologyReduction {
   const { day, month, year } = parseDateOnly(dateISO);
-  return reduceToSingleDigit(day + month + year);
+  return reduceNumerology(day + month + year);
+}
+export function calcLifePath(dateISO: string): number {
+  return calcLifePathReduction(dateISO).value;
 }
 
 /** Birthday Number: the entered day of month, reduced with master numbers preserved. */
-export function calcBirthday(dateISO: string): number {
+export function calcBirthdayReduction(dateISO: string): NumerologyReduction {
   const { day } = parseDateOnly(dateISO);
-  return reduceToSingleDigit(day);
+  return reduceNumerology(day);
+}
+export function calcBirthday(dateISO: string): number {
+  return calcBirthdayReduction(dateISO).value;
 }
 
 const LETTER_VALUES: Readonly<Record<string, number>> = Object.freeze({
