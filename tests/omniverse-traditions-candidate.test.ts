@@ -68,8 +68,9 @@ test("visual enhancements remain bounded and evidence-admitted",()=>{
  const planets=readFileSync("client/src/components/InteractivePlanetaryPreview.tsx","utf8");
  const relation=readFileSync("client/src/components/RelationshipLens.tsx","utf8");
  const css=readFileSync("client/src/theme/soul-astral-instruments.css","utf8");
- assert.match(atlas,/if\(!f.signal\)return null/);
- assert.match(atlas,/signature-cut-/);
+ assert.match(atlas,/facets.map\(f=>!f.signal\?null:/);
+ assert.match(atlas,/buildSoulCrystal\(categories,view\)/);
+ assert.match(atlas,/data-cut-state=\{f.signal\?"admitted":"unavailable"\}/);
  assert.doesNotMatch(planets,/repeat:\s*Infinity|requestAnimationFrame/);
  assert.match(planets,/sco-planet-core/);
  assert.match(relation,/sco-fusion-art/);
