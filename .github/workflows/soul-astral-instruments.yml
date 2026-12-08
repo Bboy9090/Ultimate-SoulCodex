@@ -4,6 +4,8 @@ on:
     paths:
       - "client/src/components/SoulAtlasInstruments.tsx"
       - "client/src/lib/soulCrystalGeometry.ts"
+      - "client/src/lib/connectionCrystalModel.ts"
+      - "client/src/components/ConnectionCrystalScene.tsx"
       - "client/src/components/OmniverseField.tsx"
       - "client/src/components/OmniverseTraditions.tsx"
       - "client/src/components/ElementalMaterial.tsx"
