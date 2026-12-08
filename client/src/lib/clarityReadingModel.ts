@@ -41,7 +41,7 @@ export interface ClarityReadingModel {
   limitations: string[];
   planetaryReadings?: ChartPlacementReading[];
   diamondBrief?: string;
-  diamondConnections?: { kind: "shared theme" | "competing priorities" | "decision reflection"; signalIds: string[]; reflection: string }[];
+  diamondConnections?: { kind: "shared theme" | "competing priorities" | "decision reflection"; signalIds: string[]; reflection: string; action?: string; counterexample?: string }[];
   concentrations?: { label: string; explanation: string }[];
   streetTranslation?: string;
   connectionPrompt?: string;
@@ -308,7 +308,6 @@ export function buildClarityReadingModel(
   const verified = (profile.verifiedAstrologyData ?? profile.astrologyData ?? {}) as AnyRecord;
   const numerology = (profile.numerologyData ?? {}) as AnyRecord;
   const humanDesign = (profile.humanDesignData ?? {}) as AnyRecord;
-  const personality = (profile.personalityData ?? {}) as AnyRecord;
   const interpretationDepth = access.interpretationDepth !== false;
   const archetype = interpretationDepth ? (profile.archetypeData ?? {}) as AnyRecord : {};
   const depth = interpretationDepth ? (profile.depthInterpretation ?? {}) as AnyRecord : {};
@@ -423,7 +422,6 @@ export function buildClarityReadingModel(
   const baseRelationship = firstSupportedText(
     sectionText(depth.relationshipImpact),
     sectionText(depth.relationships),
-    sectionText(personality.relationshipStyle),
     sectionText(archetype.relationshipImpact),
   ) ?? connectionReading?.meaning ?? (lifePathTheme ? `In relationships, consider whether the Life Path ${lifePath} theme of ${lifePathTheme.drive} leaves room for each person\u0027s separate needs and limits. Ask rather than assume.` : FALLBACKS.relationshipImpact);
 
@@ -530,8 +528,7 @@ export function buildClarityReadingModel(
     addStableHd("authority", "hd-authority", "Authority");
     addStableHd("profile", "hd-profile", "Profile");
   }
-  addSignal(signals, "enneagram", "Enneagram", personality.enneagram?.type, "supported", "user assessment");
-  addSignal(signals, "mbti", "MBTI", personality.mbti?.type, "supported", "user assessment");
+  // Assessment-only fields are not inputs to the birth-derived reading.
 
   const limitations = [
     "Symbolic overlap is supporting context, not independent proof.",
@@ -597,25 +594,28 @@ export function buildClarityReadingModel(
   const profilePrompt = lines.length === 2 ? `${profilePrompts[lines[0]]} alongside ${profilePrompts[lines[1]]}` : undefined;
   // Explicit editorial bridges between distinct admitted systems. Agreement here
   // describes the meanings assigned by traditions, never independent validation.
-  const bridgeRules: { signs: AtlasSign[]; numbers: number[]; reflection: string; action: string }[] = [
+  const bridgeRules: { signs: AtlasSign[]; numbers: number[]; reflection: string; action: string; kind?: "competing priorities" }[] = [
     { signs: ["Virgo", "Capricorn"], numbers: [4, 22], reflection: "Making a useful result dependable can be a strength. The tradeoff is maintaining a system after its purpose has changed.", action: "Choose one deliverable, define a useful stopping point, and review whether further refinement changes the outcome." },
     { signs: ["Virgo", "Cancer", "Pisces"], numbers: [6, 9, 33], reflection: "Your potential gift is making help useful rather than limitless. Notice when someone else's unfinished needs start determining your workload.", action: "Choose one act of help, ask whether it is wanted, agree on its limit, and stop when that agreement is fulfilled." },
     { signs: ["Aries", "Leo"], numbers: [1, 8], reflection: "Initiative and personal agency meet in taking responsibility for a visible result. The tradeoff is letting recognition or control replace the purpose of the work.", action: "Choose one decision you own, ask who else is affected, and measure the result rather than the recognition." },
     { signs: ["Gemini", "Sagittarius", "Aquarius"], numbers: [3, 5], reflection: "Exploration and expressive freedom meet in discovering alternatives worth communicating. The tradeoff is opening more possibilities than you can test or finish.", action: "Select one promising idea, test it on a small scale, and decide what to finish before opening another." },
-    { signs: ["Taurus", "Capricorn"], numbers: [5], reflection: "Stability and freedom suggest competing priorities: keeping what works while leaving room to change. Neither theme establishes which one you actually prefer.", action: "Protect one existing commitment and make one reversible change within it; review what the experiment improves." },
-    { signs: ["Libra", "Cancer"], numbers: [1], reflection: "Connection and self-direction suggest a practical tension between making your own choice and accounting for someone else's needs.", action: "State your own preference and ask for the other person's preference before negotiating a clear agreement." },
+    { kind: "competing priorities", signs: ["Taurus", "Capricorn"], numbers: [5], reflection: "Stability and freedom suggest competing priorities: keeping what works while leaving room to change. Neither theme establishes which one you actually prefer.", action: "Protect one existing commitment and make one reversible change within it; review what the experiment improves." },
+    { kind: "competing priorities", signs: ["Libra", "Cancer"], numbers: [1], reflection: "Connection and self-direction suggest a practical tension between making your own choice and accounting for someone else's needs.", action: "State your own preference and ask for the other person's preference before negotiating a clear agreement." },
   ];
   const admittedAstrology = [sunSignal, moonSignal, risingSignal].filter((row): row is ClaritySignal => Boolean(row));
-  const bridge = lifePathTheme && bridgeRules.flatMap(rule => {
+  const bridges = lifePathTheme ? bridgeRules.flatMap(rule => {
     const matched = admittedAstrology.find(row => rule.signs.includes(row.value as AtlasSign));
     return matched && lifePath && rule.numbers.includes(lifePath) ? [{ ...rule, matched }] : [];
-  })[0];
+  }) : [];
+  const bridge = bridges[0];
   if (bridge) {
     briefParts.push(bridge.reflection);
-    diamondConnections.push({
-      kind: bridge.numbers.includes(5) && (bridge.signs.includes("Taurus") || bridge.signs.includes("Capricorn")) || bridge.signs.includes("Libra") ? "competing priorities" : "shared theme",
-      signalIds: [bridge.matched.id, "life-path"],
-      reflection: bridge.reflection,
+    for (const item of bridges) diamondConnections.push({
+      kind: item.kind ?? "shared theme",
+      signalIds: [item.matched.id, "life-path"],
+      reflection: item.reflection,
+      action: item.action,
+      counterexample: item.kind === "competing priorities" ? "If both priorities already work together in a recent decision, do not treat them as a conflict." : "If a recent example does not show this shared theme, keep the underlying calculations and discard the interpretation.",
     });
   } else {
     if (lifePathTheme) briefParts.push(`Consider how to put ${lifePathTheme.drive} to work without ${lifePathTheme.risk}.`);
@@ -638,7 +638,7 @@ export function buildClarityReadingModel(
   })[0] : undefined;
   if (decisionBridge) {
     briefParts.push(decisionBridge.reflection);
-    diamondConnections.push({ kind: "decision reflection", signalIds: decisionBridge.signalIds, reflection: decisionBridge.reflection });
+    diamondConnections.push({ kind: "decision reflection", signalIds: decisionBridge.signalIds, reflection: decisionBridge.reflection, action: decisionBridge.action, counterexample: "If this optional timing practice adds delay without improving a low-stakes decision, use your ordinary decision process instead." });
   } else if (authorityPrompt || hdPrompt) {
     briefParts.push(`For decisions, ${authorityPrompt ?? hdPrompt}.`);
   }
@@ -669,6 +669,7 @@ export function buildClarityReadingModel(
     coreContradiction: firstSupportedText(
       sectionText(depth.coreContradiction),
       numerologyTension(expression, soulUrge),
+      bridges.find(item => item.kind === "competing priorities")?.reflection,
     ),
     ...progressive,
     protectiveFunctionAvailable: protectiveBehavioralSupport && progressive.protectiveFunction !== FALLBACKS.protectiveFunction,
