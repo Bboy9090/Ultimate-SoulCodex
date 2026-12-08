@@ -40,7 +40,6 @@ export default function ProfilePage() {
     if (!profile) return [];
     const astrology = (profile.astrologyData ?? {}) as any;
     const numerology = (profile.numerologyData ?? {}) as any;
-    const personality = (profile.personalityData ?? {}) as any;
     const archetype = (profile.archetypeData ?? {}) as any;
     const result: HumanDepthItem[] = [];
 
@@ -105,25 +104,6 @@ export default function ProfilePage() {
         relationshipView: "Differences often matter less than whether two people understand each other's priorities, pace, and way of contributing.",
         practicalTakeaway: "Choose one current responsibility. Ask whether it serves your development, uses your real capacities, and matters to you inwardly. A mismatch tells you more than the number alone.",
         evidence: "The numeric values come from saved calculations. Their psychological or spiritual meanings are interpretive.",
-      });
-    }
-
-    if (personality.enneagram?.type || personality.mbti?.type) {
-      result.push({
-        id: "personality-bridge",
-        title: "How assessed personality may show up under pressure",
-        observation: `Your saved assessments include ${personality.enneagram?.type ? `Enneagram Type ${personality.enneagram.type}` : "no Enneagram result"} and ${personality.mbti?.type ? personality.mbti.type : "no MBTI result"}. These systems are most useful when they explain motivation and information-processing habits, not when they become decorative identity badges.`,
-        realLife: [
-          "Notice which need becomes urgent during conflict: safety, control, understanding, approval, freedom, competence, peace, or something else.",
-          "Notice what kind of information you trust first and what evidence you tend to ignore when rushed.",
-          "Compare your relaxed behavior with your stressed behavior. A useful model should explain the change, not pretend you act the same everywhere.",
-        ],
-        benefit: "Assessment language can make invisible motives and decision habits easier to discuss.",
-        tradeoff: "Typing can become an excuse, a social costume, or a way to avoid evidence that does not fit the preferred identity.",
-        misunderstanding: "Your type describes a tendency within a model. It does not contain your history, maturity, context, culture, or every choice.",
-        relationshipView: "The practical value is learning how another person interprets your behavior and how to state the need underneath it before resentment does the translating.",
-        practicalTakeaway: "Identify one recent disagreement. Separate what happened, what you assumed, what you needed, and what you actually communicated.",
-        evidence: "Based on saved user-assessment fields. Assessment quality depends on honest responses and the limits of each framework.",
       });
     }
 
@@ -222,7 +202,7 @@ export default function ProfilePage() {
             <span className="sc-icon-well shrink-0"><Sparkles className="h-[18px] w-[18px]" /></span>
             <div>
               <h2 className="font-serif text-xl font-semibold text-[var(--sc-ivory)]">One profile, one explanation standard</h2>
-              <p className="mt-1 leading-7 text-[var(--sc-stone)]">Astrology, numerology, personality, archetype, biography, and guidance are integrated below. Evidence labels stay separate from interpretation, and your feedback corrects the explanation rather than rewriting calculated data.</p>
+              <p className="mt-1 leading-7 text-[var(--sc-stone)]">Astrology, numerology, archetype, biography, and guidance are integrated below. Evidence labels stay separate from interpretation, and your feedback corrects the explanation rather than rewriting calculated data.</p>
             </div>
           </div>
         </div>
