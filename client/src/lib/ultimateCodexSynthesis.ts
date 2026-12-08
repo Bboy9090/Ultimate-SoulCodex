@@ -1,5 +1,6 @@
 import {
   calcBirthday,
+  calcPersonalYear,
   calcExpression,
   calcLifePath,
   calcMaturity,
@@ -10,7 +11,7 @@ import {
 import { SOUL_CODEX_PRODUCTION_SYSTEM_REGISTRY } from "@shared/system-registry";
 import { calculateMajorAspects, LEGACY_COMPAT_MAJOR_ASPECT_POLICY_V1, type VerifiedLongitudePlacement } from "../../../shared/major-aspect-engine";
 import { humanDesignChannelLabel, humanDesignDefinedChannels, normalizeHumanDesignCenters } from "./humanDesignDisplay";
-import { getSynthesisPlacement, getVerifiedPlacement } from "./placementVerification";
+import { getSynthesisPlacement, getVerifiedPlacement, reconciledPlacementRecord } from "./placementVerification";
 import { hasGovernedMidheaven } from "./governedMidheaven";
 import { hasVerifiedHumanDesignTrust } from "./profileVerificationReconciliation";
 import { humanDesignAvailability } from "./humanDesignAvailability";
@@ -177,14 +178,13 @@ function validSign(value: unknown): value is keyof typeof SIGN_META {
 
 function finiteNumber(value: unknown): number | null {
   // Missing or malformed values must never become 0° or an exact zero orb.
-  if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null;
+  if (typeof value !== "number" && (typeof value !== "string" || !/^[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(value.trim()))) return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
 
 function validHouse(value: unknown): number | null {
-  const n = Number(value);
-  return Number.isInteger(n) && n >= 1 && n <= 12 ? n : null;
+  return typeof value==="number" && Number.isInteger(value) && value >= 1 && value <= 12 ? value : null;
 }
 
 function governedEvidence(
@@ -218,8 +218,7 @@ function verifiedSupportingPoint(
 
 function normalizedLongitude(value: unknown): number | null {
   const n = finiteNumber(value);
-  if (n === null) return null;
-  return ((n % 360) + 360) % 360;
+  return n!==null&&n>=0&&n<360?n:null;
 }
 
 function placementLongitude(placement: AnyRecord | undefined): number | null {
@@ -232,9 +231,9 @@ function placementLongitude(placement: AnyRecord | undefined): number | null {
 
 function placementDegree(placement: AnyRecord | undefined): number | null {
   const direct = finiteNumber(placement?.degree);
-  if (direct !== null) return Math.round(direct * 100) / 100;
+  if (direct !== null && direct >= 0 && direct < 30) return Math.min(29.99,Math.round(direct * 100) / 100);
   const longitude = placementLongitude(placement);
-  return longitude === null ? null : Math.round((longitude % 30) * 100) / 100;
+  return longitude === null ? null : Math.min(29.99,Math.round((longitude % 30) * 100) / 100);
 }
 
 function numericValue(value: unknown): number | null {
@@ -262,9 +261,7 @@ function canonicalNumerology(profile: AnyRecord, numerology: AnyRecord, includeN
   const personality = fullBirthName ? calculate(() => calcPersonality(fullBirthName)) : null;
   const maturity = birthDate && fullBirthName ? calculate(() => calcMaturity(birthDate, fullBirthName)) : null;
 
-  const personalYear = numerology?.evidenceStates?.personalYear === "verified"
-    ? numericValue(numerology.personalYear ?? numerology.personalYearNumber)
-    : null;
+  const personalYear = birthDate ? calculate(() => calcPersonalYear(birthDate, new Date().getFullYear())) : null;
 
   return { lifePath, birthday, expression, soulUrge, personality, maturity, personalYear };
 }
@@ -359,7 +356,7 @@ export function buildUltimateCodexSynthesis(
 
   const placements: UltimateCodexPlacement[] = [];
   for (const key of PLANETS) {
-    const placement = astrology?.planets?.[key] as AnyRecord | undefined;
+    const placement = reconciledPlacementRecord(astrology,key) as AnyRecord | undefined;
     const synthesisPlacement = getSynthesisPlacement(placement);
     if (!synthesisPlacement || !validSign(synthesisPlacement.sign)) continue;
     const exactVerified = synthesisPlacement.evidenceState === "verified";
@@ -395,7 +392,7 @@ export function buildUltimateCodexSynthesis(
 
   const supportingPoints: UltimateCodexPoint[] = [];
   const pointSpecs = [
-    ["rising", "Rising", astrology?.rising, null],
+    ["rising", "Rising", reconciledPlacementRecord(astrology,"rising"), null],
     ["midheaven", "Midheaven", astrology?.midheaven, null],
     ["northNode", "North Node", astrology?.northNode, validHouse(astrology?.northNode?.house)],
     ["southNode", "South Node", astrology?.southNode, validHouse(astrology?.southNode?.house)],
@@ -827,7 +824,7 @@ export function buildUltimateCodexSynthesis(
         soulUrge ? `Soul Urge ${soulUrge}` : null,
         personality ? `Personality ${personality}` : null,
         maturity ? `Maturity ${maturity}` : null,
-        personalYear ? `Personal Year ${personalYear} (current cycle; excluded from stable fingerprint)` : null,
+        personalYear ? `Personal Year ${personalYear} (${new Date().getFullYear()} local calendar year; excluded from stable fingerprint)` : null,
       ]).join(" · ") || "No governed number available.",
     },
     {
