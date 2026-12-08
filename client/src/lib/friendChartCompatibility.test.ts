@@ -49,8 +49,8 @@ test("compareFriendCharts builds two-way friendship perspectives from only share
 
   assert.equal(result.friendshipPerspectives.length, 4);
   assert.equal(result.friendshipPerspectives[0].label, "Emotional rhythm");
-  assert.match(result.friendshipPerspectives[0].youExperienceThem, /Your Virgo style/);
-  assert.match(result.friendshipPerspectives[0].theyExperienceYou, /their Virgo style|your own instinct/i);
+  assert.match(result.friendshipPerspectives[0].youExperienceThem, /Your Virgo symbolism.*their Capricorn symbolism/);
+  assert.match(result.friendshipPerspectives[0].theyExperienceYou, /Their Capricorn symbolism.*your Virgo symbolism/);
   assert.match(result.friendshipPerspectives[0].repair, /direct|translate|goal|ask|difference|style/i);
   assert.ok(result.guideSummary.headline.length > 0);
   assert.ok(result.guideSummary.streetTranslation.includes("Aureon"));
@@ -93,4 +93,13 @@ test("missing overlapping Moon Mercury Venus and Jupiter produces no invented co
   const result = compareFriendCharts([{ key: "sun", sign: "Virgo" }], [{ key: "sun", sign: "Aries" }]);
   assert.deepEqual(result.conversationMoments, []);
   assert.equal(result.friendshipScore, null);
+});
+test("ambiguous duplicated inputs cannot inflate coverage or create false house agreement",()=>{
+  const a=[{key:"moon",sign:"Virgo" as const,house:99},{key:"mercury",sign:"Virgo" as const},{key:"mercury",sign:"Gemini" as const}];
+  const b=[{key:"moon",sign:"Virgo" as const,house:99},{key:"mercury",sign:"Virgo" as const}];
+  const result=compareFriendCharts(a,b);
+  assert.equal(result.friendshipCoverage.matched,1);
+  assert.equal(result.friendshipMatches[0].sameHouse,null);
+  assert.deepEqual(compareFriendCharts(b,a).friendshipMatches.map(row=>row.key),["moon"]);
+  assert.equal(compareFriendCharts([{key:"moon",sign:"invalid" as any}],[{key:"moon",sign:"invalid" as any}]).matches.length,0);
 });
