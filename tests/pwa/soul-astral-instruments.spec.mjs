@@ -159,3 +159,44 @@ test("tradition exploration is interactive, clearly educational, and responsive"
  await observer.screenshot({path:"artifacts/soul-astral/"+info.project.name+"-traditions.png",animations:"disabled"});
  expect(errors).toEqual([]);
 });
+
+test("expanded tradition atlas supports actual transformations, date arithmetic and keyboard controls",async({page},info)=>{
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.setContent('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#07060b;color:#f5efe6;font-family:system-ui"><div id="candidate-root"></div></body></html>');
+ await page.addStyleTag({path:"client/src/theme/soul-astral-instruments.css"});
+ await page.addScriptTag({path:process.env.SOUL_ASTRAL_BUNDLE});
+ const observer=page.getByTestId("omniverse-traditions");
+ const conversion=observer.getByTestId("vedic-reference-conversion");
+ await conversion.getByRole("button",{name:"2000-01-01 · Moon"}).click();
+ await expect(conversion).toContainText("199.470553°");
+ await expect(conversion).toContainText("Libra");
+ await observer.getByRole("button",{name:"Chinese calendar",exact:true}).click();
+ const day=observer.getByTestId("sexagenary-day-explorer");
+ await expect(day).toContainText("Jia-Zi");
+ await day.getByLabel("Gregorian calendar date (1901–2100)").fill("2000-01-01");
+ await expect(day).toContainText("Wu-Wu");
+ await day.getByLabel("Gregorian calendar date (1901–2100)").fill("");
+ await expect(day).toContainText("Enter a valid date");
+ await observer.getByRole("button",{name:"I Ching",exact:true}).click();
+ const hex=observer.getByTestId("hexagram-observatory");
+ await expect(hex.getByRole("group",{name:"Select hexagram"}).getByRole("button")).toHaveCount(64);
+ await expect(hex.getByTestId("hexagram-result")).toHaveText("1 · 乾");
+ await hex.getByRole("button",{name:"Line 1 · Yang",exact:true}).focus();
+ await page.keyboard.press("Enter");
+ await expect(hex.getByTestId("hexagram-result")).toHaveText("44 · 姤");
+ for(let i=2;i<=6;i++)await hex.getByRole("button",{name:"Line "+i+" · Yang",exact:true}).click();
+ await expect(hex.getByTestId("hexagram-result")).toHaveText("2 · 坤");
+ await hex.getByRole("button",{name:"Reset line selection"}).click();
+ await expect(hex.getByTestId("hexagram-result")).toHaveText("1 · 乾");
+ await hex.getByRole("button",{name:"Hexagram 64 未濟",exact:true}).click();
+ await expect(hex.getByTestId("hexagram-result")).toHaveText("64 · 未濟");
+ await page.emulateMedia({reducedMotion:"reduce"});
+ expect(await hex.getByTestId("omniverse-selection-pulse").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
+ for(const width of [320,390,768]){
+  await page.setViewportSize({width,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
+ mkdirSync("artifacts/soul-astral",{recursive:true});
+ await hex.screenshot({path:"artifacts/soul-astral/"+info.project.name+"-hexagram-observatory.png",animations:"disabled"});
+ expect(errors).toEqual([]);
+});
