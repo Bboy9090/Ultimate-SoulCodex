@@ -2,7 +2,7 @@ name: Personal Chart Browser Acceptance
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/diamond-orbit-20261208]
     paths:
       - "client/src/**"
       - "tests/pwa/**"
