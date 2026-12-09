@@ -241,6 +241,17 @@ jobs:
       - name: Build debug APK smoke artifact
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug
+      - name: Verify actual Android packaged web payloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          aabs=(android/app/build/outputs/bundle/release/*.aab)
+          apks=(android/app/build/outputs/apk/debug/*.apk)
+          test "${#aabs[@]}" -eq 1
+          test "${#apks[@]}" -eq 1
+          python3 scripts/verify-native-web-payload.py --source dist/public --target "${aabs[0]}" --prefix base/assets/public/ --candidate "$CANDIDATE_SHA" --receipt android-aab-web-payload.json
+          python3 scripts/verify-native-web-payload.py --source dist/public --target "${apks[0]}" --prefix assets/public/ --candidate "$CANDIDATE_SHA" --receipt android-apk-web-payload.json
       - name: Record Android credential state
         shell: bash
         run: |
@@ -261,6 +272,8 @@ jobs:
             android/app/build/outputs/apk/debug/*.apk
             android-store-state.txt
             AAB-SHA256.txt
+            android-aab-web-payload.json
+            android-apk-web-payload.json
             RELEASE-CANDIDATE-SHA.txt
           if-no-files-found: error
           retention-days: 90
@@ -332,6 +345,15 @@ jobs:
       - name: Create unsigned archive qualification
         run: |
           xcodebuild             -project ios/App/App.xcodeproj             -scheme "Ultimate Soul Codex"             -configuration Release             -destination 'generic/platform=iOS'             -archivePath "$RUNNER_TEMP/SoulCodex.xcarchive"             CODE_SIGNING_ALLOWED=NO             archive
+      - name: Verify actual iOS archived web payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apps=("$RUNNER_TEMP"/SoulCodex.xcarchive/Products/Applications/*.app)
+          test "${#apps[@]}" -eq 1
+          test -d "${apps[0]}/public"
+          python3 scripts/verify-native-web-payload.py --source dist/public --target "${apps[0]}/public" --candidate "$CANDIDATE_SHA" --receipt ios-archive-web-payload.json
       - name: Record iOS qualification state
         run: |
           {
@@ -345,5 +367,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: soulcodex-4.1.0-ios-qualification
-          path: ios-store-state.txt
+          path: |
+            ios-store-state.txt
+            ios-archive-web-payload.json
           retention-days: 90
