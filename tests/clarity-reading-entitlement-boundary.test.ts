@@ -184,6 +184,20 @@ test("generation timestamps detect later profile edits without claiming freshnes
   }, entitled);
   assert.equal(invalidGenerated.summaryProvenance?.generatedAt, undefined, "date-only text is not a comparable instant");
   assert.equal(invalidGenerated.summaryProvenance?.profileUpdateRelation, undefined);
+  for (const invalid of ["2026-02-30T12:00:00Z", "2026-04-31T12:00:00Z", "2026-12-31T24:00:00Z", "2026-12-01T23:60:00Z"]) {
+    const rejected = buildClarityReadingModel({
+      updatedAt: "2026-12-01T12:00:00Z",
+      depthInterpretation: { ...depthInterpretation, generatedAt: invalid },
+    }, entitled);
+    assert.equal(rejected.summaryProvenance?.generatedAt, undefined, invalid);
+    assert.equal(rejected.summaryProvenance?.profileUpdateRelation, undefined, invalid);
+  }
+  const leapYear = buildClarityReadingModel({
+    updatedAt: "2028-03-01T12:00:00Z",
+    depthInterpretation: { ...depthInterpretation, generatedAt: "2028-02-29T12:00:00+00:00" },
+  }, entitled);
+  assert.equal(leapYear.summaryProvenance?.generatedAt, "2028-02-29T12:00:00.000Z");
+  assert.equal(leapYear.summaryProvenance?.profileUpdateRelation, "updated-after-generation");
   const untrustedTimestamp = buildClarityReadingModel({
     updatedAt: "yesterday",
     depthInterpretation,
