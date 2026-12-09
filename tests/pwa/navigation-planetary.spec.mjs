@@ -259,15 +259,19 @@ test("Navigation and planetary browser acceptance: cosmic shared-chart orbit res
   await page.addInitScript(({ keys, signs }) => {
     const stamp = "2026-11-01T00:00:00.000Z";
     const sourceInstant = "1990-09-17T15:11:00.000Z";
+    const zodiac = ["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
+    // Explicit synthetic chart: all ten positions lie inside their declared
+    // Equal House sector, with a common receipt and exact Aries Rising anchor.
+    const evidence = { source: "browser-fixture", engine: "browser-fixture", calculatedAt: stamp, inputTimestamp: sourceInstant };
     const planets = Object.fromEntries(keys.map((key, i) => [key, {
-      sign: signs[i], verificationStatus: "verified",
-      provenance: { source: "browser-fixture", engine: "browser-fixture", calculatedAt: stamp, inputTimestamp: sourceInstant },
+      sign: signs[i], longitude: zodiac.indexOf(signs[i])*30+15, verificationStatus: "verified", provenance: evidence,
     }]));
-    const planetaryHouses = Object.fromEntries(keys.map((key, i) => [key, i + 1]));
-    const houses = Array.from({ length: 12 }, (_, i) => ({
-      house: i + 1, sign: signs[i % 10], verificationStatus: "verified",
-      policyId: "ASTRO-EQUAL-HOUSE-v1", evidenceArtifactId: "test-house-" + (i + 1),
+    const planetaryHouses = Object.fromEntries(keys.map((key, i) => [key, zodiac.indexOf(signs[i])+1]));
+    const houses = zodiac.map((sign, i) => ({
+      house: i+1, sign, longitude:i*30, degree:0, verificationStatus:"verified",
+      policyId:"ASTRO-EQUAL-HOUSE-v1", evidenceArtifactId:"synthetic-orbit-house-fixture",
     }));
+    const rising = {sign:"Aries",longitude:0,verificationStatus:"verified",provenance:evidence};
     localStorage.setItem("soulcodex.activeProfile.v1", JSON.stringify({
       id: "browser-fixture", schemaVersion: 1, birthDate: "1990-09-17", name: "Test Profile",
       birthTime: "11:11", birthTimeStatus: "known", timezone: "America/New_York",
@@ -276,7 +280,7 @@ test("Navigation and planetary browser acceptance: cosmic shared-chart orbit res
       // verification evidence MUST bind to its declared birth inputs.
       birthEvidenceInput: { version: 1, birthDate: "1990-09-17", timezone: "America/New_York",
         mode: "known", utc: sourceInstant, latitude: 40.7, longitude: -73.9 },
-      astrologyData: { houseSystem: "equal", houses, planetaryHouses, planets },
+      astrologyData: { houseSystem: "equal", houses, planetaryHouses, planets, rising },
     }));
     localStorage.setItem("soulcodex.connections.v1", JSON.stringify({
       version: 1, connections: [{
