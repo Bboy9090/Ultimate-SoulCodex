@@ -350,6 +350,16 @@ export default function ClarityReadingExperience({ profileId, profileName, model
               ? `Source trail: ${model.summaryProvenance.linkedReferences} saved evidence reference(s) matched. This supports traceability, not proof of a behavioral claim or that the sources are still current.`
               : "Source trail: a matching evidence record for this saved interpretation is not established. Treat it as a reflection, not a verified personal finding."}
           </p>
+          <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]" data-testid="diamond-summary-currency">
+            {model.summaryProvenance.generatedAt
+              ? `Narrative generated (UTC): ${model.summaryProvenance.generatedAt}. `
+              : "Narrative generation time is not established. "}
+            {model.summaryProvenance.profileUpdateRelation === "updated-after-generation"
+              ? "The saved profile was updated after this narrative was generated. Review its source inputs before relying on the interpretation."
+              : model.summaryProvenance.profileUpdateRelation === "no-later-update-recorded"
+                ? "No later profile update is recorded. This does not establish that the original source inputs or interpretation remain current."
+                : "A comparable profile-update timestamp is unavailable. Source-input currency cannot be established."}
+          </p>
         </section>
       )}
 
