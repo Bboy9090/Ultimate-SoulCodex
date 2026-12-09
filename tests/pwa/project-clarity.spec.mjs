@@ -486,3 +486,79 @@ test("Soul Circle refuses old shared fields when the roster narrows consent mid-
   await expect(page.getByTestId("circle-theirs")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Refresh shared results", exact: true })).toBeVisible();
 });
+
+test("local generation receipt persists through reload and quarantines changed inputs across Identity and Reading", async ({ page }, testInfo) => {
+  test.skip(process.env.SOUL_CODEX_TEST_PARTIAL_CHART !== "1", "Requires isolated Plus entitlement fixture.");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const profilePath = await createProfile(page, "11:11");
+  const id = profilePath.split("/").pop();
+  const readingPath = profilePath.replace("/profile/", "/reading/");
+  await page.request.post("/__test/owner-access");
+  await page.goto(profilePath, { waitUntil: "domcontentloaded" });
+  await expect(page.getByTestId("identity-current-depth")).toContainText("receipt matches the saved inputs and narrative");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.getByTestId("identity-current-depth")).toContainText("receipt matches the saved inputs and narrative");
+
+  await page.goto(readingPath, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Deep dive", exact: true }).click();
+  const summary = page.getByTestId("diamond-saved-depth-summary");
+  await expect(summary.getByTestId("diamond-summary-input-binding")).toContainText("saved inputs and narrative match");
+  await testInfo.attach("local-receipt-matched-mobile", { body: await summary.screenshot(), contentType: "image/png" });
+
+  // Modify only the isolated browser fixture's persisted inputs. Leave timestamps
+  // and old narrative intact to prove the digest, not chronology, detects the change.
+  const prior = await page.evaluate(async (profileId) => {
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open("soulcodex-offline", 1);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction("profiles", "readwrite");
+        const store = tx.objectStore("profiles");
+        let original;
+        tx.oncomplete = () => resolve(original);
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error("Fixture update aborted"));
+        const request = store.get(profileId);
+        request.onsuccess = () => {
+          const profile = request.result;
+          if (!profile?.depthInterpretation?.generationReceipt?.digest) {
+            tx.abort();
+            return;
+          }
+          original = {
+            summary: profile.depthInterpretation.claritySummary.summary,
+            digest: profile.depthInterpretation.generationReceipt.digest,
+          };
+          store.put({
+            ...profile,
+            birthTime: "11:12",
+            dailyGuidance: "STALE SAVED GUIDANCE FIXTURE",
+            archetypeData: { ...profile.archetypeData, strengths: ["STALE CACHED STRENGTH FIXTURE"] },
+          });
+        };
+      });
+    } finally {
+      db.close();
+    }
+  }, id);
+  expect(prior.digest).toMatch(/^[a-f0-9]{64}$/);
+  expect(prior.summary.length).toBeGreaterThan(0);
+
+  await page.goto(profilePath, { waitUntil: "domcontentloaded" });
+  await expect(page.getByTestId("identity-historical-depth")).toBeVisible();
+  await expect(page.getByTestId("identity-current-depth")).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText(/STALE SAVED GUIDANCE FIXTURE|STALE CACHED STRENGTH FIXTURE/);
+  await page.getByRole("link", { name: "Review the saved reading", exact: true }).click();
+  await page.getByRole("button", { name: "Deep dive", exact: true }).click();
+  await expect(summary.getByRole("heading", { name: "Historical reading · review required", exact: true })).toBeVisible();
+  await expect(summary).toContainText(prior.summary);
+  await expect(summary.getByTestId("diamond-summary-input-binding")).toContainText("excluded from current reading chapters");
+  await expect(page.locator("body")).not.toContainText(prior.digest);
+  await testInfo.attach("local-receipt-historical-mobile", { body: await summary.screenshot(), contentType: "image/png" });
+  expect(errors).toEqual([]);
+});

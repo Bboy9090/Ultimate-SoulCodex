@@ -9,6 +9,7 @@ on:
     branches:
       - main
       - feature/sign-house-atlas-connections
+      - feat/diamond-orbit-20261208
   workflow_dispatch:
 
 permissions:
@@ -82,6 +83,7 @@ jobs:
             tests/depth-reading-quality-contract.test.ts \
             tests/depth-reading-nonrepetition-contract.test.ts \
             tests/clarity-reading-entitlement-boundary.test.ts \
+            tests/local-narrative-receipt.test.ts \
             tests/synthesis-reflection-inspector.test.ts \
             tests/foundation-local-astronomy-boundary.test.ts \
             tests/natal-report-contract.test.ts \
@@ -145,6 +147,27 @@ jobs:
             tests/server-symbolic-fallback.test.ts \
             packages/core/evidence-ledger/__tests__/numerology-evidence.test.ts \
             packages/core/__tests__/personal-numbers.test.ts
+
+      - name: Qualify generated PDF output independently
+        shell: bash
+        env:
+          SOUL_CODEX_PDF_EVIDENCE_DIR: artifacts/natal-report-integrity
+        run: |
+          if ! command -v pdftotext >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y poppler-utils
+          fi
+          pdftotext -v
+          node --import tsx --test tests/natal-report-output-integrity.test.ts
+
+      - name: Retain generated PDF evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: natal-report-integrity-${{ env.CANDIDATE_SHA }}
+          path: artifacts/natal-report-integrity
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Typecheck
         run: npm run check

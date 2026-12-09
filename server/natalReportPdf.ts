@@ -178,7 +178,7 @@ function drawNatalWheel(doc: PDFKit.PDFDocument, theme: Theme, x: number, y: num
   doc.circle(x, y, radius - 20).strokeColor(theme.GOLD).strokeOpacity(0.15).lineWidth(0.5).stroke();
   doc.circle(x, y, radius * 0.4).strokeColor(theme.GOLD).strokeOpacity(0.1).lineWidth(0.5).stroke();
 
-  // House dividers
+  // Fixed 30-degree zodiac sectors, not calculated house cusps.
   for (let i = 0; i < 12; i++) {
     const angle = (i * 30) * (Math.PI / 180);
     const x1 = x + Math.cos(angle) * (radius * 0.4);
@@ -198,7 +198,8 @@ function drawNatalWheel(doc: PDFKit.PDFDocument, theme: Theme, x: number, y: num
   Object.entries(planets).forEach(([name, p]: [string, any]) => {
     const glyph = GLYPHS[name.toLowerCase()];
     if (!glyph) return;
-    const longitude = p.longitude ?? 0;
+    const longitude = p?.longitude;
+    if (typeof longitude !== "number" || !Number.isFinite(longitude) || longitude < 0 || longitude >= 360) return;
     // Astrology uses 0 Aries as 0, but SVG/PDF uses 3 o'clock as 0. 
     // Usually 0 Aries is on the left (ASC).
     const angle = (180 - longitude) * (Math.PI / 180);
@@ -389,10 +390,18 @@ export function buildNatalReportPdf(input: NatalReportInput): Promise<Buffer> {
          .text("VISUAL NATAL CONFIGURATION", 0, 100, { width: PAGE_W, align: "center", characterSpacing: 1 });
       
       const wheelY = 320;
-      drawNatalWheel(doc, theme, PAGE_W / 2, wheelY, 180, astro);
-      
-      doc.font("Times-Roman").fontSize(9).fillColor(theme.IVORY_DIM)
-         .text("This wheel represents the celestial geometry at the moment of your emergence.", 0, wheelY + 210, { width: PAGE_W, align: "center" });
+      const hasPlanetGeometry = Object.values(astro.planets ?? {}).some((point: any) =>
+        typeof point?.longitude === "number" && Number.isFinite(point.longitude) && point.longitude >= 0 && point.longitude < 360);
+      if (hasPlanetGeometry) {
+        drawNatalWheel(doc, theme, PAGE_W / 2, wheelY, 180, astro);
+        doc.font("Times-Roman").fontSize(10).fillColor(theme.IVORY_DIM)
+           .text("Supported planetary longitudes only. The fixed zodiac sectors are not calculated houses.", MARGIN_L, wheelY + 210, { width: CONTENT_W, align: "center" });
+      } else {
+        doc.font("Times-Bold").fontSize(18).fillColor(theme.IVORY)
+           .text("Planetary geometry unavailable", MARGIN_L, 250, { width: CONTENT_W, align: "center" });
+        doc.font("Times-Roman").fontSize(12).fillColor(theme.IVORY_DIM)
+           .text("No admitted planetary coordinates are available for this saved profile. A personal natal wheel cannot be drawn without that evidence.", MARGIN_L + 20, 295, { width: CONTENT_W - 40, align: "center", lineGap: 4 });
+      }
       
       addFooter(doc, theme, input.name, pageNum);
     }
