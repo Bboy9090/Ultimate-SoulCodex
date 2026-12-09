@@ -361,14 +361,16 @@ export function buildClarityReadingModel(
   const referencedIds = Array.isArray(structuredLayer?.evidenceIds)
     ? [...new Set(structuredLayer.evidenceIds.filter((id: unknown): id is string => typeof id === "string" && id.trim().length > 0))]
     : [];
-  const presentEvidenceIds = new Set(
-    (Array.isArray(depth.evidence) ? depth.evidence : [])
-      .filter((entry: AnyRecord) => entry && typeof entry.id === "string" && entry.id.trim())
-      .map((entry: AnyRecord) => entry.id as string),
-  );
+  const evidenceIdCounts = new Map<string, number>();
+  for (const entry of Array.isArray(depth.evidence) ? depth.evidence : []) {
+    if (!entry || typeof entry.id !== "string" || !entry.id.trim()) continue;
+    evidenceIdCounts.set(entry.id, (evidenceIdCounts.get(entry.id) ?? 0) + 1);
+  }
+  // A duplicated receipt ID is ambiguous; set membership alone must not
+  // promote it to an unambiguous source trail.
   const provenanceLinked = Boolean(
     structuredLayer && ["observed", "derived", "inferred"].includes(structuredLayer.claimKind) &&
-    referencedIds.length > 0 && referencedIds.every(id => presentEvidenceIds.has(id))
+    referencedIds.length > 0 && referencedIds.every(id => evidenceIdCounts.get(id) === 1)
   );
   const summaryGeneratedAt = authoredDepthSummary ? comparableEvidenceInstant(depth.generatedAt) : undefined;
   const profileUpdatedAt = comparableEvidenceInstant(profile.updatedAt);
