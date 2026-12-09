@@ -26,9 +26,9 @@ const hdTrust = {
 function verifiedChart() {
   const houses = Array.from({ length: 12 }, (_, index) => ({
     house: index + 1,
-    sign: SIGNS[index],
-    longitude: index * 30,
-    degree: 0,
+    sign: SIGNS[(index+7)%12],
+    longitude: (215+index*30)%360,
+    degree: 5,
     verificationStatus: "verified",
     policyId: "ASTRO-EQUAL-HOUSE-v1",
     evidenceArtifactId: "equal-house-test-artifact",
@@ -37,11 +37,11 @@ function verifiedChart() {
     verification: { policyId: "ASTRO-LONGITUDE-v1 + ASTRO-EQUAL-HOUSE-v1" },
     houseSystem: "equal",
     houses,
-    sun: { sign: "Virgo", verificationStatus: "verified", evidence: placementEvidence },
+    sun: { sign: "Virgo", verificationStatus: "verified", evidence: placementEvidence, longitude: 170 },
     moon: { sign: "Cancer", verificationStatus: "verified", evidence: placementEvidence },
-    rising: { sign: "Scorpio", verificationStatus: "verified", evidence: placementEvidence },
+    rising: { sign: "Scorpio", verificationStatus: "verified", evidence: placementEvidence, longitude: 215 },
     planets: {
-      sun: { sign: "Virgo", verificationStatus: "verified", evidence: placementEvidence },
+      sun: { sign: "Virgo", verificationStatus: "verified", evidence: placementEvidence, longitude: 170 },
     },
     planetaryHouses: { sun: 11 },
     midheaven: {
@@ -281,7 +281,7 @@ test("admitted Human Design authority and profile change the shared brief withou
 
 test("decision bridges combine admitted authority with actual chart or date context", () => {
   const hd = { status: "verified", type: "Reflector", strategy: "Wait a lunar cycle", authority: "Lunar Authority", profile: "2/5", ...hdTrust };
-  const sun = { sign: "Virgo", verificationStatus: "verified", evidence: placementEvidence };
+  const sun = { sign: "Virgo", verificationStatus: "verified", evidence: placementEvidence, longitude: 170 };
   const access = { fullNameNumerology: false, humanDesignCore: true, interpretationDepth: false };
   const profile = { birthDate: "1990-09-17", verifiedAstrologyData: { sun }, humanDesignData: hd };
   const model = buildClarityReadingModel(profile, access);
