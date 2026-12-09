@@ -14,6 +14,9 @@ on:
 permissions:
   contents: read
 
+env:
+  CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
 concurrency:
   group: diamond-way-synthesis-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -25,6 +28,13 @@ jobs:
     steps:
       - name: Checkout exact candidate
         uses: actions/checkout@v5
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+
+      - name: Prove exact candidate
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
 
       - name: Setup Node 22
         uses: actions/setup-node@v7
@@ -146,7 +156,8 @@ jobs:
         shell: bash
         run: |
           {
-            echo "SHA=$GITHUB_SHA"
+            test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+            echo "SHA=$CANDIDATE_SHA"
             echo "policy=no-hidden-life-path-9-fallback"
             echo "policy=no-hidden-virgo-fallback"
             echo "policy=no-legacy-galactic-archetype-fallbacks"
