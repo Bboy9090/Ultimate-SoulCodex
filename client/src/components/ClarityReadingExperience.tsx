@@ -1,3 +1,4 @@
+import ChartCoverageSummary from "./ChartCoverageSummary";
 import SynthesisReflectionInspector from "./SynthesisReflectionInspector";
 import PersonalPlanetObservatory from "./PersonalPlanetObservatory";
 import {SoulJourneyNavigator} from "./SoulJourneyNavigator";
@@ -271,12 +272,14 @@ export default function ClarityReadingExperience({ profileId, profileName, model
           <Link href={getProfilePath(profileId)} className="sc-button-secondary inline-flex min-h-11">Open this profile's full charts and evidence</Link>
         {Boolean(model.planetaryReadings?.length) && <section className="mt-4 grid gap-4 sm:grid-cols-2" aria-label="Your planetary placement readings">
         <p className="sm:col-span-2 text-sm leading-6 text-[var(--sc-stone)]">Read shared sign and house themes together, then explore how each planet expresses a different function. These are symbolic reflections, not measured personality traits.</p>
+        <div className="sm:col-span-2"><ChartCoverageSummary rows={model.planetaryReadings??[]}/></div>
         {focusedPlanet && <div className="sm:col-span-2 rounded-2xl border border-[var(--sc-line-gold)] bg-[linear-gradient(135deg,rgba(34,48,66,.95),rgba(26,24,41,.96))] p-4 sm:p-6" data-testid="planetary-reading-focus">
           <p className="sc-eyebrow mb-3">Explore an admitted placement</p>
           <PersonalPlanetObservatory readings={model.planetaryReadings ?? []} selected={focusedPlanet.key} onSelect={setSelectedPlanetKey}/>
           <div aria-live="polite" aria-atomic="true" data-testid="planetary-focus-result">
             <p className="text-xs font-semibold text-[var(--sc-gold-bright)]">{focusedPlanet.evidence}</p>
             <h3 className="mt-2 font-serif text-2xl text-[var(--sc-ivory)]">{focusedPlanet.title}</h3>
+            {!focusedPlanet.house&&<p className="mt-2 text-sm text-[var(--sc-stone)]">House unresolved. This reflection uses the admitted sign only.</p>}
             <p className="mt-3 text-sm leading-7 text-[var(--sc-ivory-soft)]">{focusedPlanet.meaning}</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <section className="rounded-xl border border-[rgba(114,216,197,.3)] bg-[rgba(114,216,197,.06)] p-4"><h4 className="mb-2 text-sm font-semibold text-[#c9f2e6]">Possible strength</h4><p className="text-sm leading-6 text-[var(--sc-ivory-soft)]">{focusedPlanet.gift}</p></section>
