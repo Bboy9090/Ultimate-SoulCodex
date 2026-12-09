@@ -100,3 +100,28 @@ test("all 27 mansion boundaries and 108 pada boundaries withhold uncertain class
   }
   for(let i=0;i<108;i++)assert.equal(classifySiderealCandidate(i*360/108).pada,null);
 });
+
+// Independent calendar arithmetic: Python datetime(2000,1,1,12, UTC)
+// + timedelta(days=nominalAge*yearDays), with a Moon halfway through Ashwini.
+// This checks conversion to calendar instants, not a second astronomical engine.
+test("Vimshottari half-mansion calendar reference for both declared nominal years",()=>{
+ const references=[
+ [360,["1996-07-20T12:00:00.000Z","2003-06-14T12:00:00.000Z","2023-03-01T12:00:00.000Z","2029-01-28T12:00:00.000Z","2038-12-07T12:00:00.000Z","2045-10-31T12:00:00.000Z","2063-07-29T12:00:00.000Z","2079-05-06T12:00:00.000Z","2098-01-26T12:00:00.000Z","2114-10-30T12:00:00.000Z"]],
+ [365.25,["1996-07-02T03:00:00.000Z","2003-07-02T21:00:00.000Z","2023-07-02T21:00:00.000Z","2029-07-02T09:00:00.000Z","2039-07-02T21:00:00.000Z","2046-07-02T15:00:00.000Z","2064-07-02T03:00:00.000Z","2080-07-02T03:00:00.000Z","2099-07-02T21:00:00.000Z","2116-07-03T03:00:00.000Z"]]
+ ] as const;
+ for(const [yearDays,expected] of references){
+  const d=vimshottariCandidate("2000-01-01T12:00:00Z",20/3,yearDays)!;
+  assert.deepEqual([d.periods[0].startsAtUtc,...d.periods.map(p=>p.endsAtUtc)],expected);
+  assert.equal(d.periods[0].startAgeYears,-3.5);
+  assert.equal(d.periods[8].endAgeYears,116.5); // remainder of containing cycle, not 120 years after birth
+ }
+});
+test("Vedic candidate reports only required input fields and rejects unsupported nominal year",()=>{
+ const base={birthInstantUtc:"2000-01-01T12:00:00Z",latitude:0,longitude:0,dashaYearDays:360 as const};
+ const expanded={...base,unrelatedPrivateField:"synthetic-private-marker"};
+ const result=calculateVedicCandidate(expanded);
+ assert.deepEqual(result.input,{...base,birthInstantUtc:"2000-01-01T12:00:00.000Z"});
+ assert.equal(JSON.stringify(result).includes("synthetic-private-marker"),false);
+ assert.throws(()=>calculateVedicCandidate({...base,dashaYearDays:365 as never}),RangeError);
+ assert.equal(result.qualified,false);
+});
