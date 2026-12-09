@@ -22,6 +22,7 @@ import { canonicalNumberPattern, canonicalSignPattern, type CanonicalSymbolicPat
 import { hasVerifiedHumanDesignTrust } from "./humanDesignTrust";
 import { humanDesignChannelLabel, humanDesignDefinedChannels, normalizeHumanDesignCenters } from "./humanDesignDisplay";
 import { staleBirthEvidenceReason } from "./profileBirthEvidence";
+import { sealLocalNarrative } from "./localNarrativeReceipt";
 
 type Pattern = CanonicalSymbolicPattern;
 
@@ -334,7 +335,7 @@ export function generateFoundationOfflineCodexProfile(
     chiron: null,
   } as unknown as OfflineCodexProfile["astrologyData"];
 
-  return {
+  const profile: OfflineCodexProfile = {
     id: options.id ?? makeId(),
     userId: null,
     sessionId: null,
@@ -361,6 +362,7 @@ export function generateFoundationOfflineCodexProfile(
     updatedAt: generatedAt,
     foundationNarrativeRevision: FOUNDATION_NARRATIVE_REVISION,
   };
+  return { ...profile, depthInterpretation: sealLocalNarrative(profile, depthInterpretation, includeNameNumerology) };
 }
 
 
