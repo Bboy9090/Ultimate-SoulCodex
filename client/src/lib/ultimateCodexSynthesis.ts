@@ -1,4 +1,4 @@
-import {reconciledEqualHouseCusps,reconciledPlanetHouse} from "./equalHouseEvidence";
+import {reconciledEqualHouseCusps,reconciledPlanetHouse,EQUAL_HOUSE_TOLERANCE} from "./equalHouseEvidence";
 import {
   calcBirthday,
   calcPersonalYear,
@@ -349,7 +349,11 @@ export function buildUltimateCodexSynthesis(
   const astrology = (profile?.verifiedAstrologyData ?? profile?.astrologyData ?? {}) as AnyRecord;
   const hd = (access.humanDesignCore === false ? {} : (profile?.humanDesignData ?? {})) as AnyRecord;
 
-  const houseCusps = reconciledEqualHouseCusps(astrology);
+  const risingRecord = reconciledPlacementRecord(astrology,"rising") as AnyRecord | null;
+  const risingEvidence = getSynthesisPlacement(risingRecord);
+  const risingLongitude = risingEvidence?.evidenceState === "verified" ? placementLongitude(risingRecord ?? undefined) : null;
+  const cuspCandidates = reconciledEqualHouseCusps(astrology);
+  const houseCusps = cuspCandidates.length === 12 && risingLongitude !== null && risingEvidence?.sign === cuspCandidates[0].sign && Math.min(Math.abs(risingLongitude-cuspCandidates[0].longitude),360-Math.abs(risingLongitude-cuspCandidates[0].longitude)) <= EQUAL_HOUSE_TOLERANCE ? cuspCandidates : [];
   const placements: UltimateCodexPlacement[] = [];
   for (const key of PLANETS) {
     const placement = reconciledPlacementRecord(astrology,key) as AnyRecord | undefined;
@@ -374,7 +378,7 @@ export function buildUltimateCodexSynthesis(
 
   const supportingPoints: UltimateCodexPoint[] = [];
   const pointSpecs = [
-    ["rising", "Rising", reconciledPlacementRecord(astrology,"rising"), null],
+    ["rising", "Rising", risingRecord, null],
     ["midheaven", "Midheaven", astrology?.midheaven, null],
     ["northNode", "North Node", astrology?.northNode, validHouse(astrology?.northNode?.house)],
     ["southNode", "South Node", astrology?.southNode, validHouse(astrology?.southNode?.house)],
@@ -519,7 +523,8 @@ export function buildUltimateCodexSynthesis(
 
   const unresolved: string[] = [];
   if (placements.length < PLANETS.length) unresolved.push(`${PLANETS.length - placements.length} natal planet placement(s) are neither verified nor stable across the full range and are excluded.`);
-  if (houseCusps.length < 12) unresolved.push("Complete coherent Equal House cusp geometry is unavailable; house assignments are excluded.");
+  if (houseCusps.length < 12) unresolved.push("Complete coherent Equal House cusp geometry anchored to verified Rising is unavailable; planetary house assignments are excluded.");
+  else if (placements.some(p=>p.house===null)) unresolved.push("One or more admitted planetary placements lack a reconciled house assignment; those houses are excluded.");
   for (const [key, label] of [["rising","Rising"],["midheaven","Midheaven"],["northNode","North Node"],["southNode","South Node"],["chiron","Chiron"]] as const) {
     if (!supportingPoints.some((point) => point.key === key)) unresolved.push(`${label} is unavailable or conditional under the current evidence and is excluded from the main synthesis.`);
   }
