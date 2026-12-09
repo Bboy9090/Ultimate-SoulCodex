@@ -32,7 +32,8 @@ function profile(moonSign = "Virgo") {
   Object.keys(signs).forEach((key, index) => {
     const sign = signs[key];
     planets[key] = { verificationStatus: "verified", sign, evidence: placementEvidence, internalCandidate: { longitude: key === "sun" ? 151 : key === "mars" ? 239 : signStart[sign] + 3 + index } };
-    planetaryHouses[key] = key === "sun" || key === "moon" || key === "mercury" ? 10 : ((index + 2) % 12) + 1;
+    // Synthetic geometry fixture: cusp one is 222°, and every house is computed from that origin.
+    planetaryHouses[key] = Math.floor(((planets[key].internalCandidate.longitude - 222 + 360) % 360) / 30) + 1;
   });
 
   const zodiac = ["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
@@ -42,6 +43,7 @@ function profile(moonSign = "Virgo") {
     verifiedAstrologyData: {
       planets,
       planetaryHouses,
+      houseSystem: "equal",
       rising: { verificationStatus: "verified", sign: "Scorpio", evidence: placementEvidence, internalCandidate: { longitude: 222 } },
       midheaven: { verificationStatus: "verified", sign: "Leo", longitude: 130, degree: 10, policyId: "ASTRO-EQUAL-HOUSE-v1", evidenceArtifactId: "equal-house-test-artifact" },
       northNode: { verificationStatus: "verified", sign: "Taurus", longitude: 48, degree: 18, house: 7, mode: "mean", policyId: "ASTRO-MEAN-NODE-v1", evidenceArtifactId: "mean-node-test-artifact" },
@@ -52,9 +54,9 @@ function profile(moonSign = "Virgo") {
         policyId: "ASTRO-EQUAL-HOUSE-v1",
         evidenceArtifactId: "equal-house-test-artifact",
         house: index + 1,
-        sign: zodiac[index],
+        sign: zodiac[(index+7)%12],
         degree: 12,
-        longitude: index * 30 + 12,
+        longitude: (222 + index * 30) % 360,
       })),
       aspects: [
         { planet1: "sun", planet2: "mars", aspect: "square", orb: 2, policyId: "ASTRO-ASPECT-MAJOR-v1" },
@@ -422,4 +424,28 @@ test("Personal Year is recomputed for explicit calendar year, never from cached 
  assert.deepEqual(a.evidenceSignature,b.evidenceSignature);
  assert.equal(a.fingerprint,b.fingerprint);
  assert.doesNotMatch(a.systemSummary.find(r=>r.system==="Numerology")!.detail,/Personal Year 99/);
+});
+
+test("technical synthesis rejects invalid cusp sets and conflicting house assignments",()=>{
+ for(const corrupt of [
+  (c:any)=>{c.houses[11]={...c.houses[0]};},
+  (c:any)=>{c.houses[3].longitude+=1;},
+  (c:any)=>{c.houses[3].degree+=1;},
+  (c:any)=>{c.houses[3].evidenceArtifactId="other-receipt";},
+  (c:any)=>{c.houseSystem="whole-sign";},
+  (c:any)=>{delete c.houses[4];},
+ ]){
+  const input=profile();corrupt(input.verifiedAstrologyData);
+  const result=buildUltimateCodexSynthesis(input);
+  assert.equal(result.houseCusps.length,0);
+  assert.ok(result.placements.every(p=>p.house===null));
+  assert.equal(result.stelliums.some(s=>s.kind==="house"),false);
+  assert.notEqual(result.coverage,"complete");
+  assert.equal(result.placements.length,10);
+ }
+ const input=profile();input.verifiedAstrologyData.planetaryHouses.sun=1;
+ const result=buildUltimateCodexSynthesis(input);
+ assert.equal(result.houseCusps.length,12);
+ assert.equal(result.placements.find(p=>p.key==="sun")?.house,null);
+ assert.notEqual(result.coverage,"complete");
 });
