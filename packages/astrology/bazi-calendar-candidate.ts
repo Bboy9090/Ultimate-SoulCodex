@@ -56,8 +56,9 @@ export function calculateBaziCandidate(input:BaziCandidateInput) {
   const instant=new Date(input.birthInstantUtc);
   if(!Number.isFinite(instant.getTime()) || instant.toISOString()!==(input.birthInstantUtc.includes(".") ? input.birthInstantUtc : input.birthInstantUtc.replace(/Z$/,".000Z")))
     throw new RangeError("Invalid UTC birth instant");
+  if(instant.getUTCFullYear()<1901||instant.getUTCFullYear()>2099)throw new RangeError("Candidate supports UTC Gregorian years 1901–2099");
   if(input.dayBoundary!=="midnight" && input.dayBoundary!=="zi-hour") throw new RangeError("Select an explicit day boundary");
-  if(typeof input.timezone!=="string"||!input.timezone.trim()) throw new RangeError("Explicit IANA timezone required");
+  if(typeof input.timezone!=="string"||!input.timezone.trim()||/^[+-]/.test(input.timezone)) throw new RangeError("Explicit IANA timezone required");
   const formatter=new Intl.DateTimeFormat("en-GB",{timeZone:input.timezone,calendar:"gregory",numberingSystem:"latn",hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"});
   const parts=Object.fromEntries(formatter.formatToParts(instant).map(p=>[p.type,p.value]));
   const civilDate=parts.year+"-"+parts.month+"-"+parts.day;
