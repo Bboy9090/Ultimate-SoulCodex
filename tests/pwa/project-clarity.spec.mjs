@@ -190,6 +190,7 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
   }
   await expect(page.getByTestId("planetary-plus-depth")).toHaveCount(0);
   await expect(page.getByTestId("diamond-saved-depth-summary")).toHaveCount(0);
+  await expect(page.getByTestId("diamond-summary-currency")).toHaveCount(0);
   await expect(page.getByRole("complementary", { name: "Free and Plus placement access", exact: true })).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready);
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
@@ -221,6 +222,8 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
   await expect(savedSummary.getByRole("heading", { name: "Your deeper reading", exact: true })).toBeVisible();
   await expect(savedSummary.getByTestId("diamond-summary-provenance")).toContainText("Source trail:");
   await expect(savedSummary.getByTestId("diamond-summary-provenance")).toContainText(/not proof|not a verified personal finding/);
+  await expect(savedSummary.getByTestId("diamond-summary-currency")).toContainText(/Narrative generated \(UTC\):|Narrative generation time is not established/);
+  await expect(savedSummary.getByTestId("diamond-summary-currency")).toContainText(/Review its source inputs|This does not establish|Source-input currency cannot be established/);
   await page.goto("/pricing");
   await expect(page.getByText("Soul Codex+ active · Complimentary lifetime owner access", { exact: true })).toBeVisible();
   expect(runtimeErrors).toEqual([]);
