@@ -107,6 +107,36 @@ test("public projection structurally excludes private profile material", () => {
   }
 });
 
+test("public sharing excludes private generation receipts even with every allowed field selected", () => {
+  // Deliberate private metadata fixture. Public sharing must project fields,
+  // not spread any nested depth/synthesis payload.
+  const receipt = {
+    version: 1, policy: "foundation-local-numerology-v1",
+    salt: "aa".repeat(16), digest: "bb".repeat(32), includeNameNumerology: true,
+  };
+  const contaminated = {
+    ...profile,
+    depthInterpretation: { generationReceipt: receipt, summary: "PRIVATE NARRATIVE FIXTURE" },
+    synthesis: { generationReceipt: receipt },
+    astrologyData: { ...profile.astrologyData, generationReceipt: receipt },
+  };
+  for (const tier of ["free", "plus"] as const) {
+    const result = buildPublicProfileProjection(contaminated, {
+      fields: ["displayName", "sunSign", "moonSign", "risingSign", "lifePath", "archetypeTitle", "comparisonChart"],
+      displayName: "Share Fixture",
+    }, tier);
+    const baseline = buildPublicProfileProjection(profile, {
+      fields: ["displayName", "sunSign", "moonSign", "risingSign", "lifePath", "archetypeTitle", "comparisonChart"],
+      displayName: "Share Fixture",
+    }, tier);
+    assert.deepEqual(result, baseline);
+    const text = JSON.stringify(result);
+    for (const privateValue of ["generationReceipt", "includeNameNumerology", receipt.policy, receipt.salt, receipt.digest, "PRIVATE NARRATIVE FIXTURE"]) {
+      assert.equal(text.includes(privateValue), false);
+    }
+  }
+});
+
 test("unverified astrology never enters a public projection", () => {
   const unsafe = {
     ...profile,
