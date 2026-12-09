@@ -162,3 +162,43 @@ test("observatory and BaZi candidate agree on every shared-range civil day",()=>
  assert.ok(observatoryCivilDay("2100-01-01"));
  assert.throws(()=>sexagenaryCivilDay("2100-01-01"),RangeError);
 });
+
+// Independent published HKO 2026 major-term (zhongqi) instants, Hong Kong time.
+// https://www.hko.gov.hk/en/gts/astron2026/files/2026SolarTerms24.pdf
+// These are NOT jie: crossing them must not change BaZi year/month or invoke
+// the jie guard. Expected pillars are enumerated from the HKO stem/month table.
+const hkoZhongqi2026=[
+ ["2026-01-20T09:45:00+08:00",300,"乙巳","己丑"],
+ ["2026-02-18T23:52:00+08:00",330,"丙午","庚寅"],
+ ["2026-03-20T22:46:00+08:00",0,"丙午","辛卯"],
+ ["2026-04-20T09:39:00+08:00",30,"丙午","壬辰"],
+ ["2026-05-21T08:37:00+08:00",60,"丙午","癸巳"],
+ ["2026-06-21T16:25:00+08:00",90,"丙午","甲午"],
+ ["2026-07-23T03:13:00+08:00",120,"丙午","乙未"],
+ ["2026-08-23T10:19:00+08:00",150,"丙午","丙申"],
+ ["2026-09-23T08:05:00+08:00",180,"丙午","丁酉"],
+ ["2026-10-23T17:38:00+08:00",210,"丙午","戊戌"],
+ ["2026-11-22T15:23:00+08:00",240,"丙午","己亥"],
+ ["2026-12-22T04:50:00+08:00",270,"丙午","庚子"],
+] as const;
+for(const [instant,longitude,year,month] of hkoZhongqi2026)test("HKO non-jie control "+instant,()=>{
+ const ms=Date.parse(instant);
+ for(const zone of ["Asia/Hong_Kong","America/New_York","Pacific/Kiritimati"]){
+  for(const hours of [-3,0,3]){
+   const c=chart(new Date(ms+hours*3600000).toISOString(),zone);
+   assert.deepEqual([c.year?.characters,c.month?.characters],[year,month],zone+" "+hours);
+   assert.equal(c.status,"calculated-candidate");
+   if(hours===0){const d=Math.abs(c.solarLongitude-longitude);assert.ok(Math.min(d,360-d)<.01,"HKO published minute longitude residual "+Math.min(d,360-d));}
+  }
+ }
+});
+test("UTC supported-range edge cannot be bypassed by a timezone's civil year",()=>{
+ assert.throws(()=>chart("1900-12-31T23:00:00Z","Asia/Hong_Kong"),RangeError);
+ assert.throws(()=>chart("2100-01-01T01:00:00Z","America/New_York"),RangeError);
+ assert.throws(()=>chart("1901-01-01T00:00:00Z","America/New_York"),RangeError);
+ assert.throws(()=>chart("2099-12-31T23:30:00Z","Asia/Hong_Kong"),RangeError);
+ assert.equal(chart("1901-01-01T12:00:00Z").civilDate,"1901-01-01");
+ assert.equal(chart("2099-12-31T12:00:00Z").civilDate,"2099-12-31");
+ for(const zone of ["+05:30","-0400","+23"])assert.throws(()=>chart("2000-01-07T12:00:00Z",zone),RangeError);
+ assert.equal(chart("2000-01-07T12:00:00Z","Etc/GMT+5").civilDate,"2000-01-07");
+});
