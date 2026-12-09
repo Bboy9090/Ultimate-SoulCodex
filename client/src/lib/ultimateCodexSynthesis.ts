@@ -1,3 +1,4 @@
+import {reconciledEqualHouseCusps,reconciledPlanetHouse} from "./equalHouseEvidence";
 import {
   calcBirthday,
   calcPersonalYear,
@@ -348,41 +349,28 @@ export function buildUltimateCodexSynthesis(
   const astrology = (profile?.verifiedAstrologyData ?? profile?.astrologyData ?? {}) as AnyRecord;
   const hd = (access.humanDesignCore === false ? {} : (profile?.humanDesignData ?? {})) as AnyRecord;
 
+  const houseCusps = reconciledEqualHouseCusps(astrology);
   const placements: UltimateCodexPlacement[] = [];
   for (const key of PLANETS) {
     const placement = reconciledPlacementRecord(astrology,key) as AnyRecord | undefined;
     const synthesisPlacement = getSynthesisPlacement(placement);
     if (!synthesisPlacement || !validSign(synthesisPlacement.sign)) continue;
     const exactVerified = synthesisPlacement.evidenceState === "verified";
-    const house = exactVerified ? validHouse(astrology?.planetaryHouses?.[key]) : null;
+    const rawLongitude = exactVerified ? placementLongitude(placement) : null;
+    const longitude = rawLongitude !== null && Object.keys(SIGN_META)[Math.floor(rawLongitude/30)] === synthesisPlacement.sign ? rawLongitude : null;
+    const house = reconciledPlanetHouse(houseCusps,longitude,astrology?.planetaryHouses?.[key]);
     placements.push({
       key,
       label: PLANET_LABELS[key],
       sign: synthesisPlacement.sign,
       house,
-      degree: exactVerified ? placementDegree(placement) : null,
-      longitude: exactVerified ? placementLongitude(placement) : null,
+      degree: longitude === null ? null : Math.min(29.99,Math.round((longitude%30)*100)/100),
+      longitude,
       element: SIGN_META[synthesisPlacement.sign].element,
       modality: SIGN_META[synthesisPlacement.sign].modality,
       evidenceState: synthesisPlacement.evidenceState,
     });
   }
-
-  const houseCusps = Array.isArray(astrology?.houses)
-    ? astrology.houses
-        .filter((row: AnyRecord) =>
-          governedEvidence(row, "ASTRO-EQUAL-HOUSE-v1") &&
-          validHouse(row?.house) !== null &&
-          validSign(row?.sign)
-        )
-        .map((row: AnyRecord) => ({
-          house: Number(row.house),
-          sign: String(row.sign),
-          degree: finiteNumber(row.degree),
-          longitude: normalizedLongitude(row.longitude),
-        }))
-        .sort((a: { house: number }, b: { house: number }) => a.house - b.house)
-    : [];
 
   const supportingPoints: UltimateCodexPoint[] = [];
   const pointSpecs = [
@@ -531,7 +519,7 @@ export function buildUltimateCodexSynthesis(
 
   const unresolved: string[] = [];
   if (placements.length < PLANETS.length) unresolved.push(`${PLANETS.length - placements.length} natal planet placement(s) are neither verified nor stable across the full range and are excluded.`);
-  if (houseCusps.length < 12) unresolved.push(`${12 - houseCusps.length} house cusp(s) are not verified and are excluded.`);
+  if (houseCusps.length < 12) unresolved.push("Complete coherent Equal House cusp geometry is unavailable; house assignments are excluded.");
   for (const [key, label] of [["rising","Rising"],["midheaven","Midheaven"],["northNode","North Node"],["southNode","South Node"],["chiron","Chiron"]] as const) {
     if (!supportingPoints.some((point) => point.key === key)) unresolved.push(`${label} is unavailable or conditional under the current evidence and is excluded from the main synthesis.`);
   }
@@ -551,7 +539,7 @@ export function buildUltimateCodexSynthesis(
   const completeNumerology = Boolean(lifePath && birthday && expression && soulUrge && personality && maturity);
   const completeSupportingPoints = supportingPoints.length === 5;
   const coverage: UltimateCodexCoverage =
-    systemsPresent >= 3 && placements.length === 10 && houseCusps.length === 12 && completeSupportingPoints && verifiedHd && completeNumerology
+    systemsPresent >= 3 && verifiedPlacementCount === 10 && placements.every(p=>p.longitude!==null&&p.house!==null) && houseCusps.length === 12 && completeSupportingPoints && verifiedHd && completeNumerology
       ? "complete"
       : systemsPresent >= 2
         ? "partial"
