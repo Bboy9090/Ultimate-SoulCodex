@@ -9,21 +9,24 @@ const placementEvidence = {
 };
 
 function chart() {
+  const zodiac=["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
   const houses = Array.from({ length: 12 }, (_, index) => ({
     house: index + 1,
-    sign: "Aries",
+    sign: zodiac[(index+7)%12],
+    longitude: (215+index*30)%360,
+    degree: 5,
     verificationStatus: "verified",
     policyId: "ASTRO-EQUAL-HOUSE-v1",
     evidenceArtifactId: "equal-house-atlas-test",
   }));
-  const planets = Object.fromEntries(["sun","moon","mercury","venus","mars","jupiter","saturn","uranus","neptune","pluto"].map(key => [key, { sign: "Virgo", verificationStatus: "verified", evidence: placementEvidence }]));
-  const planetaryHouses = Object.fromEntries(Object.keys(planets).map((key, index) => [key, index + 1]));
+  const planets = Object.fromEntries(["sun","moon","mercury","venus","mars","jupiter","saturn","uranus","neptune","pluto"].map(key => [key, { sign: "Virgo", verificationStatus: "verified", evidence: placementEvidence, longitude: 170 }]));
+  const planetaryHouses = Object.fromEntries(Object.keys(planets).map(key => [key, 11]));
   return {
     houseSystem: "equal",
     houses,
     planets,
     planetaryHouses,
-    rising: { sign: "Scorpio", verificationStatus: "verified", evidence: placementEvidence },
+    rising: { sign: "Scorpio", verificationStatus: "verified", evidence: placementEvidence, longitude: 215 },
     midheaven: { sign: "Leo", verificationStatus: "verified", policyId: "ASTRO-EQUAL-HOUSE-v1", evidenceArtifactId: "equal-house-atlas-test" },
     northNode: { sign: "Aquarius", house: 4, mode: "mean", verificationStatus: "verified", policyId: "ASTRO-MEAN-NODE-v1", evidenceArtifactId: "mean-node-atlas-test" },
     southNode: { sign: "Leo", house: 10, mode: "mean", verificationStatus: "verified", policyId: "ASTRO-MEAN-NODE-v1", evidenceArtifactId: "mean-node-atlas-test" },
@@ -34,7 +37,7 @@ function chart() {
 test("verified Equal-house records populate a personal atlas", () => {
   const placements = personalAtlasPlacements(chart());
   assert.equal(placements.length, 15);
-  assert.deepEqual(placements[0], { key: "sun", label: "Sun", sign: "Virgo", house: 1, kind: "planet" });
+  assert.deepEqual(placements[0], { key: "sun", label: "Sun", sign: "Virgo", house: 11, kind: "planet" });
   assert.deepEqual(placements.find(row => row.key === "rising"), { key: "rising", label: "Ascendant / Rising", sign: "Scorpio", kind: "angle" });
   assert.deepEqual(placements.find(row => row.key === "midheaven"), { key: "midheaven", label: "Midheaven", sign: "Leo", kind: "angle" });
   assert.equal(PERSONAL_ATLAS_HOUSE_CONTRACT, "ASTRO-EQUAL-HOUSE-v1");
