@@ -28,7 +28,8 @@ env:
   VITE_API_URL: https://soulcodex.up.railway.app
   VITE_RELEASE_VERSION: 4.1.3
   VITE_API_CONTRACT: foundation-v4
-  VITE_RELEASE_SHA: ${{ github.sha }}
+  CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  VITE_RELEASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
   VITE_BILLING_QUALIFICATION_MODE: "false"
   SOUL_CODEX_IOS_QUALIFICATION_BUILD: "false"
 
@@ -39,6 +40,13 @@ jobs:
     steps:
       - name: Checkout exact candidate
         uses: actions/checkout@v5
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+
+      - name: Prove exact candidate
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
 
       - name: Setup Node 22
         uses: actions/setup-node@v7
@@ -106,10 +114,11 @@ jobs:
             archive
 
       - name: Record parity receipt
-        if: always()
         run: |
           {
-            echo "SHA=${GITHUB_SHA}"
+            test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+            echo "SHA=${CANDIDATE_SHA}"
+            echo "unsigned_archive_qualification=passed"
             echo "release=4.1.3"
             echo "scheme=Ultimate Soul Codex"
             echo "bootstrap=ios/App/ci_scripts/ci_post_clone.sh"
