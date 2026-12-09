@@ -9,6 +9,7 @@ on:
     branches:
       - main
       - feature/sign-house-atlas-connections
+      - feat/diamond-orbit-20261208
   workflow_dispatch:
 
 permissions:
@@ -82,6 +83,7 @@ jobs:
             tests/depth-reading-quality-contract.test.ts \
             tests/depth-reading-nonrepetition-contract.test.ts \
             tests/clarity-reading-entitlement-boundary.test.ts \
+            tests/local-narrative-receipt.test.ts \
             tests/synthesis-reflection-inspector.test.ts \
             tests/foundation-local-astronomy-boundary.test.ts \
             tests/natal-report-contract.test.ts \
