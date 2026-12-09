@@ -450,3 +450,31 @@ test("technical synthesis rejects invalid cusp sets and conflicting house assign
  assert.equal(result.placements.find(p=>p.key==="sun")?.house,null);
  assert.notEqual(result.coverage,"complete");
 });
+
+test("supporting point degrees derive from sign-consistent admitted longitude, not stored degree", () => {
+  const input = profile();
+  const chart = input.verifiedAstrologyData;
+  chart.midheaven.degree = 29;
+  chart.chiron.degree = 0;
+  const points = buildUltimateCodexSynthesis(input).supportingPoints;
+  assert.equal(points.find(p => p.key === "midheaven")?.degree, 10);
+  assert.equal(points.find(p => p.key === "chiron")?.degree, 15);
+  assert.equal(points.find(p => p.key === "rising")?.degree, 12);
+});
+
+test("supporting point sign contradictions and malformed angles withhold exact precision", () => {
+  for (const longitude of [0, 360, -1, NaN, null, "0x69", ""] as const) {
+    const input = profile();
+    const chart = input.verifiedAstrologyData;
+    (chart.chiron as any).longitude = longitude;
+    (chart.rising.internalCandidate as any).longitude = longitude;
+    const result = buildUltimateCodexSynthesis(input);
+    for (const key of ["rising", "chiron"] as const) {
+      const point = result.supportingPoints.find(p => p.key === key);
+      assert.ok(point);
+      assert.equal(point.longitude, null);
+      assert.equal(point.degree, null);
+    }
+    assert.ok(result.aspects.every(a => a.planet1 !== "chiron" && a.planet2 !== "chiron"));
+  }
+});
