@@ -188,6 +188,9 @@
     "body-parser": "1.20.9",
     "postcss-selector-parser": "6.1.5",
     "esbuild": "$esbuild",
-    "cross-spawn": "8.0.0"
+    "cross-spawn": "8.0.0",
+    "@capacitor/cli": {
+      "tar": "8.1.5"
+    }
   }
 }
