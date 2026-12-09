@@ -31,7 +31,7 @@ export interface ClarityReadingModel {
   title: string;
   summary: string;
   /** Evidence lineage of the selected saved narrative; never a personality-verification claim. */
-  summaryProvenance?: { status: "references-linked" | "not-established"; linkedReferences: number };
+  summaryProvenance?: { status: "references-linked" | "not-established"; linkedReferences: number; generatedAt?: string; profileUpdateRelation?: "updated-after-generation" | "no-later-update-recorded" };
   coreContradiction?: string;
   visiblePattern: string;
   protectiveFunction: string;
@@ -241,6 +241,13 @@ function evidenceText(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+/** UTC/offset timestamp only. Never compare loosely parsed local dates as source evidence. */
+function comparableEvidenceInstant(value: unknown): string | undefined {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return undefined;
+  const instant = Date.parse(value);
+  return Number.isFinite(instant) ? new Date(instant).toISOString() : undefined;
+}
+
 function evidenceTimestamp(value: unknown): value is string {
   return evidenceText(value) && !Number.isNaN(Date.parse(value));
 }
@@ -363,8 +370,22 @@ export function buildClarityReadingModel(
     structuredLayer && ["observed", "derived", "inferred"].includes(structuredLayer.claimKind) &&
     referencedIds.length > 0 && referencedIds.every(id => presentEvidenceIds.has(id))
   );
+  const summaryGeneratedAt = authoredDepthSummary ? comparableEvidenceInstant(depth.generatedAt) : undefined;
+  const profileUpdatedAt = comparableEvidenceInstant(profile.updatedAt);
+  // An edit after generation warrants review, not a claim the interpretation
+  // is wrong. The absence of a later edit cannot certify source currency.
+  const profileUpdateRelation = summaryGeneratedAt && profileUpdatedAt
+    ? Date.parse(profileUpdatedAt) > Date.parse(summaryGeneratedAt)
+      ? "updated-after-generation" as const
+      : "no-later-update-recorded" as const
+    : undefined;
   const summaryProvenance: ClarityReadingModel["summaryProvenance"] = authoredDepthSummary
-    ? { status: provenanceLinked ? "references-linked" : "not-established", linkedReferences: provenanceLinked ? referencedIds.length : 0 }
+    ? {
+        status: provenanceLinked ? "references-linked" : "not-established",
+        linkedReferences: provenanceLinked ? referencedIds.length : 0,
+        ...(summaryGeneratedAt ? { generatedAt: summaryGeneratedAt } : {}),
+        ...(profileUpdateRelation ? { profileUpdateRelation } : {}),
+      }
     : undefined;
   let summary = interpretationDepth
     ? authoredDepthSummary ?? firstSupportedText(profile.biography, archetype.description) ?? freeSummary
