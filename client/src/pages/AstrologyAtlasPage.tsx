@@ -1,3 +1,4 @@
+import ChartCoverageSummary from "@/components/ChartCoverageSummary";
 import { useState, useEffect } from 'react';
 import { Link } from 'wouter';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -63,6 +64,7 @@ export default function AstrologyAtlasPage() {
         </div>
         <h2 id="personal-atlas" className="mt-3 font-serif text-3xl">Your personal Atlas</h2>
         <p className="mt-3 leading-7 text-[var(--sc-stone)]">Select a supported placement to explore its meaning, potential strength and tradeoff. Verified signs and full-range-stable signs remain distinct. Houses appear only under the qualified Equal House policy; written meanings are symbolic reflections.</p>
+        <ChartCoverageSummary rows={personalPlacements.filter(row=>row.kind==="planet")}/>
         <ul className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {personalPlacements.map(placement => <li key={placement.key}>
             <button
@@ -99,6 +101,7 @@ export default function AstrologyAtlasPage() {
         {selectedReading && <article className="mt-5 rounded-2xl border border-[var(--sc-line-gold)] p-4" aria-live="polite" data-testid="atlas-placement-reading">
           <p className="sc-eyebrow">{selectedReading.evidence}</p>
           <h3 className="mt-2 font-serif text-2xl">{selectedReading.title}</h3>
+          {!selectedReading.house&&<p className="mt-2 text-sm text-[var(--sc-stone)]">House unresolved. This reflection uses the admitted sign only.</p>}
           {!selectedMeaning && <p className="mt-2 text-sm leading-6">{selectedReading.meaning}</p>}
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-[var(--sc-line)] p-3"><h4 className="font-semibold">Possible strength</h4><p className="mt-1 text-sm leading-6">{selectedReading.gift}</p></div>
