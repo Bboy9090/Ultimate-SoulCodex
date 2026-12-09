@@ -73,7 +73,7 @@ export function personalAtlasPlacements(astrology: any): PersonalAtlasPlacement[
     if (sign && validHouse(house)) results.push({ key, label: title(key), sign, house, kind: "planet" });
   }
 
-  const rising = verifiedDirectSign(reconciledPlacementRecord(astrology,"rising") as Placement | undefined);
+  const rising = astrology.rising ? verifiedDirectSign(reconciledPlacementRecord(astrology,"rising") as Placement | undefined) : null;
   if (rising) results.push({ key: "rising", label: "Ascendant / Rising", sign: rising, kind: "angle" });
 
   const midheaven = governedSign(astrology.midheaven, PERSONAL_ATLAS_HOUSE_CONTRACT);
