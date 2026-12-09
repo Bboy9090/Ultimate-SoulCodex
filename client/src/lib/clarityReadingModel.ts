@@ -4,6 +4,7 @@ import { ATLAS_SIGNS, ATLAS_HOUSES, atlasSignMeaning, type AtlasSign } from "./a
 import { calcExpression, calcLifePath, calcSoulUrge, hasCompleteMinuteRangeEvidence } from "@soulcodex/core";
 import { hasVerifiedHumanDesignTrust } from "./humanDesignTrust";
 import { getSynthesisPlacement,reconciledPlacementRecord } from "./placementVerification";
+import { inspectLocalNarrativeBinding, type LocalNarrativeBinding } from "./localNarrativeReceipt";
 export type ClarityConfidence =
   | "verified"
   | "deterministic"
@@ -31,7 +32,8 @@ export interface ClarityReadingModel {
   title: string;
   summary: string;
   /** Evidence lineage of the selected saved narrative; never a personality-verification claim. */
-  summaryProvenance?: { status: "references-linked" | "not-established"; linkedReferences: number; generatedAt?: string; profileUpdateRelation?: "updated-after-generation" | "no-later-update-recorded" };
+  summaryProvenance?: { status: "references-linked" | "not-established"; linkedReferences: number; generatedAt?: string; profileUpdateRelation?: "updated-after-generation" | "no-later-update-recorded"; inputBinding?: LocalNarrativeBinding };
+  historicalSummary?: string;
   coreContradiction?: string;
   visiblePattern: string;
   protectiveFunction: string;
@@ -320,8 +322,13 @@ export function buildClarityReadingModel(
   const numerology = (profile.numerologyData ?? {}) as AnyRecord;
   const humanDesign = (profile.humanDesignData ?? {}) as AnyRecord;
   const interpretationDepth = access.interpretationDepth !== false;
-  const archetype = interpretationDepth ? (profile.archetypeData ?? {}) as AnyRecord : {};
-  const depth = interpretationDepth ? (profile.depthInterpretation ?? {}) as AnyRecord : {};
+  const savedDepth = interpretationDepth ? (profile.depthInterpretation ?? {}) as AnyRecord : {};
+  const inputBinding = interpretationDepth ? inspectLocalNarrativeBinding(profile, savedDepth) : "unbound";
+  // A changed or unrecognized receipt cannot authorize historical prose as a current result.
+  const historical = inputBinding === "mismatch" || inputBinding === "unsupported";
+  const useSavedDepth = interpretationDepth && !historical;
+  const archetype = useSavedDepth ? (profile.archetypeData ?? {}) as AnyRecord : {};
+  const depth = useSavedDepth ? savedDepth : {};
   const birthDate = typeof profile.birthDate === "string" ? profile.birthDate.slice(0, 10) : null;
   const fullBirthName = access.fullNameNumerology &&
     typeof profile.fullBirthName === "string" &&
@@ -354,7 +361,7 @@ export function buildClarityReadingModel(
     ? `Your Free clarity draws on ${freeIdentityParts.join(", ")}. ${lifePath && EXPRESSION_THEMES[lifePath] ? `In numerology, Life Path ${lifePath} symbolizes ${EXPRESSION_THEMES[lifePath].drive}; this is a reflection theme, not a measured personality trait.` : "These are symbolic reflection anchors, not a fixed personality verdict."}`
     : "Start with the pattern you can actually recognize in your life. Keep what fits; discard what does not.";
 
-  const title = interpretationDepth
+  const title = useSavedDepth
     ? firstSupportedText(
         depth.title,
         depth.claritySummary?.title,
@@ -365,19 +372,20 @@ export function buildClarityReadingModel(
 
   // An admitted chart must not silently replace the deeper editorial summary
   // the current entitlement is allowed to show. Free never reads cached Plus prose.
-  const directSavedSummary = interpretationDepth ? firstSupportedText(depth.summary) : undefined;
-  const structuredSavedSummary = interpretationDepth ? sectionText(depth.claritySummary) : undefined;
-  const authoredDepthSummary = directSavedSummary ?? structuredSavedSummary;
+  const directSavedSummary = interpretationDepth ? firstSupportedText(savedDepth.summary) : undefined;
+  const structuredSavedSummary = interpretationDepth ? sectionText(savedDepth.claritySummary) : undefined;
+  const savedSummary = directSavedSummary ?? structuredSavedSummary;
+  const authoredDepthSummary = historical ? undefined : savedSummary;
   // Only the structured layer can attest its own evidence IDs. An unrelated
   // evidence array cannot validate a legacy plain-text summary. A reference
   // means traceability, not scientific proof of the interpretation.
-  const structuredLayer = !directSavedSummary && structuredSavedSummary && depth.claritySummary && typeof depth.claritySummary === "object"
-    ? depth.claritySummary as AnyRecord : null;
+  const structuredLayer = !directSavedSummary && structuredSavedSummary && savedDepth.claritySummary && typeof savedDepth.claritySummary === "object"
+    ? savedDepth.claritySummary as AnyRecord : null;
   const referencedIds = Array.isArray(structuredLayer?.evidenceIds)
     ? [...new Set(structuredLayer.evidenceIds.filter((id: unknown): id is string => typeof id === "string" && id.trim().length > 0))]
     : [];
   const evidenceIdCounts = new Map<string, number>();
-  for (const entry of Array.isArray(depth.evidence) ? depth.evidence : []) {
+  for (const entry of Array.isArray(savedDepth.evidence) ? savedDepth.evidence : []) {
     if (!entry || typeof entry.id !== "string" || !entry.id.trim()) continue;
     evidenceIdCounts.set(entry.id, (evidenceIdCounts.get(entry.id) ?? 0) + 1);
   }
@@ -387,7 +395,7 @@ export function buildClarityReadingModel(
     structuredLayer && ["observed", "derived", "inferred"].includes(structuredLayer.claimKind) &&
     referencedIds.length > 0 && referencedIds.every(id => evidenceIdCounts.get(id) === 1)
   );
-  const summaryGeneratedAt = authoredDepthSummary ? comparableEvidenceInstant(depth.generatedAt) : undefined;
+  const summaryGeneratedAt = savedSummary ? comparableEvidenceInstant(savedDepth.generatedAt) : undefined;
   const profileUpdatedAt = comparableEvidenceInstant(profile.updatedAt);
   // An edit after generation warrants review, not a claim the interpretation
   // is wrong. The absence of a later edit cannot certify source currency.
@@ -396,15 +404,16 @@ export function buildClarityReadingModel(
       ? "updated-after-generation" as const
       : "no-later-update-recorded" as const
     : undefined;
-  const summaryProvenance: ClarityReadingModel["summaryProvenance"] = authoredDepthSummary
+  const summaryProvenance: ClarityReadingModel["summaryProvenance"] = savedSummary
     ? {
         status: provenanceLinked ? "references-linked" : "not-established",
         linkedReferences: provenanceLinked ? referencedIds.length : 0,
         ...(summaryGeneratedAt ? { generatedAt: summaryGeneratedAt } : {}),
         ...(profileUpdateRelation ? { profileUpdateRelation } : {}),
+        ...(inputBinding !== "unbound" ? { inputBinding } : {}),
       }
     : undefined;
-  let summary = interpretationDepth
+  let summary = useSavedDepth
     ? authoredDepthSummary ?? firstSupportedText(profile.biography, archetype.description) ?? freeSummary
     : freeSummary;
 
@@ -723,6 +732,7 @@ export function buildClarityReadingModel(
     title,
     summary,
     ...(summaryProvenance ? { summaryProvenance } : {}),
+    ...(historical && savedSummary ? { historicalSummary: savedSummary } : {}),
     diamondBrief,
     diamondConnections,
     concentrations,
@@ -735,7 +745,7 @@ export function buildClarityReadingModel(
     ),
     ...progressive,
     protectiveFunctionAvailable: protectiveBehavioralSupport && progressive.protectiveFunction !== FALLBACKS.protectiveFunction,
-    groundedAction: interpretationDepth
+    groundedAction: useSavedDepth
       ? firstSupportedText(
           sectionText(depth.groundedAction),
           sectionText(depth.action),
