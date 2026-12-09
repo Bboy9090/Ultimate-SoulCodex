@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - "server/services/vedic-sidereal-candidate.ts"
+      - "server/services/astronomy-engine-compat.ts"
+      - "server/services/ascendant-verification.ts"
+      - "package.json"
+      - "package-lock.json"
       - "tests/vedic-sidereal-candidate.test.ts"
       - "shared/system-registry.ts"
       - ".github/workflows/vedic-candidate-reference.yml"
@@ -16,6 +20,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - name: Check exact candidate
         env:
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
