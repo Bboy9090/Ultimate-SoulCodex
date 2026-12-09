@@ -93,6 +93,7 @@ jobs:
             tests/phone-alerts-native-contract.test.ts \
             tests/privacy-phone-alerts-disclosure.test.ts \
             tests/ultimate-codex-synthesis.test.ts \
+            tests/equal-house-evidence.test.ts \
             tests/ultimate-codex-ui-contract.test.ts \
             tests/diamond-experience-architecture.test.ts \
             tests/product-access-capability-contract.test.ts \
