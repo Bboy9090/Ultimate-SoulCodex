@@ -1,4 +1,4 @@
-import {reconciledEqualHouseCusps,reconciledPlanetHouse,EQUAL_HOUSE_TOLERANCE} from "./equalHouseEvidence";
+import {personalChartCusps,personalPlanetHouse,admittedChartLongitude} from "./personalChartGeometry";
 import {
   calcBirthday,
   calcPersonalYear,
@@ -350,19 +350,15 @@ export function buildUltimateCodexSynthesis(
   const hd = (access.humanDesignCore === false ? {} : (profile?.humanDesignData ?? {})) as AnyRecord;
 
   const risingRecord = reconciledPlacementRecord(astrology,"rising") as AnyRecord | null;
-  const risingEvidence = getSynthesisPlacement(risingRecord);
-  const risingLongitude = risingEvidence?.evidenceState === "verified" ? placementLongitude(risingRecord ?? undefined) : null;
-  const cuspCandidates = reconciledEqualHouseCusps(astrology);
-  const houseCusps = cuspCandidates.length === 12 && risingLongitude !== null && risingEvidence?.sign === cuspCandidates[0].sign && Math.min(Math.abs(risingLongitude-cuspCandidates[0].longitude),360-Math.abs(risingLongitude-cuspCandidates[0].longitude)) <= EQUAL_HOUSE_TOLERANCE ? cuspCandidates : [];
+  const houseCusps = personalChartCusps(astrology);
   const placements: UltimateCodexPlacement[] = [];
   for (const key of PLANETS) {
     const placement = reconciledPlacementRecord(astrology,key) as AnyRecord | undefined;
     const synthesisPlacement = getSynthesisPlacement(placement);
     if (!synthesisPlacement || !validSign(synthesisPlacement.sign)) continue;
     const exactVerified = synthesisPlacement.evidenceState === "verified";
-    const rawLongitude = exactVerified ? placementLongitude(placement) : null;
-    const longitude = rawLongitude !== null && Object.keys(SIGN_META)[Math.floor(rawLongitude/30)] === synthesisPlacement.sign ? rawLongitude : null;
-    const house = reconciledPlanetHouse(houseCusps,longitude,astrology?.planetaryHouses?.[key]);
+    const longitude = exactVerified ? admittedChartLongitude(astrology,key) : null;
+    const house = personalPlanetHouse(astrology,key,houseCusps);
     placements.push({
       key,
       label: PLANET_LABELS[key],
