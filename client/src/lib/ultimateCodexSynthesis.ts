@@ -230,13 +230,6 @@ function placementLongitude(placement: AnyRecord | undefined): number | null {
   );
 }
 
-function placementDegree(placement: AnyRecord | undefined): number | null {
-  const direct = finiteNumber(placement?.degree);
-  if (direct !== null && direct >= 0 && direct < 30) return Math.min(29.99,Math.round(direct * 100) / 100);
-  const longitude = placementLongitude(placement);
-  return longitude === null ? null : Math.min(29.99,Math.round((longitude % 30) * 100) / 100);
-}
-
 function canonicalNumerology(profile: AnyRecord, targetYear:number, includeNameNumerology = true) {
   const birthDate = typeof profile?.birthDate === "string" ? profile.birthDate.slice(0, 10) : null;
   const fullBirthName = includeNameNumerology && typeof profile?.fullBirthName === "string" && profile.fullBirthName.trim()
@@ -382,13 +375,23 @@ export function buildUltimateCodexSynthesis(
   ] as const;
   for (const [key, label, point, house] of pointSpecs) {
     if (!verifiedSupportingPoint(key, point as AnyRecord | undefined)) continue;
+    // A supporting sign is not authority for exact angular precision.
+    // Rising uses the shared verified chart boundary; other governed points
+    // must agree with their own longitude. Derive degree from that longitude,
+    // never from a potentially stale standalone degree field.
+    const candidateLongitude = key === "rising"
+      ? admittedChartLongitude(astrology, "rising")
+      : placementLongitude(point);
+    const longitude = candidateLongitude !== null &&
+      Object.keys(SIGN_META)[Math.floor(candidateLongitude / 30)] === point.sign
+      ? candidateLongitude : null;
     supportingPoints.push({
       key,
       label,
       sign: point.sign,
       house,
-      degree: key==="rising"&&getSynthesisPlacement(point)?.evidenceState!=="verified"?null:placementDegree(point),
-      longitude: key==="rising"&&getSynthesisPlacement(point)?.evidenceState!=="verified"?null:placementLongitude(point),
+      degree: longitude === null ? null : Math.min(29.99, Math.round((longitude % 30) * 100) / 100),
+      longitude,
     });
   }
 
