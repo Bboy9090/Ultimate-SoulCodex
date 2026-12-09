@@ -16,7 +16,7 @@ export function admittedChartLongitude(chart:Chart,key:string):number|null{
 export function personalChartCusps(chart:Chart):EqualHouseCusp[]{
  const rows=reconciledEqualHouseCusps(chart);
  const rising=admittedChartLongitude(chart,"rising");
- if(rows.length!==12||rising===null)return [];
+ if(rows.length!==12||rising===null||SIGNS[Math.floor(rising/30)]!==rows[0].sign)return [];
  const difference=Math.abs(rising-rows[0].longitude);
  return Math.min(difference,360-difference)<=EQUAL_HOUSE_TOLERANCE?rows:[];
 }
