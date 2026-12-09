@@ -68,6 +68,7 @@ export function vimshottariCandidate(utc:string,moonLongitude:number,yearDays:36
 }
 export function calculateVedicCandidate(input:{birthInstantUtc:string;latitude:number;longitude:number;dashaYearDays:360|365.25}){
   const instant=parseUtc(input.birthInstantUtc);
+  if(input.dashaYearDays!==360&&input.dashaYearDays!==365.25)throw new RangeError("Explicit dasha-year convention required");
   if(!Number.isFinite(input.latitude)||Math.abs(input.latitude)>60||!Number.isFinite(input.longitude)||Math.abs(input.longitude)>180)throw new RangeError("Candidate coordinates require latitude within ±60° and valid longitude");
   const meanAyanamsa=meanLahiriCandidate(input.birthInstantUtc);
   const apparentAyanamsa=meanAyanamsa+nutationLongitudeCandidate(instant);
@@ -77,7 +78,7 @@ export function calculateVedicCandidate(input:{birthInstantUtc:string;latitude:n
   };
   const planets=Object.fromEntries(Object.entries({sun:Body.Sun,moon:Body.Moon,mercury:Body.Mercury,venus:Body.Venus,mars:Body.Mars,jupiter:Body.Jupiter,saturn:Body.Saturn}).map(([name,body])=>[name,convert(Ecliptic(GeoVector(body,instant,true)).elon)]));
   const ascendant=convert(calculateAscendantCandidate({inputTimestamp:instant.toISOString(),latitude:input.latitude,longitude:input.longitude}).longitudeDegrees);
-  return {policyId:VEDIC_CANDIDATE_POLICY,qualified:false as const,input:{...input,birthInstantUtc:instant.toISOString()},meanAyanamsa,apparentAyanamsa,planets,ascendant,
+  return {policyId:VEDIC_CANDIDATE_POLICY,qualified:false as const,input:{birthInstantUtc:instant.toISOString(),latitude:input.latitude,longitude:input.longitude,dashaYearDays:input.dashaYearDays},meanAyanamsa,apparentAyanamsa,planets,ascendant,
     dashas:vimshottariCandidate(input.birthInstantUtc,planets.moon.longitude,input.dashaYearDays),
     limitations:["Unqualified candidate; no authoritative synthesis.","Approximate nutation and calibrated mean Lahiri offset; boundary classifications withheld.","Nodes, divisional charts, high latitudes and unknown birth times are not qualified. Dasha dates use the selected nominal year convention, not predictions."]};
 }
