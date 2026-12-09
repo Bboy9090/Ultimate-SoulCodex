@@ -151,6 +151,40 @@ test("saved interpretation provenance never invents freshness or leaks through F
     "do not assign a structured layer's receipts to a different legacy summary");
 });
 
+test("generation timestamps detect later profile edits without claiming freshness", () => {
+  const entitled = { fullNameNumerology: true, humanDesignCore: true, interpretationDepth: true };
+  const free = { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false };
+  const depthInterpretation = {
+    generatedAt: "2026-07-24T12:00:00.000Z",
+    claritySummary: { summary: "Saved symbolic reflection.", claimKind: "derived", evidenceIds: ["source-1"] },
+    evidence: [{ id: "source-1", system: "numerology" }],
+  };
+  const later = buildClarityReadingModel({ updatedAt: "2026-08-01T09:00:00.000Z", depthInterpretation }, entitled);
+  assert.deepEqual(later.summaryProvenance, {
+    status: "references-linked", linkedReferences: 1,
+    generatedAt: "2026-07-24T12:00:00.000Z", profileUpdateRelation: "updated-after-generation",
+  });
+  const same = buildClarityReadingModel({ updatedAt: "2026-07-24T12:00:00Z", depthInterpretation }, entitled);
+  assert.equal(same.summaryProvenance?.profileUpdateRelation, "no-later-update-recorded");
+  const missingUpdate = buildClarityReadingModel({ depthInterpretation }, entitled);
+  assert.equal(missingUpdate.summaryProvenance?.profileUpdateRelation, undefined);
+  assert.equal(missingUpdate.summaryProvenance?.generatedAt, "2026-07-24T12:00:00.000Z");
+  const invalidGenerated = buildClarityReadingModel({
+    updatedAt: "2026-08-01T09:00:00Z",
+    depthInterpretation: { ...depthInterpretation, generatedAt: "2026-07-24" },
+  }, entitled);
+  assert.equal(invalidGenerated.summaryProvenance?.generatedAt, undefined, "date-only text is not a comparable instant");
+  assert.equal(invalidGenerated.summaryProvenance?.profileUpdateRelation, undefined);
+  const untrustedTimestamp = buildClarityReadingModel({
+    updatedAt: "yesterday",
+    depthInterpretation,
+  }, entitled);
+  assert.equal(untrustedTimestamp.summaryProvenance?.profileUpdateRelation, undefined);
+  assert.equal(buildClarityReadingModel({
+    updatedAt: "2026-08-01T09:00:00Z", depthInterpretation,
+  }, free).summaryProvenance, undefined, "Free must not expose paid narrative metadata");
+});
+
 test("distinct Life Paths yield different Free reflections without manufacturing birth-chart evidence", () => {
   const nine = buildClarityReadingModel({ birthDate: "1990-09-17" }, { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false });
   const one = buildClarityReadingModel({ birthDate: "1990-09-18" }, { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false });
