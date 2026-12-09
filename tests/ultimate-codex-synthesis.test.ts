@@ -31,7 +31,7 @@ function profile(moonSign = "Virgo") {
   const planetaryHouses: Record<string, number> = {};
   Object.keys(signs).forEach((key, index) => {
     const sign = signs[key];
-    planets[key] = { verificationStatus: "verified", sign, evidence: placementEvidence, internalCandidate: { longitude: key === "sun" ? 151 : key === "mars" ? 239 : signStart[sign] + 3 + index } };
+    planets[key] = { verificationStatus: "verified", sign, evidence: placementEvidence, internalCandidate: { longitude: key === "sun" ? 151 : key === "mars" ? 239 : key === "pluto" ? 224 : signStart[sign] + 3 + index } };
     // Synthetic geometry fixture: cusp one is 222°, and every house is computed from that origin.
     planetaryHouses[key] = Math.floor(((planets[key].internalCandidate.longitude - 222 + 360) % 360) / 30) + 1;
   });
@@ -434,6 +434,7 @@ test("technical synthesis rejects invalid cusp sets and conflicting house assign
   (c:any)=>{c.houses[3].evidenceArtifactId="other-receipt";},
   (c:any)=>{c.houseSystem="whole-sign";},
   (c:any)=>{delete c.houses[4];},
+  (c:any)=>{c.rising.internalCandidate.longitude=223;},
  ]){
   const input=profile();corrupt(input.verifiedAstrologyData);
   const result=buildUltimateCodexSynthesis(input);
