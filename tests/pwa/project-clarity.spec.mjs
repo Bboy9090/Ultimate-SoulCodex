@@ -146,6 +146,8 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
   await expect(readings).toContainText("Sun in Virgo · House 11");
   await expect(readings).toContainText("Moon in Virgo · House 11");
   await expect(readings).toContainText("Mercury in Virgo · House 11");
+  await expect(readings.getByTestId("chart-house-count")).toHaveText("3");
+  await expect(readings.getByTestId("chart-sign-only-count")).toHaveText("0");
   await expect(readings).toContainText("friendships, groups, collective projects");
   const planetFocus = readings.getByTestId("planetary-reading-focus");
   await expect(planetFocus.getByRole("button", {name:/Sun in Virgo/})).toHaveAttribute("aria-pressed", "true");
@@ -442,6 +444,8 @@ test("personal Atlas opens supported placement meaning and remains usable on pho
   await page.goto("/systems/atlas", {waitUntil:"domcontentloaded"});
   const atlas=page.getByTestId("personal-atlas-overview");
   await expect(atlas).toBeVisible();
+  await expect(atlas.getByTestId("chart-house-count")).toHaveText("3");
+  await expect(atlas.getByTestId("chart-sign-only-count")).toHaveText("0");
   await atlas.getByTestId("atlas-select-mercury").focus();
   await page.keyboard.press("Enter");
   const reading=atlas.getByTestId("atlas-placement-reading");
