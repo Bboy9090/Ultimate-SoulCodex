@@ -1,3 +1,6 @@
+import ChartCoverageSummary from "./ChartCoverageSummary";
+import SynthesisReflectionInspector from "./SynthesisReflectionInspector";
+import PersonalPlanetObservatory from "./PersonalPlanetObservatory";
 import {SoulJourneyNavigator} from "./SoulJourneyNavigator";
 import {AstralSeal,EvidenceConstellation,SoulSignature} from "./SoulAtlasInstruments";
 import PlanetaryDepthPanel from "./PlanetaryDepthPanel";
@@ -174,6 +177,8 @@ export default function ClarityReadingExperience({ profileId, profileName, model
   const deeperInterpretationUnlocked = tierAllowsCapability(tier, "interpretation_depth");
   const [depth, setDepth] = useState<ReadingDepth>("standard");
   const [systemsOpen, setSystemsOpen] = useState(false);
+  const [selectedPlanetKey, setSelectedPlanetKey] = useState<string | null>(null);
+  const focusedPlanet = model.planetaryReadings?.find(reading => reading.key === selectedPlanetKey) ?? model.planetaryReadings?.[0];
   const systemsId = useId();
   const effectiveDepth: ReadingDepth = depth === "deep" && !deeperInterpretationUnlocked ? "standard" : depth;
   const [fits, setFits] = useState<FitMap>(() => {
@@ -263,22 +268,44 @@ export default function ClarityReadingExperience({ profileId, profileName, model
               </section>
             ))}
           </div>
-          {Boolean(model.diamondConnections?.length) && <section aria-label="Sources behind your reflection" className="rounded-xl border border-[var(--sc-line)] p-4">
-            <h3 className="font-semibold">Sources behind your reflection</h3>
-            <p className="mt-2 text-sm text-[var(--sc-stone)]">These connections are editorial interpretations of admitted results, not independent proof of behavior.</p>
-            <ul className="mt-3 space-y-3">{model.diamondConnections?.map(connection => <li key={connection.kind + connection.signalIds.join(":")}><p className="text-sm font-semibold">{connection.kind}</p><p className="text-sm">{connection.signalIds.map(id => model.signals.find(row => row.id === id)).filter(Boolean).map(row => `${row!.label}: ${row!.value}`).join(" · ")}</p><p className="mt-1 text-sm leading-6">{connection.reflection}</p></li>)}</ul>
-          </section>}
+          <SynthesisReflectionInspector connections={model.diamondConnections??[]} signals={model.signals}/>
           <Link href={getProfilePath(profileId)} className="sc-button-secondary inline-flex min-h-11">Open this profile's full charts and evidence</Link>
         {Boolean(model.planetaryReadings?.length) && <section className="mt-4 grid gap-4 sm:grid-cols-2" aria-label="Your planetary placement readings">
         <p className="sm:col-span-2 text-sm leading-6 text-[var(--sc-stone)]">Read shared sign and house themes together, then explore how each planet expresses a different function. These are symbolic reflections, not measured personality traits.</p>
+        <div className="sm:col-span-2"><ChartCoverageSummary rows={model.planetaryReadings??[]}/></div>
+        {focusedPlanet && <div className="sm:col-span-2 rounded-2xl border border-[var(--sc-line-gold)] bg-[linear-gradient(135deg,rgba(34,48,66,.95),rgba(26,24,41,.96))] p-4 sm:p-6" data-testid="planetary-reading-focus">
+          <p className="sc-eyebrow mb-3">Explore an admitted placement</p>
+          <PersonalPlanetObservatory readings={model.planetaryReadings ?? []} selected={focusedPlanet.key} onSelect={setSelectedPlanetKey}/>
+          <div aria-live="polite" aria-atomic="true" data-testid="planetary-focus-result">
+            <p className="text-xs font-semibold text-[var(--sc-gold-bright)]">{focusedPlanet.evidence}</p>
+            <h3 className="mt-2 font-serif text-2xl text-[var(--sc-ivory)]">{focusedPlanet.title}</h3>
+            {!focusedPlanet.house&&<p className="mt-2 text-sm text-[var(--sc-stone)]">House unresolved. This reflection uses the admitted sign only.</p>}
+            <p className="mt-3 text-sm leading-7 text-[var(--sc-ivory-soft)]">{focusedPlanet.meaning}</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <section className="rounded-xl border border-[rgba(114,216,197,.3)] bg-[rgba(114,216,197,.06)] p-4"><h4 className="mb-2 text-sm font-semibold text-[#c9f2e6]">Possible strength</h4><p className="text-sm leading-6 text-[var(--sc-ivory-soft)]">{focusedPlanet.gift}</p></section>
+              <section className="rounded-xl border border-[rgba(217,182,111,.3)] bg-[rgba(217,182,111,.06)] p-4"><h4 className="mb-2 text-sm font-semibold text-[var(--sc-gold-bright)]">Potential tension</h4><p className="text-sm leading-6 text-[var(--sc-ivory-soft)]">{focusedPlanet.tension}</p></section>
+            </div>
+            <p className="mt-4 border-l-2 border-[var(--sc-gold)] pl-4 text-sm leading-7 text-[var(--sc-ivory)]"><strong>One thing to try: </strong>{focusedPlanet.action}</p>
+          </div>
+          {deeperInterpretationUnlocked && focusedPlanet.depth && <PlanetaryDepthPanel key={focusedPlanet.key} depth={focusedPlanet.depth} />}
+        </div>}
         {model.concentrations?.map(group => <article key={group.label} className="sc-panel p-4"><h2 className="font-semibold">{group.label}</h2><p className="mt-2 text-sm leading-6">{group.explanation}</p></article>)}
+        <details className="sm:col-span-2 rounded-2xl border border-[var(--sc-line)] bg-white/[0.025] p-4 sm:p-5" data-testid="planetary-full-library">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg font-semibold text-[var(--sc-ivory)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sc-gold)]">
+            Explore all detailed planetary cards
+            <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0 text-[var(--sc-gold)]" />
+          </summary>
+          <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]">Open the full placement library when you want to compare every supported planet. Your focused reading above stays available without scrolling through duplicate interpretations.</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
         {model.planetaryReadings?.map((reading) => <article key={reading.key} className="sc-panel p-5">
           <p className="sc-eyebrow">{reading.evidence}</p><h2 className="mt-3 font-serif text-2xl">{reading.title}</h2>
           <p className="mt-3 text-sm leading-7 text-[var(--sc-ivory-soft)]">{reading.meaning}</p>
           <p className="mt-3 text-sm leading-7">{reading.gift}</p><p className="mt-3 text-sm leading-7">{reading.tension}</p>
           <h3 className="mt-4 font-semibold">One placement-specific practice</h3><p className="mt-2 text-sm leading-7">{reading.action}</p>
-          {reading.depth && <PlanetaryDepthPanel depth={reading.depth} />}
+          {deeperInterpretationUnlocked && reading.depth && <PlanetaryDepthPanel depth={reading.depth} />}
         </article>)}
+          </div>
+        </details>
       </section>}
 
       {Boolean(model.planetaryReadings?.length) && !model.planetaryReadings?.some((reading) => reading.depth) && <PlanetaryDepthPanel />}
@@ -312,6 +339,29 @@ export default function ClarityReadingExperience({ profileId, profileName, model
           </div>
         ) : null}
       </section>
+
+      {deeperInterpretationUnlocked && effectiveDepth === "deep" && model.summaryProvenance && (
+        <section className="mb-6 rounded-2xl border border-[var(--sc-line-gold)] bg-[linear-gradient(145deg,rgba(237,229,215,.08),rgba(34,29,47,.8))] p-5 sm:p-7" aria-label="Saved deeper interpretation" data-testid="diamond-saved-depth-summary">
+          <p className="sc-eyebrow mb-3">Soul Codex+ · Saved interpretation</p>
+          <h2 className="font-serif text-2xl text-[var(--sc-ivory)] sm:text-3xl">Your deeper reading</h2>
+          <p className="mt-3 text-base leading-8 text-[var(--sc-ivory-soft)]">{model.summary}</p>
+          <p className="mt-4 border-t border-[var(--sc-line)] pt-3 text-sm leading-6 text-[var(--sc-stone)]" data-testid="diamond-summary-provenance">
+            {model.summaryProvenance.status === "references-linked"
+              ? `Source trail: ${model.summaryProvenance.linkedReferences} saved evidence reference(s) matched. This supports traceability, not proof of a behavioral claim or that the sources are still current.`
+              : "Source trail: a matching evidence record for this saved interpretation is not established. Treat it as a reflection, not a verified personal finding."}
+          </p>
+          <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]" data-testid="diamond-summary-currency">
+            {model.summaryProvenance.generatedAt
+              ? `Narrative generated (UTC): ${model.summaryProvenance.generatedAt}. `
+              : "Narrative generation time is not established. "}
+            {model.summaryProvenance.profileUpdateRelation === "updated-after-generation"
+              ? "The saved profile was updated after this narrative was generated. Review its source inputs before relying on the interpretation."
+              : model.summaryProvenance.profileUpdateRelation === "no-later-update-recorded"
+                ? "No later profile update is recorded. This does not establish that the original source inputs or interpretation remain current."
+                : "A comparable profile-update timestamp is unavailable. Source-input currency cannot be established."}
+          </p>
+        </section>
+      )}
 
       <section aria-label="Human-depth reading chapters" className="mb-6 grid gap-5">
         {model.protectiveFunctionAvailable === false && (

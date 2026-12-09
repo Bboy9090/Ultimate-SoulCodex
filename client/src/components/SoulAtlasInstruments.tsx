@@ -1,4 +1,8 @@
-import React,{useId,useState} from "react";
+import React,{useId,useState,useMemo} from "react";
+import SoulCrystalWebGLCanvas,{type CrystalRenderStatus} from "./SoulCrystalWebGLCanvas";
+import type {CrystalMaterial} from "../lib/soulCrystalWebGL";
+import OmniverseField from "./OmniverseField";
+import {buildSoulCrystal,CRYSTAL_VIEWS,type CrystalView} from "../lib/soulCrystalGeometry";
 import {ShieldCheck,Orbit,ChevronLeft,ChevronRight} from "lucide-react";
 import type {ClaritySignal} from "../lib/clarityReadingModel";
 
@@ -31,7 +35,8 @@ export function EvidenceConstellation({signals}:{signals:readonly ClaritySignal[
   return <section className="sca-instrument" aria-label="Interactive evidence constellation">
     <div className="sca-instrument-top"><p className="sca-eyebrow"><ShieldCheck size={16} aria-hidden="true"/> Evidence atlas</p><span>{signals.length} source signals</span></div>
     <div className="sca-instrument-grid">
-      <div className="sca-wheel-box">
+      <div className="sca-wheel-box sco-stage">
+        <OmniverseField palette="evidence" pulseKey={focused.id}/>
         <svg viewBox="0 0 300 300" aria-hidden="true" focusable="false" className="sca-wheel">
           <circle cx="150" cy="150" r="131" fill="none" stroke="#775d98" strokeWidth=".6"/>
           <circle cx="150" cy="150" r="102" fill="none" stroke="#e8cb91" strokeOpacity=".35" strokeDasharray="2 6"/>
@@ -58,11 +63,12 @@ const monthNames=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","N
 export function CalendarCycleInstrument({year,personalYear,currentMonth,months}:{year:number;personalYear:number;currentMonth:number;months:readonly CycleMonth[]}){
   const [chosen,setChosen]=useState(currentMonth);
   const active=months.find(m=>m.month===chosen)??months.find(m=>m.month===currentMonth);
-  if(!active||months.length!==12||months.some((m,i)=>m.month!==i+1||!Number.isInteger(m.value)||m.value<1||m.value>9))return null;
+  if(!active||months.length!==12||months.some((m,i)=>m.month!==i+1||!Number.isInteger(m.value)||![1,2,3,4,5,6,7,8,9,11,22,33].includes(m.value)))return null;
   return <section className="sca-instrument sca-cycle" aria-label="Explore calendar numerology cycle">
     <div className="sca-instrument-top"><p className="sca-eyebrow"><Orbit size={17} aria-hidden="true"/> Cycle instrument</p><span>{year} · Personal Year {personalYear}</span></div>
     <div className="sca-instrument-grid">
-      <div className="sca-wheel-box">
+      <div className="sca-wheel-box sco-stage">
+        <OmniverseField palette="cycle" pulseKey={String(active.month)}/>
         <svg viewBox="0 0 300 300" className="sca-wheel" aria-hidden="true" focusable="false">
           <circle cx="150" cy="150" r="126" fill="none" stroke="#96784e" strokeWidth=".8"/>
           <circle cx="150" cy="150" r="94" fill="none" stroke="#b897de" strokeOpacity=".4" strokeDasharray="2 5"/>
@@ -102,26 +108,47 @@ export function SoulSignature({signals}:{signals:readonly ClaritySignal[]}){
  const [selected,setSelected]=useState<SignatureSlot["id"]>("sun");
  const focus=facets.find(f=>f.id===selected)??facets[0];
  const illuminated=facets.filter(f=>f.signal).length;
- const shapes=["180 51 244 107 180 171 116 107","244 107 264 230 180 171","264 230 180 307 180 171","180 307 96 230 116 107 180 171"];
+ const [view,setView]=useState<CrystalView>("front");
+ const categories=facets.map(f=>!f.signal?null:f.signIndex??[1,2,3,4,5,6,7,8,9,11,22,33].indexOf(Number(f.signal.value)));
+ const mesh=buildSoulCrystal(categories,view);
+ const [renderer,setRenderer]=useState<"svg"|"webgl">("svg");
+ const [renderStatus,setRenderStatus]=useState<CrystalRenderStatus>("idle");
+ const [retry,setRetry]=useState(0);
+ const gpuKey=JSON.stringify(categories);
+ const materialKey=JSON.stringify(facets.map(f=>({color:f.color,confidence:f.signal?.confidence??"unavailable"})));
+ const gpuCategories=useMemo(()=>JSON.parse(gpuKey) as (number|null)[],[gpuKey]);
+ const gpuMaterials=useMemo(()=>JSON.parse(materialKey) as CrystalMaterial[],[materialKey]);
+ const gpuReady=renderer==="webgl"&&renderStatus==="ready";
+ const chooseRenderer=(next:"svg"|"webgl")=>{setRenderStatus("idle");setRenderer(next);setRetry(n=>n+1);};
  const anchors=[{x:180,y:23},{x:326,y:176},{x:180,y:335},{x:34,y:176}];
  return <section className="scs-signature" aria-label="Personal Soul Signature" data-testid="soul-signature">
   <header className="scs-heading"><div><p className="sca-eyebrow">Identity instrument</p><h2>Your Soul Signature</h2></div><span>{illuminated} of 4 core inputs available</span></header>
   <div className="scs-grid">
-   <div className="scs-art">
-    <svg viewBox="0 0 360 360" role="img" aria-label="Four-facet crystal: a symbolic illustration of available core profile inputs">
+   <div className="scs-art sco-stage">
+    <OmniverseField palette="identity" pulseKey={focus.id+":"+view}/>
+    <svg viewBox="0 0 360 360" role="img" aria-label="Projected faceted crystal: symbolic illustration of available core profile inputs">
      <defs><radialGradient id={id("halo")}><stop stopColor="#b2a5e8" stopOpacity=".3"/><stop offset="1" stopColor="#101624" stopOpacity="0"/></radialGradient>{facets.map(f=><linearGradient key={f.id} id={id(f.id)} x1="0" y1="0" x2="1" y2="1"><stop stopColor={f.color} stopOpacity={f.signal?.confidence==="stable"?.48:.86}/><stop offset=".58" stopColor={f.color} stopOpacity=".25"/><stop offset="1" stopColor="#111928" stopOpacity=".95"/></linearGradient>)}</defs>
      <circle cx="180" cy="180" r="179" fill={"url(#"+id("halo")+")"}/>
+     <g className="sco-crystal-crown" fill="none" stroke="#d8bf91" strokeOpacity=".52"><path d="M180 36 285 96 285 248 180 324 75 248 75 96Z"/><path d="M180 36 180 324 M75 96 285 248 M285 96 75 248" strokeWidth=".5" strokeDasharray="2 5"/></g>
      {[151,132,101].map(radius=><circle key={radius} cx="180" cy="180" r={radius} fill="none" stroke="#c2a77a" strokeOpacity=".55" strokeWidth=".7"/>)}
      {Array.from({length:48},(_,i)=>{const a=i*Math.PI/24,from=i%4===0?146:151;return <line key={i} x1={180+Math.cos(a)*from} y1={180+Math.sin(a)*from} x2={180+Math.cos(a)*159} y2={180+Math.sin(a)*159} stroke="#d9bd86" opacity={i%4===0?.85:.25}/>})}
      <g className="scs-orbits" fill="none" stroke="#a7b5d3" strokeOpacity=".4" strokeWidth=".8">{[-32,32,90].map(a=><ellipse key={a} cx="180" cy="180" rx="148" ry="53" transform={"rotate("+a+" 180 180)"}/>)}</g>
-     {facets.map((f,i)=><g key={f.id} data-testid={"signature-facet-"+f.id} data-value={f.signal?.value??"unavailable"}><polygon points={shapes[i]} fill={"url(#"+id(f.id)+")"} stroke={f.id===focus.id?"#ffebc2":f.color} strokeWidth={f.id===focus.id?2:1} strokeDasharray={f.signal?.confidence==="stable"?"4 3":undefined}/><path d={"M180 171 L"+anchors[i].x+" "+anchors[i].y} fill="none" stroke={f.color} strokeOpacity={f.signal?.confidence==="stable"?.45:.65} strokeDasharray="2 5"/><circle cx={anchors[i].x} cy={anchors[i].y} r="19" fill="#101a2a" stroke={f.color}/><text x={anchors[i].x} y={anchors[i].y+6} fill={f.color} textAnchor="middle" fontSize="18">{f.glyph}</text></g>)}
-     <path d="M180 136 208 171 180 206 152 171Z" fill="#1d243c" fillOpacity=".6" stroke="#dcc292" strokeWidth=".8"/><circle cx="180" cy="171" r="4" fill={illuminated?"#fff0c9":"#657082"}/>
+     <g data-testid="soul-crystal-mesh" data-view={view} className="sco-crystal-mesh" style={{visibility:gpuReady?"hidden":"visible"}}>
+      {mesh.map(face=>{const f=facets[face.slot];return <polygon key={face.key} points={face.points} fill={f.signal?"url(#"+id(f.id)+")":f.color} fillOpacity={f.signal?(f.signal.confidence==="stable"?.48:.83)*[.56,.83,1][face.shade]:.17} stroke={f.id===focus.id?"#ffebc2":f.color} strokeOpacity={f.signal?.confidence==="stable"?.6:.84} strokeWidth={f.id===focus.id?1.35:.65} strokeDasharray={f.signal?.confidence==="stable"?"3 3":undefined} data-facet={f.id} data-cut-state={f.signal?"admitted":"unavailable"}/>})}
+     </g>
+     {facets.map((f,i)=><g key={f.id} data-testid={"signature-facet-"+f.id} data-value={f.signal?.value??"unavailable"}>
+       <path d={"M180 180 L"+anchors[i].x+" "+anchors[i].y} fill="none" stroke={f.color} strokeOpacity=".45" strokeDasharray="2 5"/>
+       <circle cx={anchors[i].x} cy={anchors[i].y} r="19" fill="#101a2a" stroke={f.id===focus.id?"#ffebc2":f.color} strokeWidth={f.id===focus.id?2:1}/>
+       <text x={anchors[i].x} y={anchors[i].y+6} fill={f.color} textAnchor="middle" fontSize="18">{f.glyph}</text>
+     </g>)}
+     <circle cx="180" cy="180" r="3" fill={illuminated?"#fff0c9":"#657082"}/>
     </svg>
+    {renderer==="webgl"&&<SoulCrystalWebGLCanvas key={retry} categories={gpuCategories} materials={gpuMaterials} view={view} focus={facets.indexOf(focus)} visible={gpuReady} onStatus={setRenderStatus}/>}
    </div>
-   <div className="scs-controls"><div role="group" aria-label="Inspect signature facet" className="scs-facets">{facets.map(f=><button key={f.id} type="button" aria-pressed={f.id===focus.id} onClick={()=>setSelected(f.id)}><span className="scs-glyph" aria-hidden="true" style={{color:f.color}}>{f.glyph}</span><span><small>{f.label}</small><strong>{f.signal?.value??"Unavailable"}</strong></span></button>)}</div>
+   <div className="scs-controls"><div className="sco-view-toggle" role="group" aria-label="Crystal rendering mode"><button type="button" aria-pressed={renderer==="svg"} onClick={()=>chooseRenderer("svg")}>SVG artwork</button><button type="button" aria-pressed={renderer==="webgl"} onClick={()=>chooseRenderer("webgl")}>WebGL preview</button></div><p className="sca-footnote" role="status" data-testid="crystal-render-status">{renderer==="svg"?"SVG artwork active":gpuReady?"WebGL preview active (device acceleration not measured)":renderStatus==="lost"?"WebGL context lost; SVG artwork restored":renderStatus==="unavailable"?"WebGL unavailable; SVG artwork restored":"Preparing WebGL preview…"}</p><div className="sco-view-toggle sco-crystal-views" role="group" aria-label="Crystal viewing angle">{CRYSTAL_VIEWS.map(v=><button type="button" key={v} aria-pressed={view===v} onClick={()=>setView(v)}>{v==="front"?"Front":v==="quarter"?"Quarter":"Reverse"}</button>)}</div><div role="group" aria-label="Inspect signature facet" className="scs-facets">{facets.map(f=><button key={f.id} type="button" aria-pressed={f.id===focus.id} onClick={()=>setSelected(f.id)}><span className="scs-glyph" aria-hidden="true" style={{color:f.color}}>{f.glyph}</span><span><small>{f.label}</small><strong>{f.signal?.value??"Unavailable"}</strong></span></button>)}</div>
    <div className="scs-inspection" aria-live="polite"><p className="sca-eyebrow">{focus.label} · {focus.signal?.confidence??"unavailable"}</p><h3>{focus.signal?.value??"Not established"}</h3>{focus.signal?<dl><dt>Source</dt><dd>{focus.signal.source}</dd><dt>Calculation</dt><dd>{focus.signal.calculationCertainty}</dd><dt>Evidence</dt><dd>{focus.signal.evidenceStatus}</dd></dl>:<p>No admitted core result for this facet. It remains unlit rather than guessed.</p>}</div>
    </div>
   </div>
-  <p className="sca-footnote">A visual encoding of available core results, not a unique identifier, measured personality, compatibility score or natal chart. Matching inputs can produce matching art. No extra personal information is used.</p>
+  <p className="sca-footnote">A visual encoding of available core results, not a unique identifier, measured personality, compatibility score or natal chart. Matching inputs can produce matching art. Camera views expose different sides of the same decorative mesh. No extra personal information is used.</p>
  </section>;
 }

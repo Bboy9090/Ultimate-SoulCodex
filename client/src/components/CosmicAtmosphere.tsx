@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import {useLocation} from "wouter";
+import {realmForPath} from "../lib/omniverseRealms";
 import { applyCosmicMotion, COSMIC_MOTION_EVENT, readCosmicMotion } from "@/lib/cosmicMotionPreference";
 
 /**
@@ -9,6 +11,8 @@ import { applyCosmicMotion, COSMIC_MOTION_EVENT, readCosmicMotion } from "@/lib/
  */
 export default function CosmicAtmosphere() {
   const root = useRef<HTMLDivElement>(null);
+  const [pathname]=useLocation();
+  const realm=realmForPath(pathname);
   useEffect(() => {
     const node = root.current;
     if (!node || typeof window === "undefined") return;
@@ -64,12 +68,12 @@ export default function CosmicAtmosphere() {
   }, []);
 
   return (
-    <div ref={root} className="sc-cosmic-atmosphere" aria-hidden="true" data-testid="cosmic-atmosphere">
+    <div ref={root} className="sc-cosmic-atmosphere" aria-hidden="true" data-testid="cosmic-atmosphere" data-realm={realm}>
       <div className="sc-cosmic-nebula sc-cosmic-nebula--far" />
       <div className="sc-cosmic-nebula sc-cosmic-nebula--near" />
       <div className="sc-cosmic-stars sc-cosmic-stars--far" />
       <div className="sc-cosmic-stars sc-cosmic-stars--near" />
-      <div className="sc-cosmic-horizon" />
+      <div className="sc-cosmic-horizon" key={realm} />
     </div>
   );
 }

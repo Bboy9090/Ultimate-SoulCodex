@@ -18,6 +18,9 @@ on:
 permissions:
   contents: read
 
+env:
+  CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
 concurrency:
   group: browser-experience-smoke-${{ github.ref }}
   cancel-in-progress: true
@@ -29,6 +32,12 @@ jobs:
     steps:
       - name: Checkout exact candidate
         uses: actions/checkout@v5
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+
+      - name: Prove exact candidate
+        run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
 
       - name: Setup Node 22
         uses: actions/setup-node@v7
@@ -66,12 +75,18 @@ jobs:
           SOUL_CODEX_SMOKE_BASE_URL: http://127.0.0.1:4173
         run: node tests/browser-experience-smoke.mjs
 
-      - name: Upload browser evidence
+      - name: Record successful browser smoke
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          printf '%s\n' "$CANDIDATE_SHA" > artifacts/browser-smoke-candidate-sha.txt
+
+      - name: Upload browser evidence (including failure diagnostics)
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: browser-experience-smoke-${{ github.sha }}
+          name: browser-experience-smoke-${{ env.CANDIDATE_SHA }}
           path: |
+            artifacts/browser-smoke-candidate-sha.txt
             artifacts/soulcodex-browser-experience-smoke.json
             artifacts/soulcodex-people-compare.png
           if-no-files-found: warn

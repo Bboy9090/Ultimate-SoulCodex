@@ -18,6 +18,7 @@ import {
   circleSharedPlacements,
   circleViewerPlacements,
   disclosedChips,
+  friendProjectionsAgree,
   needsVerification,
   soulCircleApi,
   toggleField,
@@ -46,7 +47,7 @@ export default function SoulCircleFriendPage() {
 
 function SoulCircleFriendAccountView({ id }: { id: string }) {
   const [, navigate] = useLocation();
-  const { profile } = useActiveProfile();
+  const { profile, isHydrated } = useActiveProfile();
   const { tier } = useProductAccess();
   const deeperUnlocked = tierAllowsCapability(tier, "interpretation_depth");
 
@@ -70,8 +71,19 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
   const [needsVerify, setNeedsVerify] = useState(false);
 
   const requestVersion = useRef(0);
+  const refreshTimer = useRef<number | undefined>(undefined);
+  const [expired, setExpired] = useState(false);
+  const discard = useCallback(() => {
+    ++requestVersion.current;
+    window.clearTimeout(refreshTimer.current);
+    setFriend(null); setFriends([]); setSaved(null); setExpired(true);
+  }, []);
   const load = useCallback(async () => {
     const version = ++requestVersion.current;
+    window.clearTimeout(refreshTimer.current);
+    if (document.visibilityState !== "visible") { discard(); return; }
+    setExpired(false);
+    refreshTimer.current = window.setTimeout(discard, 60_000);
     setFriend(null);
     setFriends([]);
     setSaved(null);
@@ -81,6 +93,11 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
       const [loaded, rows] = await Promise.all([soulCircleApi.getFriend(id), soulCircleApi.listFriends()]);
       if (version !== requestVersion.current) return;
       if (!Array.isArray(rows) || loaded?.id !== id || !rows.some(row => row.id === id)) { setMissing(true); return; }
+      const currentRows = rows.filter(row => row.id === id);
+      if (currentRows.length !== 1 || !friendProjectionsAgree(currentRows[0], loaded)) {
+        setError("Sharing changed while this connection was loading. Refresh shared results to check the current permissions.");
+        return;
+      }
       setFriends(rows);
       setFriend(loaded);
       setFields(loaded.iShare?.fields ?? []);
@@ -97,17 +114,22 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
       if (failure instanceof SoulCircleError && (failure.status === 404 || failure.code === "soul_circle_not_found")) setMissing(true);
       else setError(failure instanceof SoulCircleError ? failure.message : "This friend could not be loaded.");
     }
-  }, [id]);
+  }, [id, discard]);
 
-  useEffect(() => { void load(); return () => { requestVersion.current++; }; }, [load]);
+  useEffect(() => {
+    const visibility = () => { if (document.visibilityState !== "visible") discard(); else void load(); };
+    void load();
+    document.addEventListener("visibilitychange", visibility);
+    return () => { requestVersion.current++; window.clearTimeout(refreshTimer.current); document.removeEventListener("visibilitychange", visibility); };
+  }, [load, discard]);
 
   // Comparison happens here, on this device, against this person's own saved chart.
   const comparison = useMemo(() => {
     const theirs = circleSharedPlacements(friend?.theirChartStatus === "shared" ? friend.theirChart : null);
-    const mine = circleViewerPlacements((profile as any)?.verifiedAstrologyData ?? profile?.astrologyData);
+    const mine = isHydrated ? circleViewerPlacements((profile as any)?.verifiedAstrologyData ?? profile?.astrologyData) : [];
     const result = compareFriendCharts(mine, theirs);
     return { result: result.friendshipMatches.length ? result : null, theirs: theirs.length, mine: mine.length };
-  }, [friend?.theirChart, friend?.theirChartStatus, profile]);
+  }, [friend?.theirChart, friend?.theirChartStatus, profile, isHydrated]);
 
   async function saveSharing() {
     setError(""); setNeedsVerify(false); setSaved(null);
@@ -165,7 +187,7 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
         </nav>}
         <header className="sca-stage my-4 border border-[var(--sc-line-gold)] p-6 sm:p-9"><AstralSeal kind="connection"/>
           <p className="sc-eyebrow">You &amp; your friend</p>
-          <h1 className="mt-3 font-serif text-[clamp(2rem,6vw,3.5rem)] leading-[1.02] text-[var(--sc-ivory)]" data-testid="circle-friend-name">{friend?.displayName ?? "Loading…"}</h1>
+          <h1 className="mt-3 font-serif text-[clamp(2rem,6vw,3.5rem)] leading-[1.02] text-[var(--sc-ivory)]" data-testid="circle-friend-name">{friend?.displayName ?? (expired ? "Shared view expired" : "Loading…")}</h1>
         </header>
 
         {error ? (
@@ -174,27 +196,28 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
           </p>
         ) : null}
 
+        {expired && <p role="status" className="mb-3 text-sm text-[var(--sc-stone)]">Shared results are hidden until refreshed. Unsaved sharing selections may need to be re-entered.</p>}
         <button type="button" onClick={() => void load()} className="sc-button-secondary mb-4" disabled={saving}>Refresh shared results</button>
         {friend ? (
           <div className="grid gap-5 lg:grid-cols-2">
             <section className="sc-panel p-5 lg:col-span-2" aria-labelledby="circle-compare-title" data-testid="circle-compare">
-              <p className="sc-eyebrow">Compared on your device</p>
+              <p className="sc-eyebrow">Combo &amp; Contrast · Compared on your device</p>
               <h2 id="circle-compare-title" className="mt-2 font-serif text-2xl text-[var(--sc-ivory)]">You &amp; {friend.displayName}</h2>
               <fieldset className="mt-4 min-w-0" data-testid="circle-relationship-mode"><legend className="text-sm font-semibold text-[var(--sc-ivory)]">Choose a relationship perspective</legend>
                 <div className="mt-2 flex flex-wrap gap-2">{CIRCLE_RELATIONSHIP_MODES.map(value=><label key={value} className="scr-mode inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-[var(--sc-line)] px-3 py-2 text-sm"><input type="radio" name="circle-relationship-perspective" value={value} checked={mode===value} onChange={()=>setMode(value)} className="accent-[var(--sc-gold)]" />{value==="friendship"?"Friendship":value==="romantic"?"Romantic":"Family"}</label>)}</div>
                 <p className="mt-2 text-xs text-[var(--sc-stone)]">This changes only your private reflection, not the relationship status, shared information or access permissions.</p>
               </fieldset>
-              {comparison.result ? (
+              {!isHydrated ? <p role="status" className="mt-3 text-sm">Loading your saved profile…</p> : comparison.result ? (
                 <>
-                  {story&&<div className="mt-4 space-y-4" data-testid="circle-relationship-story">
-                    <div><h3 className="font-semibold text-[var(--sc-ivory)]">How you might click</h3><p className="mt-1 text-base leading-7 text-[var(--sc-ivory-soft)]">{story.connection}</p></div>
-                    <div><h3 className="font-semibold text-[var(--sc-ivory)]">Where you may clash</h3><p className="mt-1 text-base leading-7 text-[var(--sc-ivory-soft)]">{story.friction}</p></div>
-                    <div className="rounded-xl border border-[var(--sc-line-gold)] p-4"><h3 className="font-semibold text-[var(--sc-gold-bright)]">Try this together</h3><p className="mt-1 text-sm leading-6 text-[var(--sc-ivory-soft)]">{story.action}</p></div>
+                  {story&&<div className="mt-4 grid gap-3 md:grid-cols-2" data-testid="circle-relationship-story">
+                    <div className="min-w-0 rounded-2xl border border-[var(--sc-line)] bg-white/5 p-4"><p className="sc-eyebrow">Combo</p><h3 className="mt-2 font-semibold text-[var(--sc-ivory)]">How you might click</h3><p className="mt-1 text-base leading-7 text-[var(--sc-ivory-soft)]">{story.connection}</p></div>
+                    <div className="min-w-0 rounded-2xl border border-[var(--sc-line)] bg-white/5 p-4"><p className="sc-eyebrow">Contrast</p><h3 className="mt-2 font-semibold text-[var(--sc-ivory)]">Where you may clash</h3><p className="mt-1 text-base leading-7 text-[var(--sc-ivory-soft)]">{story.friction}</p></div>
+                    <div className="rounded-2xl border border-[var(--sc-line-gold)] p-4 md:col-span-2"><p className="sc-eyebrow">Integration</p><h3 className="mt-2 font-semibold text-[var(--sc-gold-bright)]">Try this together</h3><p className="mt-1 text-sm leading-6 text-[var(--sc-ivory-soft)]">{story.action}</p></div>
                   </div>}
                   <RelationshipLens matches={admittedMatches} mode={mode}/>
                   {daily&&<section className="scr-daily mt-5 rounded-xl border border-[var(--sc-line)] p-4" aria-label="Today’s relationship practice" data-testid="circle-daily-reflection"><p className="sc-eyebrow"><time dateTime={daily.date}>{daily.date}</time> · {daily.focus}</p><h3 className="mt-2 font-serif text-xl text-[var(--sc-ivory)]">Today’s relationship practice</h3><p className="mt-2 text-sm leading-6 text-[var(--sc-ivory-soft)]">{daily.reflection}</p><p className="mt-2 text-sm font-semibold leading-6 text-[var(--sc-gold-bright)]">{daily.action}</p><details className="mt-2"><summary className="min-h-11 cursor-pointer text-sm">Why this theme?</summary><p className="text-xs leading-5 text-[var(--sc-stone)]">{daily.basis.label}: You — {daily.basis.yours}; them — {daily.basis.theirs}. This rotates existing shared chart themes by your local calendar date, not current planetary transits or a prediction.</p></details></section>}
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <span className="sc-trust-chip">Evidence: {comparison.result.friendshipCoverage.matched}/4 friendship placements on both charts</span>
+                    <span className="sc-trust-chip">Evidence: {admittedMatches.length}/4 friendship placements in this reading</span>
                     <span className="sc-trust-chip">Symbolic comparison, not a relationship rating</span>
                   </div>
                   <details className="mt-4"><summary className="min-h-11 cursor-pointer font-semibold text-[var(--sc-gold-bright)]">Explore your shared chart details</summary>

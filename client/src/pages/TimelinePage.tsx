@@ -7,8 +7,7 @@ import {
   calcPersonalYear,
   DAY_LABELS,
   getCycleTransitionState,
-  getNextMonthNum,
-  getNextYearNum,
+  parseDateOnly,
 } from "@soulcodex/core";
 import {
   ArrowRight,
@@ -52,6 +51,9 @@ const YEAR_PHASES: Record<number, Phase> = {
   6: { label: "Responsibility", essence: "Tend what matters. Home, body, relationships, care, and commitments reward consistent presence.", lean: ["Honor the commitments that matter.", "Invest in close relationships.", "Treat health and home as infrastructure."], release: ["Spreading yourself too thin.", "Neglecting the body for output.", "Waiting for motivation before responsibility."] },
   7: { label: "Depth", essence: "Go inward with purpose. Research, solitude, reflection, refinement, and meaning-making become productive work.", lean: ["Study deeply instead of broadly.", "Protect useful solitude.", "Ask the questions busyness keeps hiding."], release: ["Busyness as proof of progress.", "Forced visibility.", "Avoiding inner work because it has no obvious deliverable."] },
   8: { label: "Power", essence: "Use what you have built. Material leverage, authority, precision, ambition, and results come into focus.", lean: ["Ask for what the work has earned.", "Think in longer horizons.", "Make the decision you have prepared for."], release: ["Underselling your value.", "Shrinking from visibility.", "Confusing modesty with strategy."] },
+  11: { label: "Inspiration and perspective", essence: "An optional symbolic theme of insight and considered perspective.", lean: ["Test a promising idea.", "Allow time for reflection."], release: ["Treating intuition as certainty."] },
+  22: { label: "Large-scale building", essence: "An optional symbolic theme of turning vision into practical structures.", lean: ["Break a large goal into verifiable steps.", "Check capacity."], release: ["Treating ambition as an obligation."] },
+  33: { label: "Teaching and service", essence: "An optional symbolic theme of learning and contribution.", lean: ["Share useful knowledge.", "Respect boundaries."], release: ["Taking responsibility for everyone."] },
   9: { label: "Completion", essence: "Close the chapter cleanly. Integration, forgiveness, finishing, and release make room for the next cycle.", lean: ["Finish and close loops.", "Release what has completed its role.", "Integrate the lesson instead of repeating it."], release: ["Starting what belongs in the next cycle.", "Clinging to expired identities.", "Forcing growth where closure is needed."] },
 };
 
@@ -65,6 +67,9 @@ const MONTH_LABELS: Record<number, string> = {
   7: "Depth",
   8: "Leverage",
   9: "Release",
+  11: "Insight",
+  22: "Structured Vision",
+  33: "Compassionate Service",
 };
 
 export default function TimelinePage() {
@@ -91,9 +96,7 @@ export default function TimelinePage() {
   const birthData = useMemo(() => {
     const birthDate = profile?.birthDate;
     if (!birthDate) return null;
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthDate);
-    if (!match) return null;
-    return { month: Number(match[2]), day: Number(match[3]) };
+    try { return parseDateOnly(birthDate); } catch { return null; }
   }, [profile?.birthDate]);
 
   const now = new Date();
@@ -101,8 +104,8 @@ export default function TimelinePage() {
   const month = now.getMonth() + 1;
   const personalYear = birthData ? calcPersonalYear(birthData.month, birthData.day, year) : null;
   const personalMonth = personalYear ? calcPersonalMonth(personalYear, month) : null;
-  const nextMonth = personalMonth ? getNextMonthNum(personalMonth) : null;
-  const nextYear = personalYear ? getNextYearNum(personalYear) : null;
+  const nextYear = birthData && year < 9999 ? calcPersonalYear(birthData.month, birthData.day, year + 1) : null;
+  const nextMonth = personalYear ? (month < 12 ? calcPersonalMonth(personalYear, month + 1) : nextYear === null ? null : calcPersonalMonth(nextYear, 1)) : null;
   const phase = personalYear ? YEAR_PHASES[personalYear] : null;
   const transition = getCycleTransitionState(month);
 
@@ -146,7 +149,7 @@ export default function TimelinePage() {
 
   const systemSignals = useMemo(() => {
     const signals: any[] = [];
-    const date = new Date().toISOString().split("T")[0];
+    const date = todayDate;
     if (personalYear && phase) {
       signals.push({ date, system: "personal-year" as const, value: personalYear, label: `year-${personalYear}`, description: `Year ${personalYear} · ${phase.label}` });
     }
@@ -160,7 +163,7 @@ export default function TimelinePage() {
       signals.push({ date, system: "personal-day" as const, value: todayCard.personalDayNumber, label: `day-${todayCard.personalDayNumber}`, description: "Personal day frequency" });
     }
     return signals;
-  }, [personalYear, personalMonth, phase, todayCard]);
+  }, [personalYear, personalMonth, phase, todayCard, todayDate]);
 
   const currentInfluences = useMemo(() => {
     const influences = systemSignals.map((signal) => ({

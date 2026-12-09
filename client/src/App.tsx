@@ -6,6 +6,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Navigation from "@/components/navigation";
+import {realmForPath} from "./lib/omniverseRealms";
 import CosmicAtmosphere from "@/components/CosmicAtmosphere";
 import ProfileClarityLauncher from "@/components/ProfileClarityLauncher";
 import TimelineContinuityHeader from "@/components/TimelineContinuityHeader";
@@ -146,7 +147,7 @@ function Router() {
         Skip to main content
       </a>
       <RouteErrorBoundary key={pathname}>
-      <div className="sc-cosmic-route">
+      <div className="sc-cosmic-route" data-realm={realmForPath(pathname)}>
       <Suspense fallback={<RouteLoadingFallback />}>
         <div id="main-content" tabIndex={-1}>
           <Switch>

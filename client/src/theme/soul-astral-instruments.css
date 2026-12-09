@@ -150,3 +150,194 @@ html[data-cosmic-motion="still"] .scj-scene{animation:none!important}
 @media(min-width:700px){.scs-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}}
 @media(prefers-reduced-motion:reduce){.scs-orbits{animation:none!important}}
 html[data-cosmic-motion="still"] .scs-orbits{animation:none!important}
+
+/* Omniverse: local SVG atmosphere, finite motion, actual controls remain fixed. */
+.sco-stage{position:relative;isolation:isolate;overflow:hidden;border-radius:24px;background:radial-gradient(ellipse at 50% 45%,#212039 0%,#0c1325 65%,#080d19)}
+.sco-stage>.sco-field{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;opacity:.92;filter:none}
+.sco-stage:not(.sco-orbit-stage)>svg:not(.sco-field){position:relative;z-index:0}
+.sco-nebula{transform-origin:300px 180px;animation:sco-nebula-arrival 1.7s cubic-bezier(.22,1,.36,1) both}
+.sco-pulse{transform-origin:300px 180px;animation:sco-selection 1.25s cubic-bezier(.18,.8,.24,1) both}
+@keyframes sco-nebula-arrival{from{opacity:.35;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
+@keyframes sco-selection{from{opacity:.68;transform:scale(.74)}to{opacity:0;transform:scale(1.5)}}
+.sco-facet-active>polygon{filter:drop-shadow(0 0 7px #f3d5a188)}
+.sco-orbit-stage{border:1px solid #647398;box-shadow:inset 0 0 38px #0008,0 12px 42px #0005;color:#f5eddc}
+.sco-orbit-lines{pointer-events:none}
+.sco-orbit-lines line{transition:stroke-width .28s ease,stroke-opacity .28s ease}
+.sco-orbit-core{background:radial-gradient(circle at 36% 30%,#514b75,#1d2e47 55%,#101522)!important;box-shadow:0 0 0 5px #a6b8ef20,0 0 28px #b79df15c;border-color:#d5bb8a!important}
+.sco-orbit-node{background:linear-gradient(150deg,#273b59,#151b30)!important;border-color:#7787a5!important;color:#f3edf9!important;box-shadow:0 5px 15px #0005;transition:background .25s,box-shadow .25s,border-color .25s}
+.sco-orbit-node[aria-pressed=true]{background:linear-gradient(150deg,#564064,#26304e)!important;border-color:#ffe0a1!important;box-shadow:0 0 0 2px #d8bf8870,0 0 24px #bd98ef80}
+.sco-orbit-node:focus-visible{outline:2px solid #fff0c9;outline-offset:2px}
+.sco-orbit-preview dl>div{background:linear-gradient(140deg,#26334a,#172131);border-color:#6f7890}
+.sco-orbit-preview dl>div:nth-child(3){background:linear-gradient(145deg,#392838,#202232);border-color:#987080}
+@media(max-width:380px){.sco-orbit-node{width:27%;padding:3px;min-height:44px;font-size:11px}}
+@media(prefers-contrast:more){.sco-field{opacity:.35!important}.sco-orbit-node{border-color:#f5dca9!important}}
+@media(prefers-reduced-motion:reduce){.sco-stage *,.sco-orbit-node{animation:none!important;transition:none!important}.sco-pulse{opacity:0}}
+html[data-cosmic-motion="still"] .sco-stage *,html[data-cosmic-motion="still"] .sco-orbit-node{animation:none!important;transition:none!important}
+html[data-cosmic-motion="still"] .sco-pulse{opacity:0}
+.sco-pair-stage>.sco-field{position:absolute;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none;opacity:.8}
+.sco-pair-stage>.scr-pair-art{z-index:-1;opacity:.58}
+.sco-reduction{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-variant-numeric:tabular-nums;color:#f7d9a0}
+.sco-reduction strong{display:inline-block;background:#26334a;border:1px solid #817394;border-radius:7px;padding:5px 8px}
+.sco-number-atlas{margin-bottom:0}
+@media(prefers-reduced-motion:reduce){.sco-pair-stage *{animation:none!important;transition:none!important}}
+html[data-cosmic-motion="still"] .sco-pair-stage *{animation:none!important;transition:none!important}
+
+/* Omniverse wave 7–13: fixed-size artwork, explicit selection, no perpetual motion. */
+.sco-title{font:400 clamp(23px,4vw,34px)/1.2 Georgia,serif;color:#f5e7cd;margin:5px 0 0}
+.sco-tradition-select{max-height:230px;overflow-y:auto;overscroll-behavior:contain;padding:4px}
+.sco-tradition-select button{font-size:12px}
+.sco-crystal-crown{transform-origin:180px 180px;animation:sco-crown-reveal .8s ease-out both}
+@keyframes sco-crown-reveal{from{opacity:.15;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+.sco-fusion-art{position:absolute;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none}
+.sco-fusion-left,.sco-fusion-right{animation:sco-fusion-reveal .85s cubic-bezier(.22,1,.36,1) both}
+.sco-fusion-bridge{animation:sco-bridge 1s ease-out both}
+@keyframes sco-fusion-reveal{from{opacity:.15}to{opacity:.9}}
+@keyframes sco-bridge{from{opacity:0;stroke-dasharray:4 12}to{opacity:.85;stroke-dasharray:90 0}}
+.sco-planet-core{transform-origin:180px 180px;animation:sco-crown-reveal .6s ease-out both}
+.sco-planet-orbit{transform-origin:180px 180px;animation:sco-orbit-arrive 1s ease-out both}
+@keyframes sco-orbit-arrive{from{transform:rotate(-20deg)}to{transform:rotate(0)}}
+.sco-planet-stage [role=button]:focus-visible{outline:2px solid #ffe1a6;outline-offset:2px}
+.sco-planet-stage[data-motion=still] *{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){.sco-fusion-art *,.sco-crystal-crown,.sco-planet-stage *{animation:none!important;transition:none!important}}
+html[data-cosmic-motion="still"] .sco-fusion-art *,html[data-cosmic-motion="still"] .sco-crystal-crown,html[data-cosmic-motion="still"] .sco-planet-stage *{animation:none!important;transition:none!important}
+@media(max-width:430px){.sco-field{filter:none!important}.sco-facet-active>polygon{filter:none}.sca-wheel,.scs-art svg{filter:none}.sco-tradition-select{max-height:185px}}
+
+/* Diamond Reading folio: deliberate editorial contrast to the cosmic atlas.
+   Visual only; never changes readings, evidence, access, or selected chapter. */
+.scj-header.scd-editorial-heading{
+  position:relative;overflow:hidden;isolation:isolate;
+  border:1px solid #baa17e;border-radius:24px;
+  background:linear-gradient(130deg,#f4eee5 0%,#e9e5de 64%,#e5e1d9 100%);
+  color:#1c2c3a;box-shadow:0 15px 34px #0003;
+}
+.scj-header.scd-editorial-heading::before{
+  content:"";position:absolute;inset:0 auto 0 0;width:5px;
+  background:linear-gradient(#977247,#25475b,#977247);pointer-events:none;
+}
+.scj-header.scd-editorial-heading .sca-eyebrow{color:#68502d}
+.scj-header.scd-editorial-heading h2{color:#1b3040;letter-spacing:-.04em;max-width:20ch}
+.scj-header.scd-editorial-heading p:not(.sca-eyebrow){color:#34495b;max-width:62ch}
+.scj-header.scd-editorial-heading .scj-mode button{
+  color:#233548;background:#efe8dd;border-color:#a28c6e;min-height:44px;
+}
+.scj-header.scd-editorial-heading .scj-mode button[aria-pressed="true"]{
+  color:#faf6ed;background:#284359;border-color:#284359;
+  box-shadow:0 3px 10px #243d4e20;
+}
+.scj-header.scd-editorial-heading .scj-mode button:focus-visible{
+  outline:3px solid #235f80;outline-offset:3px;
+}
+@media(prefers-contrast:more){
+ .scj-header.scd-editorial-heading{background:#fff;color:#111;border:2px solid #111}
+ .scj-header.scd-editorial-heading .scj-mode button{border:2px solid #111}
+}
+
+/* Friend-switch transition: only the newly selected preview animates.
+   React remounts the consent-fetched preview by friend id; stale data never crossfades. */
+.sco-orbit-preview{animation:sco-preview-enter .28s cubic-bezier(.22,1,.36,1) both}
+@keyframes sco-preview-enter{from{opacity:.65;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.sco-orbit-preview{animation:none!important}}
+html[data-cosmic-motion="still"] .sco-orbit-preview{animation:none!important}
+.sco-friend-step button{min-width:0}
+.sco-friend-step span{white-space:nowrap}
+@media(max-width:380px){.sco-friend-step button{font-size:12px;padding:8px}}
+
+/* Omniverse structural observatories: six-line geometry and calendar evidence. */
+.sco-hex-atlas{display:grid;gap:12px;min-width:0;padding-top:18px;border-top:1px solid #776c92}
+.sco-hex-atlas header p:not(.sca-eyebrow){font-size:14px;line-height:1.6;color:#d6d9e8}
+.sco-hex-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;min-width:0}
+.sco-hex-grid button{min-width:0;min-height:48px;display:grid;place-items:center;gap:2px;padding:3px;border:1px solid #667b9a;border-radius:9px;background:#142136;color:#f3d69f;cursor:pointer}
+.sco-hex-grid button span{font-size:24px;line-height:1.1}
+.sco-hex-grid button small{font-size:11px;color:#d5deeb}
+.sco-hex-grid button[aria-pressed=true]{background:#393752;border-color:#ffe0a1;box-shadow:inset 0 0 0 1px #e1c68e,0 0 12px #c49af44d}
+.sco-hex-grid button:focus-visible{outline:2px solid #ffe0a1;outline-offset:2px}
+.sco-hex-scene{padding:12px;border:1px solid #84789b}
+.sco-hex-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:center}
+.sco-hex-pair article{min-width:0;background:#101b2dba;border:1px solid #6e7791;border-radius:16px;padding:8px;overflow-wrap:anywhere}
+.sco-hex-figure{display:block;width:100%;height:auto;max-width:190px;margin:auto}
+.sco-hex-pair h4{font-family:Georgia,serif;font-size:21px;color:#f3d69f}
+.sco-hex-pair p{font-size:12px;color:#dce4ed}
+#sco-civil-date{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid #9d8cac;border-radius:10px;background:#132035;color:#f4e6c9;color-scheme:dark}
+#sco-civil-date:focus-visible{outline:2px solid #ffe0a1;outline-offset:2px}
+@media(max-width:540px){.sco-hex-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.sco-hex-grid button{min-height:52px}}
+
+/* Personal planetary observatory, stable navigation geometry. */
+.sco-personal-observatory{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:18px;align-items:center;min-width:0}
+.sco-personal-sky{width:100%;max-width:340px;aspect-ratio:1;margin:auto;border:1px solid #7a759c;box-shadow:inset 0 0 28px #0008}
+.sco-personal-orbit{display:block;width:100%;height:auto}
+.sco-personal-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0}
+.sco-personal-controls button{display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;text-align:left;font-size:12px;line-height:1.4;overflow-wrap:anywhere;padding:8px;border-radius:10px;border:1px solid #687993;background:#19263b;color:#e9e9f5;cursor:pointer}
+.sco-personal-controls button span:first-child{font-size:22px;flex:none}
+.sco-personal-controls button[aria-pressed=true]{background:linear-gradient(135deg,#373854,#1a3349);border-color:#f2d19a;box-shadow:inset 0 0 0 1px #d5ba7e55}
+.sco-personal-controls button:focus-visible{outline:2px solid #ffe0a1;outline-offset:2px}
+.sco-personal-observatory>.sca-footnote{grid-column:1/-1;margin:0}
+.sco-personal-core{transform-origin:160px 160px;animation:sco-core-reveal .65s cubic-bezier(.2,.8,.2,1) both}
+@keyframes sco-core-reveal{from{opacity:.4;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+@media(max-width:680px){.sco-personal-observatory{grid-template-columns:minmax(0,1fr)}.sco-personal-sky{max-width:300px}}
+@media(prefers-reduced-motion:reduce){.sco-personal-core{animation:none!important}}
+html[data-cosmic-motion="still"] .sco-personal-core{animation:none!important}
+
+/* Explicit camera selection: no continuous rendering or movement of birth data. */
+.sco-personal-side{display:grid;gap:10px;min-width:0}
+.sco-view-toggle{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.sco-view-toggle button{min-height:44px;min-width:0;padding:8px 4px;font-size:12px;border-radius:9px;background:#132033;color:#e4e5ed;border:1px solid #65758d;cursor:pointer}
+.sco-view-toggle button[aria-pressed=true]{background:#363750;border-color:#f2d19a;color:#ffe2b1}
+.sco-view-toggle button:focus-visible{outline:2px solid #ffe0a1;outline-offset:2px}
+.sco-material{overflow:visible;pointer-events:none}
+
+/* Four Pillars reference workbench. No calculated element is inferred from art. */
+.sco-pillars{display:grid;gap:14px;min-width:0;color:#e6e7ef}
+.sco-pillars header h2{font-family:Georgia,serif;font-size:clamp(24px,4vw,36px);color:#f2d7a2;margin:4px 0}
+.sco-pillars header p:not(.sca-eyebrow){font-size:13px;line-height:1.6;color:#c5d0e1}
+.sco-pillars-scene{padding:16px;border:1px solid #82738e}
+.sco-pillars-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sco-pillars-grid button{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;min-height:44px;padding:10px 6px;background:linear-gradient(155deg,#27334be8,#101c2ce8);border:1px solid #687b98;border-radius:14px;color:#e6e9f2;overflow-wrap:anywhere;cursor:pointer}
+.sco-pillars-grid button[aria-pressed=true]{border-color:#f2d19a;box-shadow:0 0 0 1px #f2d19a,0 0 20px #d2b5f02b;background:linear-gradient(145deg,#3c3852,#1b3040)}
+.sco-pillars-grid button:focus-visible,.sco-pillar-inspector summary:focus-visible{outline:2px solid #ffe3a7;outline-offset:3px}
+.sco-pillars-grid button>svg{width:100%;max-width:108px;height:auto}
+.sco-pillar-label{font-size:11px;text-transform:uppercase;letter-spacing:.13em;color:#e5c994}
+.sco-pillars-grid button strong{font-size:24px;font-family:Georgia,serif;color:#ffe1ac}
+.sco-pillars-grid button span:not(.sco-pillar-label){font-size:13px}
+.sco-pillars-grid button small{font-size:11px;color:#cbd5e5}
+.sco-pillars-grid .sco-pillar-missing{font-size:40px!important;min-height:74px;display:grid;place-items:center;color:#b4bbca}
+.sco-pillar-inspector,.sco-pillar-evidence article{min-width:0;border:1px solid #68778c;background:#172337;border-radius:14px;padding:14px;color:#e1e6f1;overflow-wrap:anywhere}
+.sco-pillar-inspector h3,.sco-pillar-evidence h3{font-size:20px;font-family:Georgia,serif;color:#efd2a1;margin:6px 0}
+.sco-pillar-inspector p,.sco-pillar-evidence p,.sco-pillar-inspector li{font-size:13px;line-height:1.6}
+.sco-pillar-inspector dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:6px;font-size:12px;line-height:1.6}
+.sco-pillar-inspector dd{margin:0}
+.sco-pillar-inspector summary{min-height:44px;cursor:pointer;font-weight:600}
+.sco-pillar-evidence{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:10px}
+.sco-element-count{display:grid;grid-template-columns:50px minmax(0,1fr) 18px;gap:8px;align-items:center;font-size:12px;margin:8px 0}
+.sco-element-track{height:7px;border-radius:6px;background:#34425a;overflow:hidden}
+.sco-element-track>span{display:block;height:100%;background:#cfb783;border-radius:6px}
+@media(max-width:600px){.sco-pillars-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sco-pillars-scene{padding:10px}.sco-pillar-evidence{grid-template-columns:minmax(0,1fr)}}
+
+/* BodyGraph topology — fixed schematic, explicit layer controls. */
+.sco-hd-atlas{display:grid;gap:12px;min-width:0}
+.sco-hd-scene{border:1px solid #75839f;max-width:360px;width:100%;margin:auto}
+.sco-hd-scene>svg:not(.sco-field){display:block;width:100%;height:auto}
+.sco-hd-gates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0}
+.sco-hd-gates button{display:grid;gap:5px;align-content:center;min-height:48px;min-width:0;border:1px solid #71849c;border-radius:9px;padding:6px 3px;background:#17243a;color:#e6e9f5;font-size:12px;overflow-wrap:anywhere;cursor:pointer}
+.sco-hd-gates small,.sco-hd-atlas .sca-selector small{display:block;font-size:10px;line-height:1.4;color:#c6d0df}
+.sco-hd-gates button[aria-pressed=true]{background:#39354f;box-shadow:inset 0 0 0 1px #ffe1a3}
+.sco-hd-gates button:focus-visible{outline:2px solid #ffe1a3;outline-offset:2px}
+.sco-hd-atlas .sca-inspector ul{font-size:12px;line-height:1.6}
+@media(max-width:380px){.sco-hd-gates{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Projected crystal: three explicit camera positions, no perpetual motion. */
+.sco-crystal-views{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sco-crystal-mesh{stroke-linejoin:round;stroke-linecap:round}
+.sco-crystal-mesh polygon{transition:fill-opacity .18s ease,stroke .18s ease}
+@media(prefers-reduced-motion:reduce){.sco-crystal-mesh polygon{transition:none!important}}
+html[data-cosmic-motion="still"] .sco-crystal-mesh polygon{transition:none!important}
+
+/* Equal-sized comparison crystals; the bridge is presentation, not a score. */
+.sco-connection-crystals{display:grid;gap:10px;min-width:0}
+.sco-crystal-dual-stage{width:100%;max-width:640px;margin:auto;border:1px solid #75809d}
+.sco-crystal-dual-stage>.sco-crystal-dual-art{position:relative;inset:auto;z-index:0;width:100%;height:auto;display:block}
+.sco-crystal-dual-art polygon{stroke-linejoin:round}
+.sco-connection-crystals .sca-footnote{margin:0}
+.sco-connection-crystals+.scr-pair-values{min-height:70px}
+@media(max-width:380px){.sco-crystal-dual-stage{border-radius:12px}}
+
+/* Optional one-frame WebGL surface; the complete SVG remains available. */
+.scs-art>.sco-crystal-webgl{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:block;pointer-events:none}

@@ -14,6 +14,9 @@ on:
 permissions:
   contents: read
 
+env:
+  CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
 concurrency:
   group: diamond-way-synthesis-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -25,6 +28,13 @@ jobs:
     steps:
       - name: Checkout exact candidate
         uses: actions/checkout@v5
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+
+      - name: Prove exact candidate
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
 
       - name: Setup Node 22
         uses: actions/setup-node@v7
@@ -71,6 +81,8 @@ jobs:
             tests/diamond-depth-engine.test.ts \
             tests/depth-reading-quality-contract.test.ts \
             tests/depth-reading-nonrepetition-contract.test.ts \
+            tests/clarity-reading-entitlement-boundary.test.ts \
+            tests/synthesis-reflection-inspector.test.ts \
             tests/foundation-local-astronomy-boundary.test.ts \
             tests/natal-report-contract.test.ts \
             tests/stored-profile-verification-plus-access.test.ts \
@@ -81,6 +93,8 @@ jobs:
             tests/integration-config.test.ts \
             tests/soul-circle-routes.test.ts \
             tests/soul-circle-client.test.ts \
+            tests/soul-circle-aspects.test.ts \
+            tests/soul-orbit-navigation.test.ts \
             tests/soul-circle-group-consent.test.ts \
             tests/public-profile-projection.test.ts \
             tests/push-delivery.test.ts \
@@ -89,12 +103,29 @@ jobs:
             tests/phone-alerts-native-contract.test.ts \
             tests/privacy-phone-alerts-disclosure.test.ts \
             tests/ultimate-codex-synthesis.test.ts \
+            tests/equal-house-evidence.test.ts \
+            tests/personal-chart-geometry-parity.test.ts \
+            tests/clarity-reading-model-evidence.test.ts \
             tests/ultimate-codex-ui-contract.test.ts \
             tests/diamond-experience-architecture.test.ts \
             tests/product-access-capability-contract.test.ts \
             tests/product-entitlement-contract.test.ts \
             tests/product-promise-coverage.test.ts \
             tests/plus-promise-human-design-contract.test.ts \
+            tests/human-design-core-reflection.test.ts \
+            tests/omniverse-numerology-parity.test.ts \
+            tests/omniverse-traditions-candidate.test.ts \
+            server/__tests__/numerology-core-contract.test.ts \
+            tests/human-design-display-contract.test.ts \
+            tests/human-design-graph.test.ts \
+            tests/soul-crystal-geometry.test.ts \
+            tests/soul-crystal-webgl.test.ts \
+            tests/connection-crystal-model.test.ts \
+            tests/human-design-shape-normalization-contract.test.ts \
+            tests/human-design-trust.test.ts \
+            tests/human-design-progressive-disclosure-contract.test.ts \
+            tests/human-design-bodygraph-bundle-boundary.test.ts \
+            tests/profile-human-design-summary-contract.test.ts \
             tests/astrology-atlas.test.ts \
             tests/personal-astrology-atlas.test.ts \
             tests/system-registry-contract.test.ts \
@@ -125,7 +156,8 @@ jobs:
         shell: bash
         run: |
           {
-            echo "SHA=$GITHUB_SHA"
+            test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+            echo "SHA=$CANDIDATE_SHA"
             echo "policy=no-hidden-life-path-9-fallback"
             echo "policy=no-hidden-virgo-fallback"
             echo "policy=no-legacy-galactic-archetype-fallbacks"

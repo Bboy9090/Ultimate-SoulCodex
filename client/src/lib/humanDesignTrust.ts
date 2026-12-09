@@ -1,3 +1,5 @@
+import { isHumanDesignProfile } from "../../../shared/human-design-profile";
+
 export const APPROVED_HUMAN_DESIGN_TRUST = Object.freeze({
   engine: "soulcodex-hd-geocentric-v1",
   verificationReceiptId: "35474994858:human-design-repair-audit",
@@ -66,10 +68,10 @@ export function hasCoherentVerifiedHumanDesignCore(
   const profile = nonEmptyText(humanDesignData.profile) ? humanDesignData.profile.trim() : null;
 
   if (!type || !strategy || !authority || !profile) return false;
-  if (!(type in HUMAN_DESIGN_STRATEGIES)) return false;
+  if (!Object.hasOwn(HUMAN_DESIGN_STRATEGIES,type)) return false;
   if (!HUMAN_DESIGN_STRATEGIES[type].includes(strategy)) return false;
   if (!HUMAN_DESIGN_AUTHORITIES[type]?.includes(authority)) return false;
-  return /^[1-6]\/[1-6]$/.test(profile);
+  return isHumanDesignProfile(profile);
 }
 
 export function hasVerifiedHumanDesignTrust(

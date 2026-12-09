@@ -76,6 +76,7 @@ function directionalSentence(
   key: string,
   observer: SharedChartPlacement,
   other: SharedChartPlacement,
+  reverse = false,
 ): string {
   const observerStyle = signStyle(observer.sign);
   const otherStyle = signStyle(other.sign);
@@ -86,7 +87,10 @@ function directionalSentence(
       : key === "venus"
         ? "care, affection, and values"
         : "growth, encouragement, and possibility";
-  return `Your ${observer.sign} style is ${observerStyle}; their ${other.sign} style is ${otherStyle}. You are likely to notice their ${planet} through ${arena(other)}, while your own instinct comes through ${arena(observer)}.`;
+  const houseContext = (p: SharedChartPlacement) => p.house === undefined ? "" : ` (their natal House ${p.house})`;
+  return reverse
+    ? `Their ${observer.sign} symbolism suggests a ${observerStyle} approach to ${planet}; your ${other.sign} symbolism suggests a ${otherStyle} approach. Consider how your approach might be received${houseContext(observer)}; their actual experience must come from them.`
+    : `Your ${observer.sign} symbolism suggests a ${observerStyle} approach to ${planet}; their ${other.sign} symbolism suggests a ${otherStyle} approach. Consider how their approach might be received${observer.house === undefined ? "" : ` (your natal House ${observer.house})`}; neither chart establishes actual reactions.`;
 }
 
 function buildPerspective(match: ChartPlacementMatch): FriendPerspectiveInsight {
@@ -102,7 +106,7 @@ function buildPerspective(match: ChartPlacementMatch): FriendPerspectiveInsight 
       key,
       label: FRIENDSHIP_LABELS[key],
       youExperienceThem: `${directionalSentence(key, match.yours, match.theirs)} Their style may feel familiar before they explain it.`,
-      theyExperienceYou: `${directionalSentence(key, match.theirs, match.yours)} Your reactions can feel readable to them for the same reason.`,
+      theyExperienceYou: `${directionalSentence(key, match.theirs, match.yours, true)} Your reactions can feel readable to them for the same reason.`,
       strength: `Shared ${match.yours.sign} language can create fast recognition. ${sameHouseText}`,
       watchPoint: "Familiarity can become assumption: each person may think the other should automatically understand.",
       repair: "Say the obvious thing anyway. Shared symbolism is not a substitute for direct communication.",
@@ -114,7 +118,7 @@ function buildPerspective(match: ChartPlacementMatch): FriendPerspectiveInsight 
       key,
       label: FRIENDSHIP_LABELS[key],
       youExperienceThem: directionalSentence(key, match.yours, match.theirs),
-      theyExperienceYou: directionalSentence(key, match.theirs, match.yours),
+      theyExperienceYou: directionalSentence(key, match.theirs, match.yours, true),
       strength: `Both signs work through ${ELEMENT[match.yours.sign]} energy, so the basic instinct can feel compatible even when the style differs. ${sameHouseText}`,
       watchPoint: "Because the underlying instinct feels similar, subtle differences can be underestimated until stress exposes them.",
       repair: "Name the difference in style instead of arguing over which approach is 'obviously' right.",
@@ -126,7 +130,7 @@ function buildPerspective(match: ChartPlacementMatch): FriendPerspectiveInsight 
       key,
       label: FRIENDSHIP_LABELS[key],
       youExperienceThem: directionalSentence(key, match.yours, match.theirs),
-      theyExperienceYou: directionalSentence(key, match.theirs, match.yours),
+      theyExperienceYou: directionalSentence(key, match.theirs, match.yours, true),
       strength: `Both signs share a ${MODE[match.yours.sign]} rhythm, so you may understand each other's pace even when your motives differ. ${sameHouseText}`,
       watchPoint: "Matching pace can still produce friction when both people try to lead, hold ground, or keep changing at the same time.",
       repair: "Agree on the goal first, then let each person use their own route.",
@@ -137,7 +141,7 @@ function buildPerspective(match: ChartPlacementMatch): FriendPerspectiveInsight 
     key,
     label: FRIENDSHIP_LABELS[key],
     youExperienceThem: directionalSentence(key, match.yours, match.theirs),
-    theyExperienceYou: directionalSentence(key, match.theirs, match.yours),
+    theyExperienceYou: directionalSentence(key, match.theirs, match.yours, true),
     strength: `Contrast can add perspective neither person naturally generates alone. ${sameHouseText}`,
     watchPoint: "Different symbolic instincts may make one person's normal behavior feel confusing or excessive to the other.",
     repair: "Translate before judging: ask what the other person is trying to accomplish, not only why they did it differently.",
@@ -223,8 +227,24 @@ function conversationMoments(matches: ChartPlacementMatch[]): FriendConversation
   });
 }
 
+/** Fail closed on conflicting/duplicate body rows. Invalid houses cannot become
+ * same-house evidence. Both sides must pass the same symbolic input rules. */
+function uniqueComparablePlacements(input: readonly SharedChartPlacement[]): SharedChartPlacement[] {
+  const seen = new Map<string, SharedChartPlacement | null>();
+  for (const row of input) {
+    if (!row || typeof row.key !== "string" || !row.key.trim()) continue;
+    if (seen.has(row.key)) { seen.set(row.key, null); continue; }
+    if (!Object.hasOwn(ELEMENT, row.sign)) { seen.set(row.key, null); continue; }
+    const house = Number.isInteger(row.house) && row.house! >= 1 && row.house! <= 12 ? row.house : undefined;
+    seen.set(row.key, {key:row.key,sign:row.sign,...(house === undefined ? {} : {house})});
+  }
+  return [...seen.values()].filter((row): row is SharedChartPlacement => row !== null);
+}
+
 /** Transparent symbolic comparison of only matching chart placements; never calculates degree-based aspects. */
 export function compareFriendCharts(yours: SharedChartPlacement[], theirs: SharedChartPlacement[]) {
+  yours = uniqueComparablePlacements(yours);
+  theirs = uniqueComparablePlacements(theirs);
   const otherByKey = new Map(theirs.map((placement) => [placement.key, placement]));
   const matches = yours.flatMap((placement) => {
     const other = otherByKey.get(placement.key);
@@ -253,7 +273,10 @@ export const CIRCLE_RELATIONSHIP_MODES = ["friendship", "romantic", "family"] as
 export type CircleRelationshipMode = typeof CIRCLE_RELATIONSHIP_MODES[number];
 export function circleRelationshipStory(matches: readonly ChartPlacementMatch[], mode: CircleRelationshipMode = "friendship") {
   if (!CIRCLE_RELATIONSHIP_MODES.includes(mode)) return null;
-  const admitted=matches.filter(m=>FRIENDSHIP_KEYS.includes(m.key as typeof FRIENDSHIP_KEYS[number]));
+  const admitted=FRIENDSHIP_KEYS.flatMap(key=>{
+    const rows=matches.filter(m=>m.key===key);
+    return rows.length===1 && Object.hasOwn(ELEMENT,rows[0].yours.sign) && Object.hasOwn(ELEMENT,rows[0].theirs.sign) ? [comparePlacement(rows[0].yours,rows[0].theirs)] : [];
+  });
   if(!admitted.length)return null;
   const first=admitted[0];
   const shared=admitted.find(m=>m.signal==="same sign"||m.signal==="same element");
@@ -335,4 +358,36 @@ export function circleDailyReflection(matches: readonly ChartPlacementMatch[], m
 export function circleLocalDate(now:Date):string {
   if(!Number.isFinite(now.getTime()))return "";
   return String(now.getFullYear()).padStart(4,"0")+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
+}
+
+/** Compact orbit preview. Caller must pass the same consent- and tier-admitted
+ * matches as the detail reading. Sign patterns are not exact aspects or scores. */
+export function circleOrbitInsights(matches: readonly ChartPlacementMatch[]) {
+  const admitted = FRIENDSHIP_KEYS.flatMap(key => {
+    const rows = matches.filter(m => m.key === key);
+    return rows.length === 1 && Object.hasOwn(ELEMENT, rows[0].yours.sign) &&
+      Object.hasOwn(ELEMENT, rows[0].theirs.sign) ? rows : [];
+  });
+  if (!admitted.length) return [];
+  const shared = admitted.find(m => m.signal === "same sign") ??
+    admitted.find(m => m.signal === "same element");
+  const contrast = admitted.find(m => m.signal === "different sign pattern" || m.signal === "same mode");
+  const anchor = shared ?? admitted[0];
+  const basis = (m: ChartPlacementMatch) =>
+    FRIENDSHIP_LABELS[m.key as typeof FRIENDSHIP_KEYS[number]] + ": " + m.yours.sign + " / " + m.theirs.sign;
+  const practices: Record<typeof FRIENDSHIP_KEYS[number], string> = {
+    moon: "Name the kind of support you need.",
+    mercury: "Confirm meaning before correcting.",
+    venus: "Express appreciation without assuming preferences.",
+    jupiter: "Agree on what encouragement is welcome.",
+  };
+  const items = [
+    { key: "signature", label: shared ? "Shared signature" : "Connection basis", text: basis(anchor) },
+    { key: "connection", label: "Natural connection", text: shared
+      ? shared.signal === "same sign" ? "Shared symbolic style" : "Shared elemental symbolism"
+      : "Different symbolic styles to explore" },
+    { key: "balance", label: "Balancing influence", text: practices[(contrast ?? anchor).key as typeof FRIENDSHIP_KEYS[number]] },
+  ];
+  if (contrast) items.splice(2, 0, { key: "contrast", label: "Potential friction", text: basis(contrast) });
+  return items;
 }
