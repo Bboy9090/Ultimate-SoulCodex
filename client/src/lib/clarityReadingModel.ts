@@ -1,3 +1,4 @@
+import {personalChartCusps,personalPlanetHouse} from "./personalChartGeometry";
 import { chartPlacementReading, type ChartPlacementReading } from "./chartPlacementReading";
 import { ATLAS_SIGNS, ATLAS_HOUSES, atlasSignMeaning, type AtlasSign } from "./astrologyAtlas";
 import { calcExpression, calcLifePath, calcSoulUrge, hasCompleteMinuteRangeEvidence } from "@soulcodex/core";
@@ -269,21 +270,7 @@ function validHouse(value: unknown): value is number {
   return Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 12;
 }
 
-function verifiedEqualHouses(astrology: AnyRecord): boolean {
-  return astrology.houseSystem === "equal" &&
-    typeof astrology.verification?.policyId === "string" &&
-    astrology.verification.policyId.includes("ASTRO-EQUAL-HOUSE-v1") &&
-    Array.isArray(astrology.houses) &&
-    astrology.houses.length === 12 &&
-    astrology.houses.every((row: AnyRecord, index: number) =>
-      row?.verificationStatus === "verified" &&
-      row?.policyId === "ASTRO-EQUAL-HOUSE-v1" &&
-      row?.house === index + 1 &&
-      ZODIAC_SIGNS.has(row?.sign) &&
-      Number.isFinite(row?.longitude) &&
-      Number.isFinite(row?.degree),
-    );
-}
+
 
 function verifiedHumanDesignCore(value: AnyRecord): boolean {
   return hasVerifiedHumanDesignTrust(value);
@@ -401,11 +388,11 @@ export function buildClarityReadingModel(
     ["observed", "inferred", "derived"].includes(depth.protectiveFunction?.claimKind) &&
     protectiveEvidenceIds.some((id: string) => behavioralEvidenceIds.has(id));
 
+  const admittedCusps = personalChartCusps(verified);
   const planetaryReadings = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto"].flatMap((body) => {
     const placement = getSynthesisPlacement(reconciledPlacementRecord(verified,body));
     if (!placement) return [];
-    const house = placement.evidenceState === "verified" && verifiedEqualHouses(verified) && validHouse(verified.planetaryHouses?.[body])
-      ? verified.planetaryHouses[body] : null;
+    const house = personalPlanetHouse(verified,body,admittedCusps);
     const reading = chartPlacementReading(body, placement.sign, house,
       placement.evidenceState === "verified" ? "Verified placement · symbolic interpretation" : "Stable across full birth-time range · symbolic interpretation", interpretationDepth);
     return reading ? [reading] : [];
@@ -498,7 +485,7 @@ export function buildClarityReadingModel(
   addSignal(signals, "life-path", "Life Path", lifePath, "deterministic", "birth-date calculation");
   addSignal(signals, "expression", "Expression", expression, "deterministic", "name calculation");
   addSignal(signals, "soul-urge", "Soul Urge", soulUrge, "deterministic", "name-vowel calculation");
-  const equalHousesVerified = verifiedEqualHouses(verified);
+  const equalHousesVerified = admittedCusps.length === 12;
   const midheaven = verifiedPlacement(verified.midheaven);
   if (equalHousesVerified && midheaven?.policyId === "ASTRO-EQUAL-HOUSE-v1") {
     addSignal(signals, "midheaven", "Midheaven", midheaven.sign, "verified", "verified Equal House geometry");
@@ -506,10 +493,9 @@ export function buildClarityReadingModel(
   if (equalHousesVerified) {
     addSignal(signals, "houses", "House system", "12 verified Equal House cusps", "verified", "ASTRO-EQUAL-HOUSE-v1");
   }
-  const planetaryHouses = (verified.planetaryHouses ?? {}) as AnyRecord;
   for (const body of ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto"]) {
     const placement = verifiedPlacement(reconciledPlacementRecord(verified,body));
-    const house = planetaryHouses[body];
+    const house = personalPlanetHouse(verified,body,admittedCusps);
     if (equalHousesVerified && placement && validHouse(house)) {
       addSignal(signals, `placement-${body}`, body.charAt(0).toUpperCase() + body.slice(1), `${placement.sign} · House ${house}`, "verified", "verified natal placement and house assignment");
     }
