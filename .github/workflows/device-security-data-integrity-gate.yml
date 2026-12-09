@@ -50,6 +50,7 @@ jobs:
           tests/galactic-code-http-abuse.test.ts
           tests/galactic-code-production-boundary.test.ts
           tests/production-schema-preflight.test.ts
+          tests/capacitor-tar-security.test.ts
           tests/billing-security.test.ts
           tests/web-checkout-pricing-contract.test.ts
           tests/product-entitlement-contract.test.ts
