@@ -241,9 +241,24 @@ function evidenceText(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-/** UTC/offset timestamp only. Never compare loosely parsed local dates as source evidence. */
+/** Offset-aware timestamp only. Date.parse by itself silently normalizes invalid
+ * dates (for example February 30), so validate the civil fields first. */
 function comparableEvidenceInstant(value: unknown): string | undefined {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return undefined;
+  if (typeof value !== "string") return undefined;
+  const parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-](\d{2}):(\d{2}))$/.exec(value);
+  if (!parts) return undefined;
+  const year = Number(parts[1]);
+  const month = Number(parts[2]);
+  const day = Number(parts[3]);
+  const hour = Number(parts[4]);
+  const minute = Number(parts[5]);
+  const second = Number(parts[6]);
+  const offsetHour = parts[7] === undefined ? 0 : Number(parts[7]);
+  const offsetMinute = parts[8] === undefined ? 0 : Number(parts[8]);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const monthDays = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (year < 1 || month < 1 || month > 12 || day < 1 || day > monthDays[month - 1]
+    || hour > 23 || minute > 59 || second > 59 || offsetHour > 23 || offsetMinute > 59) return undefined;
   const instant = Date.parse(value);
   return Number.isFinite(instant) ? new Date(instant).toISOString() : undefined;
 }
