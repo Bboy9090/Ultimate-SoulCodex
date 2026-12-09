@@ -137,6 +137,15 @@ test("saved interpretation provenance never invents freshness or leaks through F
   }, entitled);
   assert.deepEqual(missing.summaryProvenance, { status: "not-established", linkedReferences: 0 },
     "a partially missing source trail must not pass");
+  const duplicated = buildClarityReadingModel({
+    ...structured,
+    depthInterpretation: {
+      ...structured.depthInterpretation,
+      evidence: [...structured.depthInterpretation.evidence, { id: "source-sun", system: "astrology" }],
+    },
+  }, entitled);
+  assert.deepEqual(duplicated.summaryProvenance, { status: "not-established", linkedReferences: 0 },
+    "a duplicated receipt ID is ambiguous, even when all cited IDs are present");
   const unavailable = buildClarityReadingModel({
     ...structured,
     depthInterpretation: { ...structured.depthInterpretation,
