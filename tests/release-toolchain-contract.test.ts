@@ -39,8 +39,10 @@ test("iOS parity workflow cannot mask bootstrap, validation, or archive failures
 
 test("iOS parity records the exact candidate SHA as a retained artifact", async () => {
   const workflow = await text(xcodeParityWorkflowPath);
-  assert.match(workflow, /VITE_RELEASE_SHA:\s*\$\{\{ github\.sha \}\}/);
-  assert.match(workflow, /SHA=\$\{GITHUB_SHA\}/);
+  assert.match(workflow, /VITE_RELEASE_SHA:\s*\$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}/);
+  assert.match(workflow, /SHA=\$\{CANDIDATE_SHA\}/);
+  assert.match(workflow, /unsigned_archive_qualification=passed/);
+  assert.doesNotMatch(workflow, /if:\s*always\(\)/);
   assert.match(workflow, /actions\/upload-artifact@v6/);
   assert.match(workflow, /retention-days:\s*90/);
 });
@@ -142,4 +144,25 @@ test("native distributable versions agree with the canonical release manifest", 
   assert.ok(Number(iosBuild) >= 4_000_004);
   assert.ok(Number(androidBuild) >= 4_000_004);
   assert.match(manifest, /apiContract:\s*"foundation-v4"/);
+});
+
+
+test("release evidence gates explicitly checkout and prove the candidate, not the PR merge ref", async () => {
+  for (const path of [
+    ".github/workflows/diamond-way-synthesis-gate.yml",
+    ".github/workflows/device-security-data-integrity-gate.yml",
+    ".github/workflows/accessibility-device-acceptance-gate.yml",
+    xcodeParityWorkflowPath,
+  ]) {
+    const workflow = await text(path);
+    assert.ok(workflow.includes("CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}"), path);
+    assert.ok(workflow.includes("ref: ${{ env.CANDIDATE_SHA }}"), path);
+    const proof = 'test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"';
+    assert.equal(workflow.split(proof).length - 1, 2, path);
+    assert.ok(workflow.includes('echo "SHA=$CANDIDATE_SHA"') || workflow.includes('echo "SHA=${CANDIDATE_SHA}"'), path);
+    assert.doesNotMatch(workflow, /echo "SHA=\$\{?GITHUB_SHA/);
+  }
+  const security = await text(".github/workflows/device-security-data-integrity-gate.yml");
+  assert.match(security, /run: npm audit --omit=dev --audit-level=moderate/);
+  assert.match(security, /run: npm audit --audit-level=high/);
 });
