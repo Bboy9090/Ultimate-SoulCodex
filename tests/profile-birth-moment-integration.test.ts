@@ -122,3 +122,16 @@ test("visible Moon phase track stays accessible, responsive, and evidence-bound"
   assert.match(track, /aria-hidden="true"/);
   assert.doesNotMatch(track, /getMoonPhase|Math\.random|Date\.now|personality diagnosis/);
 });
+
+test("profile adapter returns the qualified age and phase interval without symbolic promotion", () => {
+  const result = buildProfileBirthMomentEvidence(profile("2024-05-07", "12:00", "UTC"));
+  assert.equal(result.status, "verified_calculation");
+  if (result.status !== "verified_calculation") throw new Error("Expected verified calculation");
+  const facts = result.astronomicalFacts;
+  assert.equal(facts.moonPhase, "New Moon"); // nearest reference marker
+  assert.equal(facts.lunarCycle.stage, "Waning Crescent");
+  assert.equal(facts.lunarCycle.lunarAge.status, "calculated");
+  if (facts.lunarCycle.lunarAge.status !== "calculated") throw new Error("Expected calculated age");
+  assert.ok(Math.abs(facts.lunarCycle.lunarAge.daysSinceNewMoon - 28.735) < 0.002);
+  assert.equal(result.symbolicInterpretation, null);
+});
