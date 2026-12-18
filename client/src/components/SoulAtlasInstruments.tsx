@@ -102,6 +102,27 @@ export function getSignatureFacets(signals:readonly ClaritySignal[]){
   return {...slot,signal:value,glyph:value?(life?value.value:signatureGlyphs[sign]):"—",color:value?(life?"#efd19b":signatureColors[sign]):"#556071",signIndex:value&&!life?sign:null};
  });
 }
+/** Compact decorative rendering of the existing admitted four-facet mesh.
+ * No additional personal claim or intensity score is encoded. */
+export function SoulSignaturePreview({facets}:{facets:ReturnType<typeof getSignatureFacets>}){
+ const uid=useId().replace(/[^A-Za-z0-9_-]/g,"")+"-preview";
+ const categories=facets.map(f=>!f.signal?null:f.signIndex??[1,2,3,4,5,6,7,8,9,11,22,33].indexOf(Number(f.signal.value)));
+ const mesh=buildSoulCrystal(categories,"front");
+ return <svg className="scd-crystal-preview" viewBox="0 0 360 360" aria-hidden="true" focusable="false">
+  <defs>
+   <radialGradient id={uid+"-halo"}><stop stopColor="#ad91f3" stopOpacity=".6"/><stop offset=".6" stopColor="#3c967e" stopOpacity=".16"/><stop offset="1" stopColor="#131123" stopOpacity="0"/></radialGradient>
+   {facets.map(f=><linearGradient key={f.id} id={uid+"-"+f.id} x1="0" y1="0" x2="1" y2="1"><stop stopColor={f.signal?"#f1e7ff":"#536074"} stopOpacity={f.signal?.confidence==="stable"?.55:.95}/><stop offset=".55" stopColor={f.color}/><stop offset="1" stopColor="#25203e"/></linearGradient>)}
+  </defs>
+  <circle cx="180" cy="180" r="178" fill={"url(#"+uid+"-halo)"}/>
+  <g fill="none" stroke="#c3b2ec" strokeOpacity=".44" strokeWidth=".9">
+   {[155,130,105].map(r=><circle key={r} cx="180" cy="180" r={r} strokeDasharray={r===130?"2 5":undefined}/>)}
+   {[-35,35,90].map(a=><ellipse key={a} cx="180" cy="180" rx="151" ry="57" transform={"rotate("+a+" 180 180)"}/>)}
+  </g>
+  <g>
+   {mesh.map(face=>{const f=facets[face.slot];return <polygon key={face.key} points={face.points} fill={"url(#"+uid+"-"+f.id+")"} fillOpacity={f.signal?[.65,.83,1][face.shade]:.27} stroke={f.signal?"#e8dcff":"#747f92"} strokeOpacity={f.signal?.confidence==="stable"?.65:.9} strokeWidth={f.signal?1.4:.65} strokeDasharray={f.signal?.confidence==="stable"?"3 3":undefined}/>})}
+  </g>
+ </svg>;
+}
 export function SoulSignature({signals}:{signals:readonly ClaritySignal[]}){
  const uid=useId().replace(/[^A-Za-z0-9_-]/g,""),id=(part:string)=>uid+"-"+part;
  const facets=getSignatureFacets(signals);

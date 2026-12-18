@@ -1,10 +1,11 @@
+import DiamondResultsOverview from "./DiamondResultsOverview";
 import ChartCoverageSummary from "./ChartCoverageSummary";
 import SynthesisReflectionInspector from "./SynthesisReflectionInspector";
 import PersonalPlanetObservatory from "./PersonalPlanetObservatory";
 import {SoulJourneyNavigator} from "./SoulJourneyNavigator";
-import {AstralSeal,EvidenceConstellation,SoulSignature} from "./SoulAtlasInstruments";
+import {EvidenceConstellation,getSignatureFacets,SoulSignature,SoulSignaturePreview} from "./SoulAtlasInstruments";
 import PlanetaryDepthPanel from "./PlanetaryDepthPanel";
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import {
   ArrowLeft,
@@ -172,6 +173,11 @@ function DepthChapterCard({
   );
 }
 
+function focusDestination(element: HTMLElement | null) {
+  element?.focus({ preventScroll: true });
+  element?.scrollIntoView({ block: "start", behavior: "instant" });
+}
+
 export default function ClarityReadingExperience({ profileId, profileName, model, offline = false }: ClarityReadingExperienceProps) {
   const { tier } = useProductAccess();
   const deeperInterpretationUnlocked = tierAllowsCapability(tier, "interpretation_depth");
@@ -180,6 +186,9 @@ export default function ClarityReadingExperience({ profileId, profileName, model
   const [selectedPlanetKey, setSelectedPlanetKey] = useState<string | null>(null);
   const focusedPlanet = model.planetaryReadings?.find(reading => reading.key === selectedPlanetKey) ?? model.planetaryReadings?.[0];
   const systemsId = useId();
+  const systemsButtonRef = useRef<HTMLButtonElement>(null);
+  const readingRef = useRef<HTMLElement>(null);
+  const evidenceRef = useRef<HTMLDetailsElement>(null);
   const effectiveDepth: ReadingDepth = depth === "deep" && !deeperInterpretationUnlocked ? "standard" : depth;
   const [fits, setFits] = useState<FitMap>(() => {
     if (typeof window === "undefined") return {};
@@ -191,6 +200,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
   });
   const [feedbackSaved, setFeedbackSaved] = useState(true);
   const chapters = useMemo(() => buildDepthChapters(model, fits), [model, fits]);
+  const coreFacets = useMemo(() => getSignatureFacets(model.signals), [model.signals]);
 
   const changeDepth = (nextDepth: ReadingDepth) => {
     if (nextDepth === "deep" && !deeperInterpretationUnlocked) return;
@@ -215,36 +225,19 @@ export default function ClarityReadingExperience({ profileId, profileName, model
         {offline ? "Local profile and evidence" : "Full profile and evidence"}
       </Link>
 
-      <header className="sca-stage mb-8 max-w-4xl border border-[var(--sc-line-gold)] p-6 sm:p-9"><AstralSeal kind="reading"/>
-        <p className="sc-eyebrow mb-3">{offline ? "Offline human-depth reading" : "Human-depth reading"}</p>
-        <h1 id="clarity-reading-title" className="sc-display sc-display-gradient mb-5 text-4xl sm:text-6xl lg:text-7xl">{profileName}, let&apos;s follow the pattern into real life.</h1>
-        <p className="max-w-3xl text-lg leading-8 text-[var(--sc-stone)]">{model.diamondBrief ?? model.summary}</p>
-      </header>
-
-      <SoulSignature key={profileId} signals={model.signals}/>
-
-      <section aria-labelledby="core-synthesis-title" className="sc-panel sc-panel-gold relative mb-6 overflow-hidden p-6 sm:p-9">
-        <div
-          className="pointer-events-none absolute inset-0 opacity-70"
-          aria-hidden="true"
-          style={{ background: "radial-gradient(circle at 92% 5%, rgba(154,116,220,.16), transparent 31%), radial-gradient(circle at 14% 100%, rgba(217,182,111,.06), transparent 25%)" }}
-        />
-        <div className="relative mb-4 flex items-center gap-3 text-[var(--sc-gold-bright)]"><Sparkles aria-hidden="true" className="h-5 w-5" /><span className="text-[11px] font-bold uppercase tracking-[0.18em]">Core synthesis</span></div>
-        <h2 id="core-synthesis-title" className="relative mb-4 font-serif text-3xl font-medium text-[var(--sc-ivory)] sm:text-5xl">{model.title}</h2>
-        <p className="relative max-w-3xl text-base leading-8 text-[var(--sc-stone)]">{model.groundedAction}</p>
-        {model.connectionPrompt && <p className="relative mt-4 leading-7"><strong>Relationships: </strong>{model.connectionPrompt}</p>}
-        {model.streetTranslation && <p className="relative mt-4 leading-7"><strong>Street Translation: </strong>{model.streetTranslation}</p>}
-        {model.coreContradiction && (
-          <div className="relative mt-6 rounded-2xl border border-[rgba(154,116,220,.2)] bg-[rgba(154,116,220,.06)] p-4 sm:p-5" aria-label="Cross-system tension">
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[#d6c8f5]">Cross-system tension</p>
-            <p className="max-w-3xl leading-7 text-[var(--sc-ivory-soft)]">{model.coreContradiction}</p>
-            <p className="mt-3 text-xs leading-5 text-[var(--sc-stone)]">A tension means two supported symbolic themes can coexist. It is not proof of an inner conflict, diagnosis, or fixed identity.</p>
-          </div>
-        )}
-      </section>
+      <DiamondResultsOverview profileName={profileName} offline={offline} model={model} coreFacets={coreFacets} seal={<SoulSignaturePreview facets={coreFacets}/> }
+        onOpenChapters={() => focusDestination(readingRef.current)}
+        onOpenSystems={() => { setSystemsOpen(true); focusDestination(systemsButtonRef.current); }}
+        onOpenEvidence={() => {
+          if (evidenceRef.current) {
+            evidenceRef.current.open = true;
+            focusDestination(evidenceRef.current.querySelector("summary"));
+          }
+        }}
+      />
 
       <section className="sc-panel mb-6 p-4 sm:p-6" data-testid="reading-systems-inspector">
-        <button type="button" aria-expanded={systemsOpen} aria-controls={systemsId} onClick={() => setSystemsOpen(open => !open)} className="flex w-full min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg text-left font-semibold text-[var(--sc-ivory)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-gold)]">Explore your systems and charts<ChevronDown aria-hidden="true" className={`h-5 w-5 shrink-0 text-[var(--sc-gold)] ${systemsOpen ? "rotate-180" : ""}`} /></button>
+        <button ref={systemsButtonRef} type="button" aria-expanded={systemsOpen} aria-controls={systemsId} onClick={() => setSystemsOpen(open => !open)} className="scd-results-target flex w-full min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg text-left font-semibold text-[var(--sc-ivory)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-gold)]">Explore your systems and charts<ChevronDown aria-hidden="true" className={`h-5 w-5 shrink-0 text-[var(--sc-gold)] ${systemsOpen ? "rotate-180" : ""}`} /></button>
         <div id={systemsId} hidden={!systemsOpen} className={systemsOpen ? "mt-4 space-y-4" : "hidden"}>
           <p className="text-sm leading-6 text-[var(--sc-stone)]">These are the admitted results for this saved profile. Calculations and symbolic interpretations are different kinds of information.</p>
           <div className="grid gap-3 sm:grid-cols-3" aria-label="Core system results">
@@ -268,6 +261,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
               </section>
             ))}
           </div>
+          {systemsOpen && <SoulSignature key={profileId} signals={model.signals}/>}
           <SynthesisReflectionInspector connections={model.diamondConnections??[]} signals={model.signals}/>
           <Link href={getProfilePath(profileId)} className="sc-button-secondary inline-flex min-h-11">Open this profile's full charts and evidence</Link>
         {Boolean(model.planetaryReadings?.length) && <section className="mt-4 grid gap-4 sm:grid-cols-2" aria-label="Your planetary placement readings">
@@ -313,7 +307,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
         </div>
       </section>
 
-      <section aria-label="Reading depth" className="mb-6 rounded-2xl border border-[var(--sc-line)] bg-white/[0.035] p-4">
+      <section ref={readingRef} tabIndex={-1} aria-label="Reading depth" className="scd-results-target mb-6 rounded-2xl border border-[var(--sc-line)] bg-white/[0.035] p-4">
         <p className="mb-3 text-sm font-semibold text-[var(--sc-ivory-soft)]">Choose how far to go</p>
         <div className="grid gap-2 sm:grid-cols-3" role="group" aria-label="Choose reading depth">
           {(["quick", "standard", "deep"] as ReadingDepth[]).map((option) => {
@@ -370,14 +364,14 @@ export default function ClarityReadingExperience({ profileId, profileName, model
         </section>
       )}
 
-      <section aria-label="Human-depth reading chapters" className="mb-6 grid gap-5">
+      <section aria-label="Human-depth reading chapters" className="scd-reading-chapters mb-6 grid gap-5">
         {model.protectiveFunctionAvailable === false && (
           <aside className="rounded-xl border border-[var(--sc-line)] p-4 text-sm leading-6 text-[var(--sc-stone)]" aria-label="Protective function unavailable">
             <strong className="block text-[var(--sc-ivory-soft)]">Protective function not established</strong>
             {model.protectiveFunction}
           </aside>
         )}
-        <SoulJourneyNavigator key={profileId} chapters={chapters} renderChapter={(id)=>{
+        <SoulJourneyNavigator key={profileId} initiallyGuided chapters={chapters} renderChapter={(id)=>{
           const chapter=chapters.find(c=>c.id===id);
           return chapter?<DepthChapterCard key={chapter.id} chapter={chapter} depth={effectiveDepth} fit={fits[chapter.id]} feedbackSaved={feedbackSaved} onFit={(fit)=>recordFit(chapter.id,fit)}/>:null;
         }}/>
@@ -386,8 +380,8 @@ export default function ClarityReadingExperience({ profileId, profileName, model
       <section aria-labelledby="evidence-title" className="rounded-2xl border border-[var(--sc-line)] bg-white/[0.035] p-5 sm:p-6">
         <div className="mb-4 flex items-center gap-2 text-[var(--sc-teal)]"><ShieldCheck aria-hidden="true" className="h-5 w-5" /><h2 id="evidence-title" className="font-semibold text-[var(--sc-ivory)]">Evidence Trace</h2></div>
         <p className="mb-4 text-sm leading-6 text-[var(--sc-stone)]">The reading stays human-first. Sources, confidence, and unresolved limits remain available here when you want the receipts.</p>
-        <details className="group rounded-xl border border-[var(--sc-line)] bg-black/20 p-4">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg text-sm font-semibold text-[var(--sc-ivory-soft)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-gold)]">View Evidence Trace<ChevronDown aria-hidden="true" className="h-4 w-4 text-[var(--sc-gold)] transition group-open:rotate-180" /></summary>
+        <details ref={evidenceRef} className="group rounded-xl border border-[var(--sc-line)] bg-black/20 p-4">
+          <summary className="scd-results-target flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg text-sm font-semibold text-[var(--sc-ivory-soft)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-gold)]">View Evidence Trace<ChevronDown aria-hidden="true" className="h-4 w-4 text-[var(--sc-gold)] transition group-open:rotate-180" /></summary>
           <div className="pt-4">
             <EvidenceConstellation key={profileId} signals={model.signals}/>
             {model.signals.length > 0 ? <ul className="mb-5 grid gap-2 sm:grid-cols-2" aria-label="Reading evidence signals">{model.signals.map((signal) => <li key={signal.id} className={`rounded-xl border px-3 py-2.5 text-sm ${confidenceClass[signal.confidence]}`}><div><span className="font-semibold">{signal.label}:</span> {signal.value}</div><div className="mt-1 text-xs opacity-70">{signal.confidence} · {signal.source}</div></li>)}</ul> : <p className="mb-5 text-[var(--sc-stone)]">No supported summary signals are available.</p>}

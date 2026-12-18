@@ -562,3 +562,73 @@ test("local generation receipt persists through reload and quarantines changed i
   await testInfo.attach("local-receipt-historical-mobile", { body: await summary.screenshot(), contentType: "image/png" });
   expect(errors).toEqual([]);
 });
+
+test("Diamond overview reflects admitted inputs and opens real reading destinations", async ({ page }, testInfo) => {
+  test.skip(process.env.SOUL_CODEX_TEST_PARTIAL_CHART !== "1", "Requires the explicit isolated chart verification fixture.");
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const profile = await createProfile(page);
+  const reading = profile.replace("/profile/", "/reading/");
+  await page.goto(reading, { waitUntil: "domcontentloaded" });
+  const overview = page.getByTestId("diamond-results-overview");
+  await expect(overview.getByRole("heading", { name: "Your Diamond Results", exact: true })).toBeVisible();
+  await expect(overview.getByTestId("diamond-core-life-path")).toContainText("9");
+  await expect(overview.getByTestId("diamond-core-life-path")).toHaveAttribute("data-evidence", "calculated");
+  await expect(overview.getByTestId("diamond-core-rising")).toContainText("Not available");
+  await expect(overview.getByTestId("diamond-core-rising")).toHaveAttribute("data-evidence", "unresolved");
+
+  const inspector = page.getByTestId("reading-systems-inspector");
+  await expect(inspector.getByTestId("system-result-life-path")).toBeHidden();
+  await overview.getByRole("button", { name: "Charts & systems", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  const inspectorToggle = inspector.getByRole("button", { name: "Explore your systems and charts", exact: true });
+  await expect(inspectorToggle).toBeFocused();
+  await expect(inspectorToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(inspector.getByTestId("system-result-life-path").locator("dd").first()).toHaveText("9");
+  await expect(inspector.getByTestId("system-result-expression")).toContainText("Not available in this reading");
+  await inspectorToggle.click();
+  await expect(inspector.getByTestId("system-result-life-path")).toBeHidden();
+
+  await overview.getByRole("button", { name: "Explore your reading", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Reading depth", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Deep dive · Plus", exact: true })).toBeDisabled();
+  const journey = page.getByRole("region", { name: "Diamond Way chapter navigation", exact: true });
+  await expect(journey.getByRole("button", { name: "Guided journey", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(journey.locator("article")).toHaveCount(1);
+  const chapterChoices = journey.getByRole("navigation", { name: "Choose reading chapter", exact: true }).getByRole("button");
+  await expect(chapterChoices.first()).toHaveAttribute("aria-current", "step");
+  await journey.getByRole("button", { name: "Next chapter", exact: true }).click();
+  await expect(chapterChoices.nth(1)).toHaveAttribute("aria-current", "step");
+  await expect(chapterChoices.first()).not.toHaveAttribute("aria-current", "step");
+  await expect(journey.locator("article")).toHaveCount(1);
+  await journey.getByRole("button", { name: "Full reading", exact: true }).click();
+  expect(await journey.locator("article").count()).toBeGreaterThan(1);
+  await journey.getByRole("button", { name: "Guided journey", exact: true }).click();
+  await expect(journey.locator("article")).toHaveCount(1);
+
+  await overview.getByRole("button", { name: "Evidence trace", exact: true }).click();
+  const evidence = page.getByRole("region", { name: "Evidence Trace", exact: true });
+  await expect(evidence.locator("summary")).toBeFocused();
+  await expect(evidence.getByRole("list", { name: "Reading evidence signals", exact: true })).toBeVisible();
+  await expect(evidence.getByRole("list", { name: "Reading evidence signals", exact: true })).toContainText("Life Path:");
+  await evidence.locator("summary").click();
+
+  await page.goto(profile, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Verify complete profile systems", exact: true }).click();
+  await expect(page.getByTestId("verified-natal-chart")).toBeVisible();
+  await page.goto(reading, { waitUntil: "domcontentloaded" });
+  await expect(overview.getByTestId("diamond-core-sun")).toContainText("Virgo");
+  await expect(overview.getByTestId("diamond-core-sun")).toHaveAttribute("data-evidence", "verified-source");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const width of [320, 390, 768, 1365]) {
+    await page.setViewportSize({ width, height: 844 });
+    const geometry = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
+    expect(geometry.scroll, `Diamond results overflow at ${width}px`).toBeLessThanOrEqual(geometry.viewport + 1);
+    await expect(overview.getByRole("button", { name: "Explore your reading", exact: true })).toBeVisible();
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await testInfo.attach("diamond-overview-phone.png", { body: await overview.screenshot(), contentType: "image/png" });
+  await overview.getByRole("button", { name: "Explore your reading", exact: true }).click();
+  await testInfo.attach("diamond-guided-chapter-phone.png", { body: await journey.screenshot(), contentType: "image/png" });
+  expect(errors).toEqual([]);
+});

@@ -5,8 +5,8 @@ type Chapter={id:string;title:string;eyebrow:string};
 const icons={ "visible-pattern":Eye,"protective-function":ShieldCheck,gift:Gift,cost:Target,relationships:HeartHandshake } as const;
 const roman=["I","II","III","IV","V","VI","VII","VIII","IX","X"];
 /** Navigation over real admitted chapters; no inference, scoring or access mutation. */
-export function SoulJourneyNavigator({chapters,renderChapter}:{chapters:readonly Chapter[];renderChapter:(id:string)=>ReactNode}){
- const [guided,setGuided]=useState(false),[chosen,setChosen]=useState<string|null>(null);
+export function SoulJourneyNavigator({chapters,renderChapter,initiallyGuided=false}:{chapters:readonly Chapter[];renderChapter:(id:string)=>ReactNode;initiallyGuided?:boolean}){
+ const [guided,setGuided]=useState(initiallyGuided),[chosen,setChosen]=useState<string|null>(null);
  const uid=useId();
  const index=Math.max(0,chapters.findIndex(c=>c.id===chosen)),active=chapters[index];
  if(!active)return null;
