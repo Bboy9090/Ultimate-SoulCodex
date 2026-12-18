@@ -343,12 +343,19 @@ export default function ClarityReadingExperience({ profileId, profileName, model
       {deeperInterpretationUnlocked && effectiveDepth === "deep" && model.summaryProvenance && (
         <section className="mb-6 rounded-2xl border border-[var(--sc-line-gold)] bg-[linear-gradient(145deg,rgba(237,229,215,.08),rgba(34,29,47,.8))] p-5 sm:p-7" aria-label="Saved deeper interpretation" data-testid="diamond-saved-depth-summary">
           <p className="sc-eyebrow mb-3">Soul Codex+ · Saved interpretation</p>
-          <h2 className="font-serif text-2xl text-[var(--sc-ivory)] sm:text-3xl">Your deeper reading</h2>
-          <p className="mt-3 text-base leading-8 text-[var(--sc-ivory-soft)]">{model.summary}</p>
+          <h2 className="font-serif text-2xl text-[var(--sc-ivory)] sm:text-3xl">{model.historicalSummary ? "Historical reading · review required" : "Your deeper reading"}</h2>
+          <p className="mt-3 text-base leading-8 text-[var(--sc-ivory-soft)]">{model.historicalSummary ?? model.summary}</p>
           <p className="mt-4 border-t border-[var(--sc-line)] pt-3 text-sm leading-6 text-[var(--sc-stone)]" data-testid="diamond-summary-provenance">
             {model.summaryProvenance.status === "references-linked"
               ? `Source trail: ${model.summaryProvenance.linkedReferences} saved evidence reference(s) matched. This supports traceability, not proof of a behavioral claim or that the sources are still current.`
               : "Source trail: a matching evidence record for this saved interpretation is not established. Treat it as a reflection, not a verified personal finding."}
+          </p>
+          <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]" data-testid="diamond-summary-input-binding">
+            {model.summaryProvenance.inputBinding === "matches"
+              ? "Local numerology receipt: saved inputs and narrative match the recorded generation. This is an integrity check, not independent verification of astrology, Human Design, or behavior."
+              : model.summaryProvenance.inputBinding === "mismatch" || model.summaryProvenance.inputBinding === "unsupported"
+                ? "Local numerology receipt: the saved narrative cannot be matched to its recorded inputs and policy. It is retained here as historical text and excluded from current reading chapters."
+                : "Local numerology receipt: not established for this saved narrative. No exact source-input match is claimed."}
           </p>
           <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]" data-testid="diamond-summary-currency">
             {model.summaryProvenance.generatedAt

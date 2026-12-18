@@ -14,6 +14,7 @@ import { shouldOfferVerification, verificationOutcome, type VerificationAttempt 
 import { apiFetch, publicApiErrorMessage } from "@/lib/queryClient";
 import { buildUltimateCodexSynthesis } from "@/lib/ultimateCodexSynthesis";
 import { buildClarityReadingModel } from "@/lib/clarityReadingModel";
+import { inspectLocalNarrativeBinding } from "@/lib/localNarrativeReceipt";
 import { humanDesignAvailability } from "@/lib/humanDesignAvailability";
 import { useProductAccess } from "@/hooks/useProductAccess";
 import { tierAllowsCapability } from "@shared/product-access";
@@ -148,7 +149,6 @@ export default function OfflineProfilePage() {
 
   const astrology = profile.astrologyData;
   const numerology = profile.numerologyData;
-  const archetype = profile.archetypeData;
   const hasVerifiedCore = Boolean(verifiedSun && verifiedMoon);
   const supportedPlanetCount = ultimateCodex.placements.length;
   const hasRangeEvidence = Boolean(
@@ -193,6 +193,8 @@ export default function OfflineProfilePage() {
   const currentReading = canSeeInterpretationDepth || canSeeFullNumerology
     ? buildClarityReadingModel(reconciledProfile, { fullNameNumerology: canSeeFullNumerology, humanDesignCore: canSeeHumanDesignCore, interpretationDepth: canSeeInterpretationDepth })
     : freeReading;
+  const localBinding = canSeeInterpretationDepth ? inspectLocalNarrativeBinding(profile, profile.depthInterpretation) : "unbound";
+  const savedDepthIsHistorical = localBinding === "mismatch" || localBinding === "unsupported";
   const visibleDailyGuidance = currentReading.groundedAction;
   const dailyGuidance = splitDailyGuidance(visibleDailyGuidance);
   const visibleBiography = currentReading.diamondBrief ?? currentReading.summary;
@@ -373,7 +375,6 @@ export default function OfflineProfilePage() {
             </div>
             <p className="font-serif text-2xl font-medium leading-snug text-[var(--sc-ivory)]" data-testid="daily-guidance-headline">{dailyGuidance.headline}</p>
             {dailyGuidance.detail && <p className="mt-3 text-sm leading-7 text-[var(--sc-stone)]">{dailyGuidance.detail}</p>}
-            <div className="mt-5 flex flex-wrap gap-2">{archetype.strengths.slice(0, 3).map((item) => <span key={item} className="rounded-full border border-[var(--sc-line)] bg-white/[0.035] px-3 py-1 text-xs text-[var(--sc-stone)]">{item}</span>)}</div>
           </div>
         </section>
 
@@ -529,8 +530,18 @@ export default function OfflineProfilePage() {
                     ? "Unknown-time range analysis is complete. Stable-across-range placements may influence synthesis with explicit range provenance. Conditional placements remain branch-only; houses and Midheaven stay unavailable until birth time is known."
                     : "This local reading uses deterministic numerology only. The calendar Sun candidate is display-only until ephemeris verification or full-day range analysis. Time-sensitive astronomy remains unresolved rather than guessed."}</p></div></div></div>
 
-        {canSeeInterpretationDepth ? (
-          <DepthSoulGuide interpretation={profile.depthInterpretation} />
+        {canSeeInterpretationDepth && savedDepthIsHistorical ? (
+          <section className="sc-panel p-5 sm:p-6" data-testid="identity-historical-depth" aria-label="Historical interpretation">
+            <p className="sc-eyebrow">Saved reading · review required</p>
+            <h2 className="mt-2 font-serif text-2xl font-medium text-[var(--sc-ivory)]">Your saved narrative needs review</h2>
+            <p className="mt-3 text-sm leading-7 text-[var(--sc-ivory-soft)]">The local generation receipt no longer matches the saved inputs or supported policy. Current guidance uses available supported inputs instead. Your historical summary remains accessible in Deep Dive.</p>
+            <Link href={readingHref} className="sc-button-primary mt-5 inline-flex">Review the saved reading</Link>
+          </section>
+        ) : canSeeInterpretationDepth ? (
+          <section data-testid="identity-current-depth" aria-label="Saved interpretation">
+            <p className="mb-3 text-sm leading-6 text-[var(--sc-stone)]">{localBinding === "matches" ? "Local numerology generation receipt matches the saved inputs and narrative. This is an integrity check, not independent verification of behavior." : "An exact source-input receipt is not established for this saved narrative."}</p>
+            <DepthSoulGuide interpretation={profile.depthInterpretation} />
+          </section>
         ) : (
           <section className="sc-panel sc-panel-gold p-5 sm:p-6" data-testid="free-offline-diamond-clarity">
             <p className="sc-eyebrow">Diamond clarity · Free</p>
