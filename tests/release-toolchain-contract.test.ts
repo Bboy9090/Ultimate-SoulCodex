@@ -139,7 +139,7 @@ test("native distributable versions agree with the canonical release manifest", 
     assert.ok(patch >= manifestPatch, `native ${nativeVersion} must not trail manifest ${releaseVersion}`);
   }
   assert.equal(iosVersion, androidVersion, "iOS and Android native versions must agree");
-  assert.match(iosProject, new RegExp(`MARKETING_VERSION = ${iosVersion.replaceAll(".", "\.")};`));
+  assert.match(iosProject, new RegExp(`MARKETING_VERSION = ${iosVersion.replaceAll(".", "\\.")};`));
   assert.match(iosProject, new RegExp(`CURRENT_PROJECT_VERSION = ${iosBuild};`));
   assert.ok(Number(iosBuild) >= 4_000_004);
   assert.ok(Number(androidBuild) >= 4_000_004);
