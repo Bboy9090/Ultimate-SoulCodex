@@ -44,6 +44,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - name: Exact source
         env:
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -70,7 +71,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: soul-circle-real-${{ github.sha }}
+          name: soul-circle-real-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
             artifacts/soul-circle-real
             test-results

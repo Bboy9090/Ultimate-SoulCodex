@@ -1,5 +1,7 @@
+import {personalChartCusps,personalPlanetHouse,admittedChartLongitude} from "./personalChartGeometry";
 import {
   calcBirthday,
+  calcPersonalYear,
   calcExpression,
   calcLifePath,
   calcMaturity,
@@ -8,8 +10,9 @@ import {
   hasCompleteMinuteRangeEvidence,
 } from "@soulcodex/core";
 import { SOUL_CODEX_PRODUCTION_SYSTEM_REGISTRY } from "@shared/system-registry";
+import { calculateMajorAspects, LEGACY_COMPAT_MAJOR_ASPECT_POLICY_V1, type VerifiedLongitudePlacement } from "../../../shared/major-aspect-engine";
 import { humanDesignChannelLabel, humanDesignDefinedChannels, normalizeHumanDesignCenters } from "./humanDesignDisplay";
-import { getSynthesisPlacement, getVerifiedPlacement } from "./placementVerification";
+import { getSynthesisPlacement, getVerifiedPlacement, reconciledPlacementRecord } from "./placementVerification";
 import { hasGovernedMidheaven } from "./governedMidheaven";
 import { hasVerifiedHumanDesignTrust } from "./profileVerificationReconciliation";
 import { humanDesignAvailability } from "./humanDesignAvailability";
@@ -175,13 +178,14 @@ function validSign(value: unknown): value is keyof typeof SIGN_META {
 }
 
 function finiteNumber(value: unknown): number | null {
+  // Missing or malformed values must never become 0° or an exact zero orb.
+  if (typeof value !== "number" && (typeof value !== "string" || !/^[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(value.trim()))) return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
 
 function validHouse(value: unknown): number | null {
-  const n = Number(value);
-  return Number.isInteger(n) && n >= 1 && n <= 12 ? n : null;
+  return typeof value==="number" && Number.isInteger(value) && value >= 1 && value <= 12 ? value : null;
 }
 
 function governedEvidence(
@@ -215,8 +219,7 @@ function verifiedSupportingPoint(
 
 function normalizedLongitude(value: unknown): number | null {
   const n = finiteNumber(value);
-  if (n === null) return null;
-  return ((n % 360) + 360) % 360;
+  return n!==null&&n>=0&&n<360?n:null;
 }
 
 function placementLongitude(placement: AnyRecord | undefined): number | null {
@@ -227,59 +230,26 @@ function placementLongitude(placement: AnyRecord | undefined): number | null {
   );
 }
 
-function placementDegree(placement: AnyRecord | undefined): number | null {
-  const direct = finiteNumber(placement?.degree);
-  if (direct !== null) return Math.round(direct * 100) / 100;
-  const longitude = placementLongitude(placement);
-  return longitude === null ? null : Math.round((longitude % 30) * 100) / 100;
-}
-
-function numericValue(value: unknown): number | null {
-  if (value === null || value === undefined || value === "") return null;
-  const n = Number(value);
-  return Number.isInteger(n) ? n : null;
-}
-
-function canonicalNumerology(profile: AnyRecord, numerology: AnyRecord, includeNameNumerology = true) {
+function canonicalNumerology(profile: AnyRecord, targetYear:number, includeNameNumerology = true) {
   const birthDate = typeof profile?.birthDate === "string" ? profile.birthDate.slice(0, 10) : null;
   const fullBirthName = includeNameNumerology && typeof profile?.fullBirthName === "string" && profile.fullBirthName.trim()
     ? profile.fullBirthName.trim()
     : null;
 
-  let lifePath: number | null = null;
-  let birthday: number | null = null;
-  let expression: number | null = null;
-  let soulUrge: number | null = null;
-  let personality: number | null = null;
-  let maturity: number | null = null;
-
-  if (birthDate) {
+  const calculate = (fn: () => number): number | null => {
     try {
-      lifePath = calcLifePath(birthDate);
-      birthday = calcBirthday(birthDate);
-    } catch {
-      lifePath = null;
-      birthday = null;
-    }
-  }
+      const value = fn();
+      return ([1,2,3,4,5,6,7,8,9,11,22,33].includes(value)) ? value : null;
+    } catch { return null; }
+  };
+  const lifePath = birthDate ? calculate(() => calcLifePath(birthDate)) : null;
+  const birthday = birthDate ? calculate(() => calcBirthday(birthDate)) : null;
+  const expression = fullBirthName ? calculate(() => calcExpression(fullBirthName)) : null;
+  const soulUrge = fullBirthName ? calculate(() => calcSoulUrge(fullBirthName)) : null;
+  const personality = fullBirthName ? calculate(() => calcPersonality(fullBirthName)) : null;
+  const maturity = birthDate && fullBirthName ? calculate(() => calcMaturity(birthDate, fullBirthName)) : null;
 
-  if (birthDate && fullBirthName) {
-    try {
-      expression = calcExpression(fullBirthName);
-      soulUrge = calcSoulUrge(fullBirthName);
-      personality = calcPersonality(fullBirthName);
-      maturity = calcMaturity(birthDate, fullBirthName);
-    } catch {
-      expression = null;
-      soulUrge = null;
-      personality = null;
-      maturity = null;
-    }
-  }
-
-  const personalYear = numerology?.evidenceStates?.personalYear === "verified"
-    ? numericValue(numerology.personalYear ?? numerology.personalYearNumber)
-    : null;
+  const personalYear = birthDate ? calculate(() => calcPersonalYear(birthDate, targetYear)) : null;
 
   return { lifePath, birthday, expression, soulUrge, personality, maturity, personalYear };
 }
@@ -308,7 +278,7 @@ function identityHash(signature: string[]): { fingerprint: string; codexNumber: 
 
 function topKey(counts: Map<string, number>): string | null {
   const values = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  if (!values.length || values[0][1] <= 0) return null;
+  if (!values.length || values[0][1] <= 0 || values[0][1] === values[1]?.[1]) return null;
   return values[0][0];
 }
 
@@ -367,51 +337,37 @@ export type UltimateCodexAccess = {
 export function buildUltimateCodexSynthesis(
   profile: AnyRecord,
   access: UltimateCodexAccess = { fullNameNumerology: true, humanDesignCore: true, humanDesignDetails: true },
+  targetYear = new Date().getFullYear(),
 ): UltimateCodexSynthesis {
   const astrology = (profile?.verifiedAstrologyData ?? profile?.astrologyData ?? {}) as AnyRecord;
-  const numerology = (profile?.numerologyData ?? {}) as AnyRecord;
   const hd = (access.humanDesignCore === false ? {} : (profile?.humanDesignData ?? {})) as AnyRecord;
-  const personalityData = (profile?.personalityData ?? {}) as AnyRecord;
 
+  const risingRecord = reconciledPlacementRecord(astrology,"rising") as AnyRecord | null;
+  const houseCusps = personalChartCusps(astrology);
   const placements: UltimateCodexPlacement[] = [];
   for (const key of PLANETS) {
-    const placement = astrology?.planets?.[key] as AnyRecord | undefined;
+    const placement = reconciledPlacementRecord(astrology,key) as AnyRecord | undefined;
     const synthesisPlacement = getSynthesisPlacement(placement);
     if (!synthesisPlacement || !validSign(synthesisPlacement.sign)) continue;
     const exactVerified = synthesisPlacement.evidenceState === "verified";
-    const house = exactVerified ? validHouse(astrology?.planetaryHouses?.[key]) : null;
+    const longitude = exactVerified ? admittedChartLongitude(astrology,key) : null;
+    const house = personalPlanetHouse(astrology,key,houseCusps);
     placements.push({
       key,
       label: PLANET_LABELS[key],
       sign: synthesisPlacement.sign,
       house,
-      degree: exactVerified ? placementDegree(placement) : null,
-      longitude: exactVerified ? placementLongitude(placement) : null,
+      degree: longitude === null ? null : Math.min(29.99,Math.round((longitude%30)*100)/100),
+      longitude,
       element: SIGN_META[synthesisPlacement.sign].element,
       modality: SIGN_META[synthesisPlacement.sign].modality,
       evidenceState: synthesisPlacement.evidenceState,
     });
   }
 
-  const houseCusps = Array.isArray(astrology?.houses)
-    ? astrology.houses
-        .filter((row: AnyRecord) =>
-          governedEvidence(row, "ASTRO-EQUAL-HOUSE-v1") &&
-          validHouse(row?.house) !== null &&
-          validSign(row?.sign)
-        )
-        .map((row: AnyRecord) => ({
-          house: Number(row.house),
-          sign: String(row.sign),
-          degree: finiteNumber(row.degree),
-          longitude: normalizedLongitude(row.longitude),
-        }))
-        .sort((a: { house: number }, b: { house: number }) => a.house - b.house)
-    : [];
-
   const supportingPoints: UltimateCodexPoint[] = [];
   const pointSpecs = [
-    ["rising", "Rising", astrology?.rising, null],
+    ["rising", "Rising", risingRecord, null],
     ["midheaven", "Midheaven", astrology?.midheaven, null],
     ["northNode", "North Node", astrology?.northNode, validHouse(astrology?.northNode?.house)],
     ["southNode", "South Node", astrology?.southNode, validHouse(astrology?.southNode?.house)],
@@ -419,32 +375,54 @@ export function buildUltimateCodexSynthesis(
   ] as const;
   for (const [key, label, point, house] of pointSpecs) {
     if (!verifiedSupportingPoint(key, point as AnyRecord | undefined)) continue;
+    // A supporting sign is not authority for exact angular precision.
+    // Rising uses the shared verified chart boundary; other governed points
+    // must agree with their own longitude. Derive degree from that longitude,
+    // never from a potentially stale standalone degree field.
+    const candidateLongitude = key === "rising"
+      ? admittedChartLongitude(astrology, "rising")
+      : placementLongitude(point);
+    const longitude = candidateLongitude !== null &&
+      Object.keys(SIGN_META)[Math.floor(candidateLongitude / 30)] === point.sign
+      ? candidateLongitude : null;
     supportingPoints.push({
       key,
       label,
       sign: point.sign,
       house,
-      degree: placementDegree(point),
-      longitude: placementLongitude(point),
+      degree: longitude === null ? null : Math.min(29.99, Math.round((longitude % 30) * 100) / 100),
+      longitude,
     });
   }
 
-  const aspects = Array.isArray(astrology?.aspects)
-    ? astrology.aspects
-        .filter((row: AnyRecord) =>
-          typeof row?.planet1 === "string" &&
-          typeof row?.planet2 === "string" &&
-          typeof row?.aspect === "string" &&
-          finiteNumber(row?.orb) !== null &&
-          row?.policyId === "ASTRO-ASPECT-MAJOR-v1"
-        )
-        .map((row: AnyRecord) => ({
-          planet1: String(row.planet1),
-          planet2: String(row.planet2),
-          aspect: String(row.aspect).toLowerCase(),
-          orb: Number(row.orb),
-        }))
-    : [];
+  // A policy label alone cannot establish an aspect. Recheck persisted rows
+  // against the same approved geometry engine used by the server.
+  const aspectInputs: VerifiedLongitudePlacement[] = [];
+  for (const p of placements) {
+    if (p.evidenceState !== "verified" || p.longitude === null ||
+        !validSign(p.sign) || Object.keys(SIGN_META)[Math.floor(p.longitude / 30)] !== p.sign) continue;
+    aspectInputs.push({body: PLANET_LABELS[p.key as typeof PLANETS[number]] as VerifiedLongitudePlacement["body"], longitudeDegrees:p.longitude, verificationStatus:"verified"});
+  }
+  const chironPoint = supportingPoints.find(p => p.key === "chiron");
+  if (chironPoint && chironPoint.longitude !== null &&
+      Object.keys(SIGN_META)[Math.floor(chironPoint.longitude / 30)] === chironPoint.sign) {
+    aspectInputs.push({body:"Chiron",longitudeDegrees:chironPoint.longitude,verificationStatus:"verified"});
+  }
+  const expectedAspects = calculateMajorAspects(aspectInputs);
+  const storedAspects: AnyRecord[] = Array.isArray(astrology?.aspects) ? astrology.aspects : [];
+  const aspects = expectedAspects.flatMap(expected => {
+    const a = expected.bodyA.toLowerCase(), b = expected.bodyB.toLowerCase();
+    const matching = storedAspects.filter(row => {
+      if (row?.policyId !== LEGACY_COMPAT_MAJOR_ASPECT_POLICY_V1.policyId ||
+          typeof row.planet1 !== "string" || typeof row.planet2 !== "string" || typeof row.aspect !== "string") return false;
+      const first = row.planet1.toLowerCase(), second = row.planet2.toLowerCase();
+      const orb = finiteNumber(row.orb);
+      return ((first === a && second === b) || (first === b && second === a)) &&
+        row.aspect.toLowerCase() === expected.aspect && orb !== null && orb >= 0 &&
+        Math.abs(orb - expected.orbDegrees) <= 0.000001;
+    });
+    return matching.length ? [{planet1:a,planet2:b,aspect:expected.aspect,orb:expected.orbDegrees}] : [];
+  });
 
   const elementCounts = new Map<string, number>();
   const modalityCounts = new Map<string, number>();
@@ -469,7 +447,7 @@ export function buildUltimateCodexSynthesis(
     personality,
     maturity,
     personalYear,
-  } = canonicalNumerology(profile, numerology, access.fullNameNumerology !== false);
+  } = canonicalNumerology(profile, targetYear, access.fullNameNumerology !== false);
 
   const verifiedHd = hasVerifiedHumanDesignTrust(hd);
   const stableHdComponent = (key: string): string | null => {
@@ -544,7 +522,8 @@ export function buildUltimateCodexSynthesis(
 
   const unresolved: string[] = [];
   if (placements.length < PLANETS.length) unresolved.push(`${PLANETS.length - placements.length} natal planet placement(s) are neither verified nor stable across the full range and are excluded.`);
-  if (houseCusps.length < 12) unresolved.push(`${12 - houseCusps.length} house cusp(s) are not verified and are excluded.`);
+  if (houseCusps.length < 12) unresolved.push("Complete coherent Equal House cusp geometry anchored to verified Rising is unavailable; planetary house assignments are excluded.");
+  else if (placements.some(p=>p.house===null)) unresolved.push("One or more admitted planetary placements lack a reconciled house assignment; those houses are excluded.");
   for (const [key, label] of [["rising","Rising"],["midheaven","Midheaven"],["northNode","North Node"],["southNode","South Node"],["chiron","Chiron"]] as const) {
     if (!supportingPoints.some((point) => point.key === key)) unresolved.push(`${label} is unavailable or conditional under the current evidence and is excluded from the main synthesis.`);
   }
@@ -564,7 +543,7 @@ export function buildUltimateCodexSynthesis(
   const completeNumerology = Boolean(lifePath && birthday && expression && soulUrge && personality && maturity);
   const completeSupportingPoints = supportingPoints.length === 5;
   const coverage: UltimateCodexCoverage =
-    systemsPresent >= 3 && placements.length === 10 && houseCusps.length === 12 && completeSupportingPoints && verifiedHd && completeNumerology
+    systemsPresent >= 3 && verifiedPlacementCount === 10 && placements.every(p=>p.longitude!==null&&p.house!==null) && houseCusps.length === 12 && completeSupportingPoints && verifiedHd && completeNumerology
       ? "complete"
       : systemsPresent >= 2
         ? "partial"
@@ -672,7 +651,7 @@ export function buildUltimateCodexSynthesis(
       ? "Separate public expression from private need: ask which number describes what you are doing outwardly and which describes what you need internally before deciding that they conflict."
       : null,
     hdAuthority
-      ? `Use verified Human Design Authority (${hdAuthority}) as one optional decision ritual, then compare the outcome with lived experience instead of treating the system as a command.`
+      ? `Use the admitted Human Design Authority (${hdAuthority}) as one optional decision ritual, then compare the outcome with lived experience instead of treating the system as a command.`
       : null,
     "When systems disagree, prefer observed lived experience over symbolic interpretation. Keep the evidence, revise the meaning.",
   ]);
@@ -793,11 +772,6 @@ export function buildUltimateCodexSynthesis(
     });
   }
 
-  const personalityEvidenceState =
-    typeof personalityData.evidenceState === "string" ? personalityData.evidenceState : null;
-  const personalityAssessed =
-    personalityEvidenceState === "assessed" || personalityEvidenceState === "verified";
-
   const systemSummary = [
     {
       system: "Natal planets / Big Three",
@@ -818,7 +792,7 @@ export function buildUltimateCodexSynthesis(
     },
     {
       system: "Major aspects",
-      status: placements.length === 10 ? "governed from verified longitudes" : "partial / unresolved",
+      status: aspectInputs.filter(row => row.body !== "Chiron").length === 10 && aspects.length === expectedAspects.length ? "governed from verified longitudes" : "partial / unresolved",
       detail: `${aspects.length} governed major aspect(s) · ${hardAspects.length} square/opposition tension aspect(s)`,
     },
     {
@@ -828,7 +802,7 @@ export function buildUltimateCodexSynthesis(
     },
     {
       system: "Numerology",
-      status: completeNumerology ? "deterministic stable core" : lifePath ? "partial deterministic core" : "unresolved",
+      status: completeNumerology ? "deterministic stable core" : lifePath || birthday || expression || soulUrge || personality || maturity ? "partial deterministic core" : "unresolved",
       detail: unique([
         lifePath ? `LP ${lifePath}` : null,
         birthday ? `Birthday ${birthday}` : null,
@@ -836,7 +810,7 @@ export function buildUltimateCodexSynthesis(
         soulUrge ? `Soul Urge ${soulUrge}` : null,
         personality ? `Personality ${personality}` : null,
         maturity ? `Maturity ${maturity}` : null,
-        personalYear ? `Personal Year ${personalYear} (current cycle; excluded from stable fingerprint)` : null,
+        personalYear ? `Personal Year ${personalYear} (${targetYear} calendar year; excluded from stable fingerprint)` : null,
       ]).join(" · ") || "No governed number available.",
     },
     {
@@ -850,10 +824,8 @@ export function buildUltimateCodexSynthesis(
     },
     {
       system: "Personality assessments",
-      status: personalityAssessed ? "user-assessed supporting evidence" : "not assessed / excluded",
-      detail: personalityAssessed
-        ? "Explicit user assessment may support reflection but is not diagnostic evidence."
-        : "No explicit governed assessment state is present, so personality labels do not influence the combined Codex.",
+      status: "not assessed / excluded",
+      detail: "Questionnaire-based systems are outside the birth-derived Codex, even if a legacy assessment exists.",
     },
     {
       system: "Astrocartography",

@@ -12,6 +12,7 @@ import {
   circleSharedPlacements,
   circleViewerPlacements,
   disclosedChips,
+  friendProjectionsAgree,
   explainSoulCircleError,
   inviteMessage,
   inviteUrl,
@@ -20,7 +21,7 @@ import {
   splitUpdates,
   toggleField,
 } from "../client/src/lib/soulCircleClient";
-import { circleDailyReflection, circleLocalDate, circleRelationshipStory, compareFriendCharts } from "../client/src/lib/friendChartCompatibility";
+import { circleOrbitInsights, circleDailyReflection, circleLocalDate, circleRelationshipStory, compareFriendCharts } from "../client/src/lib/friendChartCompatibility";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -235,4 +236,83 @@ test("daily reflection is stable for a date, rotates across admitted themes, and
   assert.equal(circleDailyReflection([free[0],free[0]],"friendship",days[0]),null);
   assert.equal(circleLocalDate(new Date(2026,10,29,23,59)),"2026-11-29");
   assert.equal(circleLocalDate(new Date(2026,10,30,0,0)),"2026-11-30");
+});
+
+test("orbit preview is compact, evidence-bounded and does not manufacture a contrast", () => {
+  const mine = [{key:"moon",sign:"Virgo" as const},{key:"mercury",sign:"Virgo" as const}];
+  const theirs = [{key:"moon",sign:"Libra" as const},{key:"mercury",sign:"Virgo" as const}];
+  const matches = compareFriendCharts(mine,theirs).friendshipMatches;
+  const full = circleOrbitInsights(matches);
+  assert.equal(full.length,4);
+  assert.equal(full.find(x=>x.key==="signature")?.text,"Communication: Virgo / Virgo");
+  assert.equal(full.find(x=>x.key==="contrast")?.text,"Emotional rhythm: Virgo / Libra");
+  const limited = circleOrbitInsights(matches.slice(0,1));
+  assert.equal(limited.length,4);
+  assert.ok(!JSON.stringify(limited).includes("Communication"));
+  assert.equal(circleOrbitInsights(matches.filter(x=>x.key==="mercury")).length,3);
+  assert.deepEqual(circleOrbitInsights([]),[]);
+  assert.deepEqual(circleOrbitInsights([matches[0],matches[0]]),[]);
+  assert.deepEqual(circleOrbitInsights([{...matches[0],key:"mars"}]),[]);
+  assert.ok(!JSON.stringify(full).includes("/100"));
+});
+test("orbit reuses the authenticated route, fresh projection and existing tier boundary", () => {
+  const page=read("client/src/pages/SoulCirclePage.tsx");
+  const orbit=read("client/src/components/SoulOrbit.tsx");
+  assert.match(page, /<SoulOrbit friends=\{friends\} \/>/);
+  assert.match(orbit, /soulCircleApi\.getFriend\(id\)/);
+  assert.match(orbit, /friend\?\.theirChartStatus === "shared"/);
+  assert.match(orbit, /tierAllowsCapability\(tier, "interpretation_depth"\)/);
+  assert.match(orbit, /<ConnectionPreview key=\{selected\.id\}/);
+  assert.match(orbit, /ticket !== generation/);
+  assert.match(orbit, /visibilitychange/);
+  assert.doesNotMatch(orbit, /localStorage|sessionStorage|birthDate|birthTime|latitude|longitude|humanDesign/i);
+});
+test("malformed or duplicate shared placements never produce artificial overlap",()=>{
+  const projected={comparisonChart:[
+    {key:"moon",sign:"Virgo",house:3},{key:"moon",sign:"Leo",house:4},
+    {key:"mercury",sign:"Virgo",house:0},{key:"unknown",sign:"Leo",house:1}
+  ],moonSign:"Virgo"};
+  assert.deepEqual(circleSharedPlacements(projected),[{key:"mercury",sign:"Virgo"}]);
+  assert.deepEqual(comparablePlacements({comparisonChart:"not-an-array" as any}),[]);
+  assert.deepEqual(circleSharedPlacements({moonSign:"Virgo",comparisonChart:[{key:"moon",sign:"invalid",house:4}]}),[]);
+});
+test("private detail view discards stale and hidden projections and gates on hydration",()=>{
+  const page=read("client/src/pages/SoulCircleFriendPage.tsx");
+  assert.match(page,/setTimeout\(discard, 60_000\)/);
+  assert.match(page,/document\.visibilityState !== "visible"\) discard\(\)/);
+  assert.match(page,/version !== requestVersion\.current/);
+  assert.match(page,/isHydrated \? circleViewerPlacements/);
+  assert.match(page,/admittedMatches\.length\}\/4 friendship placements/);
+});
+
+test("friend roster and detail projections reject stale or expanded disclosure", () => {
+  const roster = {
+    id: "link-1",
+    displayName: "Soul Circle friend",
+    theirChartStatus: "shared" as const,
+    theirChart: { sunSign: "Virgo", moonSign: "Cancer" },
+    iShare: null,
+  };
+  const detail = { ...roster, myPreview: null };
+  assert.equal(friendProjectionsAgree(roster, detail), true);
+
+  // A revocation or partial field reduction must defeat a formerly allowed view.
+  assert.equal(friendProjectionsAgree(
+    { ...roster, theirChartStatus: "not_shared", theirChart: null },
+    roster,
+  ), false);
+  assert.equal(friendProjectionsAgree(
+    { ...roster, theirChart: { sunSign: "Virgo" } },
+    roster,
+  ), false, "even unchanged 'shared' status does not authorize an old Moon");
+  assert.equal(friendProjectionsAgree(
+    { ...roster, displayName: "Soul Circle friend" },
+    { ...roster, displayName: "Old consented display name" },
+  ), false);
+  assert.equal(friendProjectionsAgree(
+    { ...roster, id: "different-link" },
+    roster,
+  ), false);
+  const changedMyGrant = { ...roster, iShare: { fields: ["sunSign" as const], expiresAt: "2026-12-09T12:00:00Z" } };
+  assert.equal(friendProjectionsAgree(changedMyGrant, roster), false, "old outgoing grant must not be displayed alongside a new roster");
 });

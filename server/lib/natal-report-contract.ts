@@ -1,4 +1,6 @@
 import type { NatalReportInput } from "../natalReportPdf";
+import { calcLifePath } from "@soulcodex/core";
+import { quarantineStoredProfileEvidence } from "./profile-birth-evidence-integrity";
 import { hasApprovedVerifiedHumanDesignTrust } from "../services/human-design-trust";
 
 type PlacementLike = {
@@ -25,6 +27,9 @@ type ProfileLike = {
   birthDate: Date;
   birthTime?: string | null;
   birthLocation?: string | null;
+  timezone?: string | null;
+  latitude?: string | number | null;
+  longitude?: string | number | null;
   astrologyData?: unknown;
   numerologyData?: unknown;
   humanDesignData?: unknown;
@@ -98,10 +103,13 @@ function verifiedHumanDesign(value: unknown): Record<string, string> {
   return result;
 }
 
-function lifePathNumber(value: unknown): number | null {
-  const numerology = record(value);
-  const candidate = numerology.lifePath ?? numerology.lifePathNumber;
-  return typeof candidate === "number" && Number.isFinite(candidate) ? candidate : null;
+function lifePathNumber(birthDate: Date): number | null {
+  if (!(birthDate instanceof Date) || !Number.isFinite(birthDate.getTime())) return null;
+  try {
+    return calcLifePath(birthDate.toISOString().slice(0, 10));
+  } catch {
+    return null;
+  }
 }
 
 function describePlacement(label: string, value: unknown, role: string): string {
@@ -112,12 +120,11 @@ function describePlacement(label: string, value: unknown, role: string): string 
   return `${label} is independently verified as ${sign}. In this report, ${role} is symbolic interpretation layered on top of that verified astronomical placement; it is not a diagnosis or a fixed personality fact.`;
 }
 
-function reportHighlights(astrology: Record<string, any>, numerology: Record<string, any>, humanDesign: Record<string, any>): string[] {
+function reportHighlights(astrology: Record<string, any>, lifePath: number | null, humanDesign: Record<string, any>): string[] {
   const highlights: string[] = [];
   const sun = verifiedSign(astrology.sun);
   const moon = verifiedSign(astrology.moon);
   const rising = verifiedSign(astrology.rising);
-  const lifePath = lifePathNumber(numerology);
 
   highlights.push(sun ? `Sun verified: ${sun}.` : `Sun unresolved: ${placementReason(astrology.sun, "verification evidence is incomplete")}`);
   highlights.push(moon ? `Moon verified: ${moon}.` : `Moon unresolved: ${placementReason(astrology.moon, "verified birth-time evidence or independent verification is incomplete")}`);
@@ -130,9 +137,11 @@ function reportHighlights(astrology: Record<string, any>, numerology: Record<str
   return highlights;
 }
 
-export function buildNatalReportInput(profile: ProfileLike, options: { premiumAccess?: boolean } = {}): NatalReportInput {
+export function buildNatalReportInput(storedProfile: ProfileLike, options: { premiumAccess?: boolean } = {}): NatalReportInput {
+  // The private export is still a current reading. Ownership and entitlement
+  // cannot make stale stored astronomical evidence current.
+  const profile = quarantineStoredProfileEvidence(storedProfile);
   const astrology = record(profile.astrologyData);
-  const numerology = record(profile.numerologyData);
   const humanDesignRecord = record(profile.humanDesignData);
   const archetype = record(profile.archetypeData);
 
@@ -141,7 +150,7 @@ export function buildNatalReportInput(profile: ProfileLike, options: { premiumAc
   const risingSign = verifiedSign(astrology.rising);
   const sunPlanet = verifiedPlanet(astrology.sun);
   const moonPlanet = verifiedPlanet(astrology.moon);
-  const lifePath = lifePathNumber(numerology);
+  const lifePath = lifePathNumber(profile.birthDate);
   const humanDesign = verifiedHumanDesign(humanDesignRecord);
 
   const safePlanets: Record<string, Record<string, number | string>> = {};
@@ -158,7 +167,6 @@ export function buildNatalReportInput(profile: ProfileLike, options: { premiumAc
     houses: [],
     aspects: [],
     numerology: lifePath === null ? {} : { lifePathNumber: lifePath },
-    verification: astrology.verification ?? null,
   };
 
   const archetypeTitle = typeof archetype.title === "string" ? archetype.title.trim() : "";
@@ -184,7 +192,7 @@ export function buildNatalReportInput(profile: ProfileLike, options: { premiumAc
       bigThreeSun: describePlacement("Sun", astrology.sun, "Sun language explores conscious identity, vitality, and what a person may deliberately develop"),
       bigThreeMoon: describePlacement("Moon", astrology.moon, "Moon language explores emotional processing, habit, and felt safety"),
       bigThreeRising: describePlacement("Ascendant", astrology.rising, "Ascendant language explores first response, presentation, and how a person enters situations"),
-      whatStandsOut: reportHighlights(astrology, numerology, humanDesignRecord),
+      whatStandsOut: reportHighlights(astrology, lifePath, humanDesignRecord),
       workingInterpretation: `${symbolicSummary} Keep any interpretation that improves recognition or decision-making, and reject wording that does not fit lived experience.`,
       elementEmphasis: "Full element emphasis is withheld in this release because Soul Codex does not yet promote the complete independently verified planetary set required for a defensible chart-wide element balance.",
       houseEmphasis: "House emphasis, Midheaven, nodes, Chiron, and planetary house placements are intentionally not claimed until those calculations have their own approved verification evidence.",
