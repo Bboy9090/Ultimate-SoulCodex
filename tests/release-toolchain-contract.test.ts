@@ -139,7 +139,7 @@ test("native distributable versions agree with the canonical release manifest", 
     assert.ok(patch >= manifestPatch, `native ${nativeVersion} must not trail manifest ${releaseVersion}`);
   }
   assert.equal(iosVersion, androidVersion, "iOS and Android native versions must agree");
-  assert.match(iosProject, new RegExp(`MARKETING_VERSION = ${iosVersion.replaceAll(".", "\\.")};`));
+  assert.match(iosProject, new RegExp(`MARKETING_VERSION = ${iosVersion.replaceAll(".", "\.")};`));
   assert.match(iosProject, new RegExp(`CURRENT_PROJECT_VERSION = ${iosBuild};`));
   assert.ok(Number(iosBuild) >= 4_000_004);
   assert.ok(Number(androidBuild) >= 4_000_004);
@@ -165,4 +165,27 @@ test("release evidence gates explicitly checkout and prove the candidate, not th
   const security = await text(".github/workflows/device-security-data-integrity-gate.yml");
   assert.match(security, /run: npm audit --omit=dev --audit-level=moderate/);
   assert.match(security, /run: npm audit --audit-level=high/);
+});
+
+
+test("December 2026 dependency advisory fixes remain in the installed lock graph", async () => {
+  const manifest = JSON.parse(await text("package.json"));
+  const lock = JSON.parse(await text("package-lock.json"));
+  const minimums = { protobufjs: [7, 6, 6], semver: [7, 8, 6], vite: [8, 3, 7] } as const;
+  for (const [name, minimum] of Object.entries(minimums)) {
+    const entries = Object.entries(lock.packages as Record<string, { version?: string }>).filter(
+      ([path]) => path === "node_modules/" + name || path.endsWith("/node_modules/" + name),
+    );
+    assert.ok(entries.length, name + " must be present in the lock");
+    for (const [path, entry] of entries) {
+      const match = entry.version?.match(/^(\d+)\.(\d+)\.(\d+)$/);
+      assert.ok(match, path + " must have a stable release version");
+      const actual = match.slice(1).map(Number);
+      const firstDifference = actual.findIndex((value, index) => value !== minimum[index]);
+      assert.ok(firstDifference === -1 || actual[firstDifference] > minimum[firstDifference],
+        path + " must resolve at least the advisory-patched version " + minimum.join("."));
+    }
+  }
+  assert.equal(manifest.devDependencies.vite, lock.packages["node_modules/vite"].version,
+    "The pinned Vite manifest must match its resolved lock version");
 });
