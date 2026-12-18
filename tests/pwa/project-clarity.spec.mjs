@@ -567,7 +567,7 @@ test("Diamond overview reflects admitted inputs and opens real reading destinati
   test.skip(process.env.SOUL_CODEX_TEST_PARTIAL_CHART !== "1", "Requires the explicit isolated chart verification fixture.");
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  const profile = await createProfile(page);
+  const profile = await createProfile(page, "10:10");
   const reading = profile.replace("/profile/", "/reading/");
   await page.goto(reading, { waitUntil: "domcontentloaded" });
   const overview = page.getByTestId("diamond-results-overview");
