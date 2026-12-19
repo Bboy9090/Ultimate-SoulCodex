@@ -1,5 +1,5 @@
-// SOUL-ASCENSION-v1: original symbolic reflection, not a validated psychological instrument.
-export const VERSION = "SOUL-ASCENSION-v1";
+// SOUL-ASCENSION-v2: original symbolic reflection, not a validated psychological instrument.
+export const VERSION = "SOUL-ASCENSION-v2";
 export const WINDOW_DAYS = 30;
 export const stages = ["Survival", "Awakening", "Embodiment"] as const;
 export type Stage = typeof stages[number];
@@ -70,7 +70,7 @@ export const paths = {
 export type Sign = keyof typeof paths;
 export const signs = Object.keys(paths) as Sign[];
 export const dimensions = ["Regulation", "Pattern awareness", "Self-awareness", "Boundaries", "Adaptability", "Accountability", "Purpose"] as const;
-export const contexts = ["Relationships", "Responsibilities", "Personal life"] as const;
+export const contexts = ["Relationships", "Responsibilities", "Personal life", "Emotional life"] as const;
 type Dimension = typeof dimensions[number];
 type Context = typeof contexts[number];
 type Item = { id: string; dimension: Dimension; context: Context; reverse: boolean; prompt: string };
@@ -97,6 +97,13 @@ export const items: readonly Item[] = [
   item("s5","Adaptability","Personal life",false,"I revised a personal expectation when evidence showed it was no longer realistic."),
   item("s6","Accountability","Personal life",true,"I avoided an achievable corrective step after recognizing a mistake I could address."),
   item("s7","Purpose","Personal life",false,"I followed through on a small action connected to something I value."),
+  item("e1","Regulation","Emotional life",false,"When a strong feeling arose, I allowed time to settle before making a consequential choice."),
+  item("e2","Pattern awareness","Emotional life",true,"I repeated a way of coping that I had already noticed made my distress worse."),
+  item("e3","Self-awareness","Emotional life",false,"I distinguished the feeling I was having from the facts I knew."),
+  item("e4","Boundaries","Emotional life",false,"When it was safe, I allowed myself time or space to process a feeling rather than forcing myself to ignore it."),
+  item("e5","Adaptability","Emotional life",true,"I kept using a coping approach that was not helping even when an accessible alternative was available."),
+  item("e6","Accountability","Emotional life",false,"After noticing that a reaction was unhelpful, I chose a feasible corrective action rather than condemning myself."),
+  item("e7","Purpose","Emotional life",false,"Even with difficult feelings present, I took an achievable action consistent with a value I had identified."),
 ];
 export type Answer = 0 | 1 | 2 | 3 | null;
 export type Answers = Partial<Record<string, Answer>>;
@@ -104,7 +111,11 @@ export const choices = [
   [0, "Never or almost never"], [1, "Less than half the time"], [2, "About half or more"], [3, "Almost every time"], [null, "No opportunity / cannot judge"],
 ] as const;
 type Group = { label: string; answered: number; mean: number | null };
-export type Result = { status: "incomplete" | "insufficient" | "mixed" | "stage"; stage: Stage | null; answered: number; dimensions: Group[]; contexts: Group[]; reason: string; version: typeof VERSION };
+export type ContextExpression = Group & { stage: Stage | null };
+export const CONTEXT_MIN = 6;
+export const TOTAL_MIN = 24;
+export const DIMENSION_MIN = 3;
+export type Result = { status: "incomplete" | "insufficient" | "mixed" | "stage"; stage: Stage | null; answered: number; dimensions: Group[]; contexts: ContextExpression[]; reason: string; version: typeof VERSION };
 function validAnswer(value: unknown): value is Answer {
   return value === null || value === 0 || value === 1 || value === 2 || value === 3;
 }
@@ -122,20 +133,38 @@ export function assess(answers: Answers): Result {
     return { label, answered: values.length, mean: values.length ? values.reduce((a,b) => a+b,0)/values.length : null };
   }
   const ds = dimensions.map(d => group(d,items.filter(q => q.dimension === d)));
-  const cs = contexts.map(c => group(c,items.filter(q => q.context === c)));
-  const base = { answered, dimensions: ds, contexts: cs, version: VERSION };
+  const complete = items.every(q=>Object.hasOwn(answers,q.id));
+  const cs: ContextExpression[] = contexts.map(c => {
+    const qs = items.filter(q => q.context === c);
+    const g = group(c, qs);
+    const values = qs.flatMap(q => {
+      const value = answers[q.id];
+      return typeof value === "number" ? [q.reverse ? 3 - value : value] : [];
+    });
+    const stage = !complete || g.answered < CONTEXT_MIN || g.mean === null ? null
+      : Math.max(...values) - Math.min(...values) >= 2 ? null
+      : g.mean >= 2.5 && values.every(v=>v>=2) ? "Embodiment"
+      : g.mean <= 1 && values.every(v=>v<=1) ? "Survival"
+      : "Awakening";
+    return {...g, stage};
+  });
+  const base = { answered, dimensions: ds, contexts: cs, version: VERSION } as const;
   const result = (status: Result["status"], stage: Stage | null, reason: string): Result => ({...base,status,stage,reason});
-  if (items.some(q => !Object.hasOwn(answers,q.id))) return result("incomplete",null,"Answer every item or choose no opportunity.");
-  if (answered < 18 || ds.some(g => g.answered < 2) || cs.some(g => g.answered < 5)) return result("insufficient",null,"Not enough observed opportunities across all dimensions and contexts.");
+  if (!complete) return result("incomplete",null,"Answer every item or choose no opportunity.");
+  if (answered < TOTAL_MIN || ds.some(g => g.answered < DIMENSION_MIN) || cs.some(g => g.answered < CONTEXT_MIN)) return result("insufficient",null,"Not enough observed opportunities across all dimensions and contexts.");
   const dm = ds.map(g=>g.mean!);
   const cm = cs.map(g=>g.mean!);
   const overall = dm.reduce((a,b)=>a+b,0)/dm.length; // Equal dimension weighting despite skipped opportunities.
-  if (Math.max(...dm)-Math.min(...dm) >= 1.5 || Math.max(...cm)-Math.min(...cm) >= 1.25) return result("mixed",null,"Your reported patterns differ substantially across life areas; no single animal stage is assigned.");
+  if (cs.some(g=>g.stage===null) || Math.max(...dm)-Math.min(...dm) >= 1.5 || Math.max(...cm)-Math.min(...cm) >= 1.25) return result("mixed",null,"Your reported patterns differ substantially across life areas; no single animal stage is assigned.");
   if (overall >= 2.5 && dm.every(v=>v>=2) && cm.every(v=>v>=2)) return result("stage","Embodiment","Consistent reported constructive responses across dimensions and contexts.");
   if (overall <= 1 && dm.every(v=>v<=1.5) && cm.every(v=>v<=1.5)) return result("stage","Survival","Reported responses may currently emphasize protection or immediate coping.");
   return result("stage","Awakening","Reported responses suggest a developing or variable practice of constructive choices.");
 }
 export function animalFor(sign: unknown, result: Result): Form | null {
-  if (typeof sign !== "string" || !Object.hasOwn(paths,sign) || result.status !== "stage" || !result.stage) return null;
-  return paths[sign as Sign][stages.indexOf(result.stage)] ?? null;
+  return result.status === "stage" ? animalForStage(sign,result.stage) : null;
+}
+
+export function animalForStage(sign: unknown, stage: Stage | null): Form | null {
+  if (typeof sign !== "string" || !Object.hasOwn(paths,sign) || !stage) return null;
+  return paths[sign as Sign][stages.indexOf(stage)] ?? null;
 }

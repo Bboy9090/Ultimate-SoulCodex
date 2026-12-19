@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'shared/archetype-ascension.ts'
+      - 'shared/archetype-ascension-history.ts'
       - 'client/src/components/ArchetypeAscension.tsx'
       - 'client/src/pages/CodexToolsPage.tsx'
       - 'tests/archetype-ascension.test.ts'
