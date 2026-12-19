@@ -31,6 +31,11 @@ on:
       - "client/src/theme/soul-astral-instruments.css"
       - "client/src/index.css"
       - "tests/pwa/soul-astral-instruments*"
+      - "tests/native-entry-retry-browser.mjs"
+      - "vite.config.ts"
+      - "client/index.html"
+      - "client/src/main.tsx"
+      - "ios/App/App/SoulCodexBridgeViewController.swift"
       - ".github/workflows/soul-astral-instruments.yml"
   workflow_dispatch:
 permissions:
@@ -66,6 +71,23 @@ jobs:
         run: ./node_modules/.bin/esbuild tests/pwa/soul-astral-instruments-harness.tsx --bundle --platform=browser --format=iife --jsx=automatic --outfile="$RUNNER_TEMP/soul-astral-instruments.js"
       - name: Browser acceptance
         run: SOUL_ASTRAL_BUNDLE="$RUNNER_TEMP/soul-astral-instruments.js" "$RUNNER_TEMP/soul-browser-tools/node_modules/.bin/playwright" test --config=tests/pwa/soul-astral-instruments.config.mjs
+      - name: Build native payload for startup-recovery regression
+        env:
+          VITE_API_URL: https://soulcodex.up.railway.app
+          VITE_RELEASE_VERSION: 4.1.3
+          VITE_RELEASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          VITE_API_CONTRACT: foundation-v4
+        run: |
+          npm run build:workspaces
+          npm run build:capacitor
+          node --experimental-vm-modules scripts/verify-native-entry-preload.mjs dist/public
+      - name: Native entry retry and readiness — actual Chromium and WebKit
+        env:
+          PLAYWRIGHT_RESOLVE_FROM: ${{ runner.temp }}/soul-browser-tools/package.json
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/native-entry-retry
+          node tests/native-entry-retry-browser.mjs dist/public | tee artifacts/native-entry-retry/browser-retry.jsonl
       - name: Upload screenshot evidence
         if: always()
         uses: actions/upload-artifact@v6
@@ -73,6 +95,7 @@ jobs:
           name: soul-astral-instruments-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
             artifacts/soul-astral
+            artifacts/native-entry-retry
             test-results
           if-no-files-found: warn
           retention-days: 14

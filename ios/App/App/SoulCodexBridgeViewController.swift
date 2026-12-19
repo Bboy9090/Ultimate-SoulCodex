@@ -16,6 +16,8 @@ class SoulCodexBridgeViewController: CAPBridgeViewController {
 // This cover has no fixed display duration and never reports a successful load.
 private final class OpeningView: UIView, WKScriptMessageHandler {
     private static let channel = "soulCodexDocumentPaint"
+    private static let readyChannel = "soulCodexApplicationReady"
+    private var pendingReadyRoute: String?
     private weak var browser: WKWebView?
     private let retry = UIButton(type: .system)
     private let statusLabel = UILabel()
@@ -81,6 +83,52 @@ private final class OpeningView: UIView, WKScriptMessageHandler {
         """
         controller.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentEnd,
                                               forMainFrameOnly: true, in: .defaultClient))
+        // Loading feedback is not proof of application readiness. Keep the
+        // independent channel alive after the native cover hands off to HTML.
+        controller.add(cover, contentWorld: .defaultClient, name: readyChannel)
+        let readinessSource = """
+        (() => {
+          const channel = window.webkit?.messageHandlers?.soulCodexApplicationReady;
+          if (!channel) return;
+          let attempts = 0;
+          const visible = (element) => {
+            if (!element || element.disabled || element.getAttribute('aria-disabled') === 'true') return false;
+            const rect = element.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) return false;
+            for (let node = element; node; node = node.parentElement) {
+              const style = getComputedStyle(node);
+              if (node.hidden || node.getAttribute('aria-hidden') === 'true' ||
+                  style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) === 0) return false;
+            }
+            return true;
+          };
+          const route = () => {
+            const markers = document.documentElement.dataset;
+            if (document.visibilityState !== 'visible' ||
+                markers.soulcodexBoot !== 'ready' || markers.soulcodexModule !== 'loaded' ||
+                document.getElementById('soulcodex-boot-shell') ||
+                document.getElementById('soulcodex-boot-retry')) return null;
+            const main = document.querySelector('#main-content main');
+            if (!main || main.getAttribute('role') === 'status' ||
+                main.getAttribute('aria-busy') === 'true' ||
+                !visible(main.querySelector('h1'))) return null;
+            const path = window.location.pathname;
+            if ((path === '/create' || path === '/start') &&
+                visible(main.querySelector('form [data-testid="input-name"]')) &&
+                visible(main.querySelector('form [data-testid="button-onboarding-next"]'))) return 'onboarding';
+            if (path === '/' && visible(main.querySelector('a.sc-button-primary[href]'))) return 'home';
+            return null;
+          };
+          const check = () => {
+            const result = route();
+            if (result) channel.postMessage(result);
+            else if (++attempts < 60) setTimeout(check, 250);
+          };
+          requestAnimationFrame(() => requestAnimationFrame(check));
+        })();
+        """
+        controller.addUserScript(WKUserScript(source: readinessSource, injectionTime: .atDocumentEnd,
+                                              forMainFrameOnly: true, in: .defaultClient))
         cover.beginWaiting()
     }
 
@@ -97,15 +145,32 @@ private final class OpeningView: UIView, WKScriptMessageHandler {
     }
 
     @objc private func reloadDocument() {
+        pendingReadyRoute = nil
         beginWaiting()
         restart?()
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, message.webView === browser,
-              message.name == Self.channel, message.body as? String == "paint" else { return }
+              let signal = message.body as? String else { return }
+        if message.name == Self.readyChannel {
+            guard signal == "onboarding" || signal == "home" else { return }
+            pendingReadyRoute = signal
+            reportReadinessIfUncovered(controller)
+            return
+        }
+        guard message.name == Self.channel, signal == "paint" else { return }
         NSObject.cancelPreviousPerformRequests(withTarget: self)
         controller.removeScriptMessageHandler(forName: Self.channel, contentWorld: .defaultClient)
         removeFromSuperview()
+        reportReadinessIfUncovered(controller)
+    }
+
+    private func reportReadinessIfUncovered(_ controller: WKUserContentController) {
+        guard superview == nil, let route = pendingReadyRoute else { return }
+        pendingReadyRoute = nil
+        // Fixed enum only: no profile, input, or personal data in logs.
+        NSLog("SOULCODEX_NATIVE_APPLICATION_READY route=%@", route)
+        controller.removeScriptMessageHandler(forName: Self.readyChannel, contentWorld: .defaultClient)
     }
 }

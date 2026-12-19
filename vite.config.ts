@@ -35,11 +35,38 @@ export default defineConfig({
             chunk.imports.forEach(visit);
           }
           visit(entry.fileName);
-          return Array.from(files, file => ({
+          const hints = Array.from(files, file => ({
             tag: "link",
             attrs: { rel: "modulepreload", href: "./" + file, crossorigin: "" },
             injectTo: "head" as const,
           }));
+          // A failed WebKit module fetch can survive reload. Remap the
+          // single local URL before module discovery so lazy routes and the
+          // bootstrap all import the same fresh instance on an explicit retry.
+          const entryPath = JSON.stringify("./" + entry.fileName);
+          return [{
+            tag: "script",
+            injectTo: "head-prepend" as const,
+            children: `(() => {
+              const path = ${entryPath};
+              const key = "soulcodex.retryEntry";
+              try {
+                const retry = sessionStorage.getItem(key) === path;
+                sessionStorage.removeItem(key);
+                if (retry && HTMLScriptElement.supports?.("importmap")) {
+                  const map = document.createElement("script");
+                  map.type = "importmap";
+                  map.textContent = JSON.stringify({ imports: { [path]: path + "?retry=" + Date.now() } });
+                  document.head.appendChild(map);
+                }
+              } catch { /* Continue with a normal load if storage is unavailable. */ }
+              document.addEventListener("click", event => {
+                if (document.documentElement.dataset.soulcodexModule !== "failed" ||
+                    event.target?.id !== "soulcodex-boot-retry") return;
+                try { sessionStorage.setItem(key, path); } catch { /* Normal reload. */ }
+              }, true);
+            })();`,
+          }, ...hints];
         },
       },
     },

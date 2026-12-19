@@ -64,6 +64,8 @@ jobs:
         env:
           VITE_RELEASE_SHA: ${{ env.CANDIDATE_SHA }}
         run: npm run build:capacitor
+      - name: Verify native entry preload graph
+        run: node --experimental-vm-modules scripts/verify-native-entry-preload.mjs dist/public
       - name: Reject unresolved ESM directory imports in server bundle
         shell: bash
         run: |
@@ -153,6 +155,7 @@ jobs:
           VITE_RELEASE_SHA: ${{ env.CANDIDATE_SHA }}
         run: |
           npm run build:capacitor
+          node --experimental-vm-modules scripts/verify-native-entry-preload.mjs dist/public
           npx cap sync android
           npm run mobile:validate:android
       - name: Install Firebase Android config (optional)
@@ -336,6 +339,7 @@ jobs:
           VITE_RELEASE_SHA: ${{ env.CANDIDATE_SHA }}
         run: |
           npm run build:capacitor
+          node --experimental-vm-modules scripts/verify-native-entry-preload.mjs dist/public
           npx cap sync ios
           npm run mobile:patch:ios
           npm run mobile:validate:ios

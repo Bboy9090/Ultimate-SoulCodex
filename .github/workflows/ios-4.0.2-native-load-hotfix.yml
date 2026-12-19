@@ -79,6 +79,7 @@ jobs:
           VITE_RELEASE_SHA: ${{ github.sha }}
         run: |
           npm run build:capacitor
+          node --experimental-vm-modules scripts/verify-native-entry-preload.mjs dist/public
           npx cap sync ios
           npm run mobile:patch:ios
           npm run mobile:validate:ios
@@ -261,7 +262,20 @@ jobs:
           if prepaint_blank and rendering_recovered:
               print("WebKit reported transient pre-paint blanking but recovered after a rendered layer commit.")
 
-          print("Simulator install, launch, survival window, screenshot, and fatal-log scan passed.")
+          # The initial screenshot is still required, but bright text in a
+          # native loading cover or a web error screen cannot establish readiness.
+          if logs.returncode != 0:
+              raise SystemExit("SIMULATOR_READINESS_LOG_UNAVAILABLE")
+          ready = re.search(r"SOULCODEX_NATIVE_APPLICATION_READY route=(onboarding|home)\b", runtime_log)
+          if not ready:
+              raise SystemExit("SIMULATOR_APPLICATION_NOT_READY_AT_FIRST_PAINT")
+          pathlib.Path("simulator-readiness.txt").write_text(
+              ready.group(0) + "\n", encoding="utf-8")
+          ready_screenshot = pathlib.Path("ios-ready-application.png")
+          run(["xcrun", "simctl", "io", udid, "screenshot", str(ready_screenshot)], timeout=120)
+          if not ready_screenshot.exists() or ready_screenshot.stat().st_size < 10000:
+              raise SystemExit("SIMULATOR_READY_SCREENSHOT_MISSING_OR_EMPTY")
+          print("Simulator install, launch, survival window, application readiness, screenshots, and fatal-log scan passed.")
           PY
 
       - name: Reject blank or purple-only first paint
@@ -272,7 +286,8 @@ jobs:
           import ImageIO
           import CoreGraphics
 
-          let url = URL(fileURLWithPath: "ios-4.1.0-launch.png") as CFURL
+          guard CommandLine.arguments.count == 2 else { fatalError("FIRST_PAINT_SCREENSHOT_ARGUMENT_MISSING") }
+          let url = URL(fileURLWithPath: CommandLine.arguments[1]) as CFURL
           guard let source = CGImageSourceCreateWithURL(url, nil),
                 let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
                 let provider = image.dataProvider,
@@ -307,7 +322,8 @@ jobs:
             exit(2)
           }
           SWIFT
-          xcrun swift "$RUNNER_TEMP/verify-first-paint.swift"
+          xcrun swift "$RUNNER_TEMP/verify-first-paint.swift" ios-4.1.0-launch.png
+          xcrun swift "$RUNNER_TEMP/verify-first-paint.swift" ios-ready-application.png
 
       - name: Verify bundled hotfix identity
         run: |
@@ -336,6 +352,8 @@ jobs:
           path: |
             ios-4.1.0-launch.png
             ios-4.1.0-runtime.log
+            ios-ready-application.png
+            simulator-readiness.txt
             simulator-launch.txt
             simulator-process.txt
             simulator-build.log
@@ -387,6 +405,7 @@ jobs:
           VITE_RELEASE_SHA: ${{ github.sha }}
         run: |
           sh ios/App/ci_scripts/ci_post_clone.sh
+          node --experimental-vm-modules scripts/verify-native-entry-preload.mjs dist/public
           npm run mobile:validate:ios
           node --import tsx --test tests/ios-native-load-hotfix.test.ts tests/ios-scene-lifecycle.test.ts
 
