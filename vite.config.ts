@@ -14,6 +14,35 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    // Native local files can start loading with the HTML. Keep the tiny
+    // error-handling bootstrap in charge of evaluation and leave routes lazy.
+    isCapacitorBuild && {
+      name: "native-entry-preload",
+      apply: "build",
+      transformIndexHtml: {
+        order: "post",
+        handler(_html, { bundle }) {
+          if (!bundle) return;
+          const entry = Object.values(bundle).find(chunk =>
+            chunk.type === "chunk" && chunk.facadeModuleId?.endsWith("/src/appEntry.tsx")
+          );
+          if (!entry) return;
+          const files = new Set<string>();
+          function visit(file: string) {
+            const chunk = bundle?.[file];
+            if (!chunk || chunk.type !== "chunk" || files.has(file) || chunk.isEntry) return;
+            files.add(file);
+            chunk.imports.forEach(visit);
+          }
+          visit(entry.fileName);
+          return Array.from(files, file => ({
+            tag: "link",
+            attrs: { rel: "modulepreload", href: "./" + file, crossorigin: "" },
+            injectTo: "head" as const,
+          }));
+        },
+      },
+    },
     ...(!isCapacitorBuild ? [runtimeErrorOverlay()] : []),
     ...(process.env.NODE_ENV !== "production" &&
     process.env.REPL_ID !== undefined
