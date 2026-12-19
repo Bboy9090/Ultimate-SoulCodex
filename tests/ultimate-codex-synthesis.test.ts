@@ -31,8 +31,9 @@ function profile(moonSign = "Virgo") {
   const planetaryHouses: Record<string, number> = {};
   Object.keys(signs).forEach((key, index) => {
     const sign = signs[key];
-    planets[key] = { verificationStatus: "verified", sign, evidence: placementEvidence, internalCandidate: { longitude: signStart[sign] + 3 + index } };
-    planetaryHouses[key] = key === "sun" || key === "moon" || key === "mercury" ? 10 : ((index + 2) % 12) + 1;
+    planets[key] = { verificationStatus: "verified", sign, evidence: placementEvidence, internalCandidate: { longitude: key === "sun" ? 151 : key === "mars" ? 239 : key === "pluto" ? 224 : signStart[sign] + 3 + index } };
+    // Synthetic geometry fixture: cusp one is 222°, and every house is computed from that origin.
+    planetaryHouses[key] = Math.floor(((planets[key].internalCandidate.longitude - 222 + 360) % 360) / 30) + 1;
   });
 
   const zodiac = ["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
@@ -42,6 +43,7 @@ function profile(moonSign = "Virgo") {
     verifiedAstrologyData: {
       planets,
       planetaryHouses,
+      houseSystem: "equal",
       rising: { verificationStatus: "verified", sign: "Scorpio", evidence: placementEvidence, internalCandidate: { longitude: 222 } },
       midheaven: { verificationStatus: "verified", sign: "Leo", longitude: 130, degree: 10, policyId: "ASTRO-EQUAL-HOUSE-v1", evidenceArtifactId: "equal-house-test-artifact" },
       northNode: { verificationStatus: "verified", sign: "Taurus", longitude: 48, degree: 18, house: 7, mode: "mean", policyId: "ASTRO-MEAN-NODE-v1", evidenceArtifactId: "mean-node-test-artifact" },
@@ -52,13 +54,13 @@ function profile(moonSign = "Virgo") {
         policyId: "ASTRO-EQUAL-HOUSE-v1",
         evidenceArtifactId: "equal-house-test-artifact",
         house: index + 1,
-        sign: zodiac[index],
+        sign: zodiac[(index+7)%12],
         degree: 12,
-        longitude: index * 30 + 12,
+        longitude: (222 + index * 30) % 360,
       })),
       aspects: [
-        { planet1: "sun", planet2: "mars", aspect: "square", orb: 2.1, policyId: "ASTRO-ASPECT-MAJOR-v1" },
-        { planet1: "moon", planet2: "venus", aspect: "trine", orb: 1.2, policyId: "ASTRO-ASPECT-MAJOR-v1" },
+        { planet1: "sun", planet2: "mars", aspect: "square", orb: 2, policyId: "ASTRO-ASPECT-MAJOR-v1" },
+        { planet1: "mercury", planet2: "jupiter", aspect: "trine", orb: 3, policyId: "ASTRO-ASPECT-MAJOR-v1" },
       ],
     },
     numerologyData: { lifePath: 4, birthday: 1, expression: 9, soulUrge: 9, personality: 9, maturity: 9, personalYear: 9, evidenceStates: { personalYear: "verified" } },
@@ -330,4 +332,149 @@ test("cross-system synthesis does not over-attribute single-system evidence", ()
     false,
     "single-system natal hard aspects must remain in the natal tension ledger rather than being mislabeled as cross-system evidence",
   );
+});
+
+test("missing numeric chart fields cannot become zero-degree geometry or zero-orb aspects", () => {
+  const input = profile();
+  input.verifiedAstrologyData.planets.sun = {sign:"Virgo",verificationStatus:"verified",evidence:placementEvidence,degree:null,longitude:" "};
+  input.verifiedAstrologyData.planets.jupiter.internalCandidate.longitude=275;
+  input.verifiedAstrologyData.aspects = [
+    {planet1:"sun",planet2:"mars",aspect:"square",orb:null as any,policyId:"ASTRO-ASPECT-MAJOR-v1"},
+    {planet1:"moon",planet2:"venus",aspect:"trine",orb:"" as any,policyId:"ASTRO-ASPECT-MAJOR-v1"},
+    {planet1:"mercury",planet2:"jupiter",aspect:"trine",orb:0,policyId:"ASTRO-ASPECT-MAJOR-v1"},
+  ];
+  const result = buildUltimateCodexSynthesis(input);
+  const sun = result.placements.find(row=>row.key==="sun");
+  assert.equal(sun?.longitude,null);
+  assert.equal(sun?.degree,null);
+  assert.equal(result.aspects.length,1);
+  assert.equal(result.aspects[0].orb,0);
+});
+
+test("numerology dependencies are independent and missing vowel results stay absent",()=>{
+  const result=buildUltimateCodexSynthesis({birthDate:"1990-09-17",fullBirthName:"Lynn"});
+  assert.ok(result.evidenceSignature.includes("num:lp:9"));
+  assert.ok(result.evidenceSignature.some(value=>value.startsWith("num:expression:")));
+  assert.ok(result.evidenceSignature.some(value=>value.startsWith("num:personality:")));
+  assert.ok(!result.evidenceSignature.some(value=>value.startsWith("num:soul:")));
+  const nameOnly=buildUltimateCodexSynthesis({birthDate:"1990-02-30",fullBirthName:"Ada"});
+  assert.ok(nameOnly.evidenceSignature.includes("num:expression:6"));
+  assert.ok(nameOnly.evidenceSignature.includes("num:soul:2"));
+  assert.ok(!nameOnly.evidenceSignature.some(value=>value.startsWith("num:lp:")||value.startsWith("num:maturity:")));
+});
+test("equal element and modality counts do not create a false dominant label",()=>{
+  const p=(sign:string)=>({sign,verificationStatus:"verified",evidence:placementEvidence});
+  const result=buildUltimateCodexSynthesis({verifiedAstrologyData:{planets:{sun:p("Aries"),moon:p("Taurus")}}});
+  assert.equal(result.dominantElement,null);
+  assert.equal(result.dominantModality,null);
+});
+test("stored questionnaire results cannot alter birth-derived fusion",()=>{
+  const base={birthDate:"1990-09-17"};
+  assert.deepEqual(buildUltimateCodexSynthesis({...base,personalityData:{evidenceState:"assessed",mbti:{type:"INFP"},enneagram:{type:9}}}),buildUltimateCodexSynthesis(base));
+});
+test("stored aspect labels must agree with verified geometry; duplicates cannot inflate evidence",()=>{
+  const input=profile();
+  const valid={planet1:"sun",planet2:"mars",aspect:"square",orb:2,policyId:"ASTRO-ASPECT-MAJOR-v1"};
+  input.verifiedAstrologyData.aspects=[
+    valid,{...valid,planet1:"mars",planet2:"sun"},
+    {...valid,orb:2.1},{...valid,aspect:"trine",orb:0},
+    {...valid,planet2:"sun",aspect:"conjunction",orb:0},
+    {...valid,planet2:"unknown"},
+    {...valid,planet2:"moon",aspect:"conjunction",orb:3,policyId:"unapproved"},
+  ];
+  const result=buildUltimateCodexSynthesis(input);
+  assert.deepEqual(result.aspects,[{planet1:"sun",planet2:"mars",aspect:"square",orb:2}]);
+  input.verifiedAstrologyData.planets.mars.verificationStatus="candidate";
+  assert.deepEqual(buildUltimateCodexSynthesis(input).aspects,[]);
+});
+
+test("conflicting admitted chart aliases are withheld, not selected by precedence",()=>{
+ const input=profile();
+ (input.verifiedAstrologyData as any).sun={...input.verifiedAstrologyData.planets.sun,sign:"Leo"};
+ const result=buildUltimateCodexSynthesis(input);
+ assert.equal(result.placements.some(p=>p.key==="sun"),false);
+ assert.equal(result.aspects.some(a=>a.planet1==="sun"||a.planet2==="sun"),false);
+ assert.doesNotMatch(result.identitySignature,/Sun/);
+ const rootOnly=buildUltimateCodexSynthesis({verifiedAstrologyData:{sun:{sign:"Virgo",verificationStatus:"verified",evidence:placementEvidence}}});
+ assert.equal(rootOnly.placements.find(p=>p.key==="sun")?.sign,"Virgo");
+});
+test("malformed longitudes, nondecimal orbs and coercible houses cannot create exact geometry",()=>{
+ for(const value of [-1,360,511,"0x97"," ","Infinity",true]){
+  const input=profile();
+  input.verifiedAstrologyData.planets.sun.longitude=value;
+  input.verifiedAstrologyData.planets.sun.degree=null;
+  const result=buildUltimateCodexSynthesis(input);
+  assert.equal(result.placements.find(p=>p.key==="sun")?.longitude,null,String(value));
+  assert.equal(result.placements.find(p=>p.key==="sun")?.degree,null,String(value));
+  assert.equal(result.aspects.some(a=>a.planet1==="sun"||a.planet2==="sun"),false,String(value));
+ }
+ const input=profile();
+ (input.verifiedAstrologyData.planetaryHouses as any).sun=true;
+ (input.verifiedAstrologyData.aspects[0] as any).orb="0x2";
+ const result=buildUltimateCodexSynthesis(input);
+ assert.equal(result.placements.find(p=>p.key==="sun")?.house,null);
+ assert.equal(result.aspects.some(a=>a.planet1==="sun"||a.planet2==="sun"),false);
+});
+test("Personal Year is recomputed for explicit calendar year, never from cached verified labels",()=>{
+ const input=profile();
+ input.numerologyData.personalYear=99;
+ const a=buildUltimateCodexSynthesis(input,{},2026),b=buildUltimateCodexSynthesis(input,{},2027);
+ assert.match(a.systemSummary.find(r=>r.system==="Numerology")!.detail,/Personal Year 9 \(2026 calendar year/);
+ assert.match(b.systemSummary.find(r=>r.system==="Numerology")!.detail,/Personal Year 1 \(2027 calendar year/);
+ assert.deepEqual(a.evidenceSignature,b.evidenceSignature);
+ assert.equal(a.fingerprint,b.fingerprint);
+ assert.doesNotMatch(a.systemSummary.find(r=>r.system==="Numerology")!.detail,/Personal Year 99/);
+});
+
+test("technical synthesis rejects invalid cusp sets and conflicting house assignments",()=>{
+ for(const corrupt of [
+  (c:any)=>{c.houses[11]={...c.houses[0]};},
+  (c:any)=>{c.houses[3].longitude+=1;},
+  (c:any)=>{c.houses[3].degree+=1;},
+  (c:any)=>{c.houses[3].evidenceArtifactId="other-receipt";},
+  (c:any)=>{c.houseSystem="whole-sign";},
+  (c:any)=>{delete c.houses[4];},
+  (c:any)=>{c.rising.internalCandidate.longitude=223;},
+ ]){
+  const input=profile();corrupt(input.verifiedAstrologyData);
+  const result=buildUltimateCodexSynthesis(input);
+  assert.equal(result.houseCusps.length,0);
+  assert.ok(result.placements.every(p=>p.house===null));
+  assert.equal(result.stelliums.some(s=>s.kind==="house"),false);
+  assert.notEqual(result.coverage,"complete");
+  assert.equal(result.placements.length,10);
+ }
+ const input=profile();input.verifiedAstrologyData.planetaryHouses.sun=1;
+ const result=buildUltimateCodexSynthesis(input);
+ assert.equal(result.houseCusps.length,12);
+ assert.equal(result.placements.find(p=>p.key==="sun")?.house,null);
+ assert.notEqual(result.coverage,"complete");
+});
+
+test("supporting point degrees derive from sign-consistent admitted longitude, not stored degree", () => {
+  const input = profile();
+  const chart = input.verifiedAstrologyData;
+  chart.midheaven.degree = 29;
+  chart.chiron.degree = 0;
+  const points = buildUltimateCodexSynthesis(input).supportingPoints;
+  assert.equal(points.find(p => p.key === "midheaven")?.degree, 10);
+  assert.equal(points.find(p => p.key === "chiron")?.degree, 15);
+  assert.equal(points.find(p => p.key === "rising")?.degree, 12);
+});
+
+test("supporting point sign contradictions and malformed angles withhold exact precision", () => {
+  for (const longitude of [0, 360, -1, NaN, null, "0x69", ""] as const) {
+    const input = profile();
+    const chart = input.verifiedAstrologyData;
+    (chart.chiron as any).longitude = longitude;
+    (chart.rising.internalCandidate as any).longitude = longitude;
+    const result = buildUltimateCodexSynthesis(input);
+    for (const key of ["rising", "chiron"] as const) {
+      const point = result.supportingPoints.find(p => p.key === key);
+      assert.ok(point);
+      assert.equal(point.longitude, null);
+      assert.equal(point.degree, null);
+    }
+    assert.ok(result.aspects.every(a => a.planet1 !== "chiron" && a.planet2 !== "chiron"));
+  }
 });

@@ -3,6 +3,25 @@ on:
   pull_request:
     paths:
       - "client/src/components/SoulAtlasInstruments.tsx"
+      - "client/src/lib/soulCrystalGeometry.ts"
+      - "client/src/lib/soulCrystalWebGL.ts"
+      - "client/src/components/SoulCrystalWebGLCanvas.tsx"
+      - "tests/soul-crystal-webgl.test.ts"
+      - "client/src/lib/connectionCrystalModel.ts"
+      - "client/src/components/ConnectionCrystalScene.tsx"
+      - "client/src/components/OmniverseField.tsx"
+      - "client/src/components/OmniverseTraditions.tsx"
+      - "client/src/components/ElementalMaterial.tsx"
+      - "client/src/components/FourPillarsObservatory.tsx"
+      - "client/src/components/BodygraphConstellation.tsx"
+      - "client/src/lib/humanDesignGraph.ts"
+      - "packages/astrology/human-design-display-data.ts"
+      - "packages/astrology/bazi-calendar-candidate.ts"
+      - "client/src/components/CelestialMaterial.tsx"
+      - "client/src/components/PersonalPlanetObservatory.tsx"
+      - "shared/omniverse-system-candidates.ts"
+      - "client/src/components/NumerologyConstellation.tsx"
+      - "packages/core/compute/numerology.ts"
       - "client/src/components/SoulJourneyNavigator.tsx"
       - "client/src/components/ClarityReadingExperience.tsx"
       - "client/src/pages/TimelinePage.tsx"
@@ -25,6 +44,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Exact source
         env:
@@ -40,6 +60,8 @@ jobs:
           mkdir -p node_modules/@playwright
           ln -s "$RUNNER_TEMP/soul-browser-tools/node_modules/@playwright/test" node_modules/@playwright/test
           git diff --exit-code -- package.json package-lock.json
+      - name: Build canonical numerology workspace
+        run: npm run build -w @soulcodex/core
       - name: Bundle isolated browser fixture
         run: ./node_modules/.bin/esbuild tests/pwa/soul-astral-instruments-harness.tsx --bundle --platform=browser --format=iife --jsx=automatic --outfile="$RUNNER_TEMP/soul-astral-instruments.js"
       - name: Browser acceptance
@@ -48,7 +70,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: soul-astral-instruments-${{ github.sha }}
+          name: soul-astral-instruments-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
             artifacts/soul-astral
             test-results

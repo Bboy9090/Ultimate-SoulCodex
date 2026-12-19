@@ -9,6 +9,7 @@ function isLeapYear(year: number): boolean {
 }
 
 export function parseDateOnly(dateISO: string): DateOnlyParts {
+  if (typeof dateISO !== "string") throw new RangeError("Date must use YYYY-MM-DD");
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateISO);
   if (!match) throw new RangeError("Date must use YYYY-MM-DD");
 
@@ -30,7 +31,7 @@ export function parseDateOnly(dateISO: string): DateOnlyParts {
     31,
   ];
 
-  if (month < 1 || month > 12 || day < 1 || day > daysInMonth[month - 1]) {
+  if (year < 1 || month < 1 || month > 12 || day < 1 || day > daysInMonth[month - 1]) {
     throw new RangeError("Date must be a real calendar date");
   }
 

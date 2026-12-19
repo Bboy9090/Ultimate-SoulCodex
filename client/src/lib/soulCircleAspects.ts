@@ -7,6 +7,10 @@
  */
 import { ATLAS_SIGNS, type AtlasSign } from "./astrologyAtlas";
 import { CONNECTION_PLACEMENT_KEYS, type ConnectionPlacementKey } from "./connectionRepository";
+import { circularSeparationDegrees } from "../../../shared/major-aspect-engine";
+
+// Candidate policy only: not an authorization or a live Soul Circle feature.
+export const SOUL_CIRCLE_ASPECT_POLICY = "CIRCLE-SYNASTRY-CANDIDATE-v1" as const;
 
 export type VerifiedAspectPlacement = {
   key: ConnectionPlacementKey;
@@ -24,6 +28,7 @@ export type SoulCircleAspect = {
   allowedOrb: number;
 };
 export type SoulCircleAspectResult = {
+  policyId: typeof SOUL_CIRCLE_ASPECT_POLICY;
   aspects: SoulCircleAspect[];
   verifiedA: number;
   verifiedB: number;
@@ -50,18 +55,21 @@ function isVerified(value: unknown): value is VerifiedAspectPlacement {
     && row.degree >= 0 && row.degree < 30;
 }
 function sanitize(raw: readonly unknown[]): VerifiedAspectPlacement[] {
-  const byKey = new Map<ConnectionPlacementKey, VerifiedAspectPlacement>();
-  for (const row of raw) {
-    if (isVerified(row) && !byKey.has(row.key)) byKey.set(row.key, row);
+  const byKey = new Map<ConnectionPlacementKey, VerifiedAspectPlacement | null>();
+  for (const value of raw) {
+    if (!value || typeof value !== "object") continue;
+    const key = (value as Partial<VerifiedAspectPlacement>).key;
+    if (!key || !CONNECTION_PLACEMENT_KEYS.includes(key)) continue;
+    if (byKey.has(key)) { byKey.set(key,null); continue; }
+    byKey.set(key,isVerified(value) ? value : null);
   }
-  return CONNECTION_PLACEMENT_KEYS.flatMap(key => byKey.has(key) ? [byKey.get(key)!] : []);
+  return CONNECTION_PLACEMENT_KEYS.flatMap(key => {
+    const row = byKey.get(key);
+    return row ? [row] : [];
+  });
 }
 function longitude(row: VerifiedAspectPlacement): number {
   return ATLAS_SIGNS.indexOf(row.sign) * 30 + row.degree;
-}
-function angularSeparation(a: number, b: number): number {
-  const delta = Math.abs(a - b) % 360;
-  return Math.min(delta, 360 - delta);
 }
 
 /** Calculate cross-person aspects; no invented coordinates or aggregate verdict. */
@@ -72,7 +80,7 @@ export function compareVerifiedSoulCircleAspects(
   const a = sanitize(rawA), b = sanitize(rawB);
   const aspects: SoulCircleAspect[] = [];
   for (const first of a) for (const second of b) {
-    const separation = angularSeparation(longitude(first), longitude(second));
+    const separation = circularSeparationDegrees(longitude(first), longitude(second));
     const candidates = ASPECTS.map(spec => ({
       ...spec, difference: Math.abs(separation - spec.angle),
     })).filter(spec => spec.difference <= spec.orb)
@@ -84,6 +92,7 @@ export function compareVerifiedSoulCircleAspects(
     });
   }
   return {
+    policyId: SOUL_CIRCLE_ASPECT_POLICY,
     aspects, verifiedA: a.length, verifiedB: b.length,
     comparedPairs: a.length * b.length,
     excludedA: rawA.length - a.length,

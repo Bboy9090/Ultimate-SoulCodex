@@ -1,5 +1,6 @@
 import { ATLAS_SIGNS, type AtlasSign } from "./astrologyAtlas";
-import { getVerifiedPlacement } from "./placementVerification";
+import { getSynthesisPlacement, getVerifiedPlacement,reconciledPlacementRecord } from "./placementVerification";
+import {personalChartCusps,personalPlanetHouse} from "./personalChartGeometry";
 
 export const PERSONAL_ATLAS_HOUSE_CONTRACT = "ASTRO-EQUAL-HOUSE-v1";
 
@@ -61,26 +62,18 @@ function governedSign(
 
 /** Returns only evidence-bearing chart placements. It never falls back to legacy aliases. */
 export function personalAtlasPlacements(astrology: any): PersonalAtlasPlacement[] {
-  if (!astrology || astrology.houseSystem !== "equal") return [];
-  if (!Array.isArray(astrology.houses) || astrology.houses.length !== 12) return [];
-  if (astrology.houses.some((row: any, index: number) =>
-    row?.verificationStatus !== "verified" ||
-    row?.policyId !== PERSONAL_ATLAS_HOUSE_CONTRACT ||
-    typeof row?.evidenceArtifactId !== "string" ||
-    !row.evidenceArtifactId.trim() ||
-    row?.house !== index + 1 ||
-    !atlasSign(row?.sign)
-  )) return [];
+  const cusps = personalChartCusps(astrology ?? {});
+  if(cusps.length!==12)return [];
 
   const results: PersonalAtlasPlacement[] = [];
   for (const key of PLANETS) {
-    const placement = astrology.planets?.[key] as Placement | undefined;
+    const placement = astrology.planets?.[key] ? reconciledPlacementRecord(astrology,key) as Placement | undefined : undefined;
     const sign = verifiedDirectSign(placement);
-    const house = astrology.planetaryHouses?.[key];
+    const house = personalPlanetHouse(astrology,key,cusps);
     if (sign && validHouse(house)) results.push({ key, label: title(key), sign, house, kind: "planet" });
   }
 
-  const rising = verifiedDirectSign(astrology.rising);
+  const rising = astrology.rising ? verifiedDirectSign(reconciledPlacementRecord(astrology,"rising") as Placement | undefined) : null;
   if (rising) results.push({ key: "rising", label: "Ascendant / Rising", sign: rising, kind: "angle" });
 
   const midheaven = governedSign(astrology.midheaven, PERSONAL_ATLAS_HOUSE_CONTRACT);
@@ -103,15 +96,34 @@ export function personalAtlasPlacements(astrology: any): PersonalAtlasPlacement[
 }
 
 export function verifiedHouseCusps(astrology: any): Array<{ house: number; sign: AtlasSign }> {
-  if (!astrology || astrology.houseSystem !== "equal" || !Array.isArray(astrology.houses) || astrology.houses.length !== 12) return [];
-  return astrology.houses.every((row: any, index: number) =>
-    row?.verificationStatus === "verified" &&
-    row?.policyId === PERSONAL_ATLAS_HOUSE_CONTRACT &&
-    typeof row?.evidenceArtifactId === "string" &&
-    row.evidenceArtifactId.trim() &&
-    row?.house === index + 1 &&
-    atlasSign(row?.sign)
-  )
-    ? astrology.houses.map((row: any) => ({ house: row.house, sign: atlasSign(row.sign)! }))
-    : [];
+  return personalChartCusps(astrology ?? {}).map(row=>({house:row.house,sign:row.sign as AtlasSign}));
+}
+
+export type PersonalAtlasOverviewPlacement = PersonalAtlasPlacement & {
+  evidenceState: "verified" | "stable_across_range";
+};
+
+/** Presentation-only extension. Sharing still uses the stricter personalAtlasPlacements selector,
+ * now with reconciled Equal House geometry.
+ * A supported sign alone never admits a house or an exact position. */
+export function personalAtlasOverview(astrology: any): PersonalAtlasOverviewPlacement[] {
+  const governed = personalAtlasPlacements(astrology);
+  const rows: PersonalAtlasOverviewPlacement[] = [];
+  for (const key of PLANETS) {
+    const admitted = getSynthesisPlacement(reconciledPlacementRecord(astrology ?? {},key));
+    if (!admitted || !atlasSign(admitted.sign)) continue;
+    const full = governed.find(row => row.key === key);
+    if (full && admitted.evidenceState === "verified" && full.sign === admitted.sign) {
+      rows.push({ ...full, evidenceState: "verified" });
+    } else {
+      rows.push({ key, label: title(key), sign: atlasSign(admitted.sign)!, kind: "planet", evidenceState: admitted.evidenceState });
+    }
+  }
+  const rising = getVerifiedPlacement(reconciledPlacementRecord(astrology ?? {},"rising"));
+  const risingSign = atlasSign(rising?.sign);
+  if (risingSign) rows.push({key:"rising",label:"Ascendant / Rising",sign:risingSign,kind:"angle",evidenceState:"verified"});
+  for (const row of governed) {
+    if (row.kind !== "planet" && row.key !== "rising") rows.push({...row,evidenceState:"verified"});
+  }
+  return rows;
 }

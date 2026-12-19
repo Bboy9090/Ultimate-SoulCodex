@@ -108,3 +108,19 @@ export function placementDisplayStatus(value: PlacementLike | null | undefined):
       return "Unresolved";
   }
 }
+
+/** A duplicate admitted sign disagreement is not resolved by precedence.
+ * Keep the nested canonical record when present; a legacy root record is
+ * considered only when that canonical field is absent. Rising is root-first.
+ * This reconciles sign admission, not independent ephemeris provenance. */
+export function reconciledPlacementRecord(astrology: {planets?:Record<string,PlacementLike>;[key:string]:unknown},key:string):PlacementLike|null{
+  const root=astrology?.[key] as PlacementLike|null|undefined;
+  const nested=astrology?.planets?.[key];
+  const primary=key==="rising"?root:nested;
+  const secondary=key==="rising"?nested:root;
+  const a=getSynthesisPlacement(primary),b=getSynthesisPlacement(secondary);
+  if(a&&b&&a.sign!==b.sign)return null;
+  const chosen=primary??secondary;
+  const admitted=getSynthesisPlacement(chosen);
+  return admitted&&["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"].includes(admitted.sign)?chosen??null:null;
+}

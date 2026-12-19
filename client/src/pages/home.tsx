@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import Navigation from "@/components/navigation";
+import RealmGateway from "@/components/RealmGateway";
 import { SoulInteractive, SoulReveal, SoulStagger, SoulStaggerItem } from "@/components/SoulMotion";
 import DiamondClosure from "../components/DiamondClosure";
 import { useActiveProfile } from "../hooks/useActiveProfile";
@@ -115,7 +116,7 @@ export default function Home() {
       icon: HeartHandshake,
       label: "Connections",
       title: "Tell me about me and this person.",
-      description: "Communication, emotional rhythm, attraction, life direction, and verified Human Design context without hiding the reasons behind the comparison.",
+      description: "Communication, emotional rhythm, attraction and life direction using admitted comparison evidence. Human Design is not included in these comparisons.",
       accent: "teal",
     },
     {
@@ -201,6 +202,7 @@ export default function Home() {
         </section>
         </SoulReveal>
 
+        <RealmGateway profileId={id}/>
         <SoulReveal className="mb-5" delay={0.04}>
           <DiamondClosure
             clarity={dailyGuidance || "Start with the strongest supported signal. Ignore the noise. Make one useful move."}
