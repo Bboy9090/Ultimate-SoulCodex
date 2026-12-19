@@ -6,21 +6,32 @@ on:
       - 'client/src/components/ArchetypeAscension.tsx'
       - 'client/src/pages/CodexToolsPage.tsx'
       - 'tests/archetype-ascension.test.ts'
+      - 'tests/pwa/archetype-ascension*'
       - '.github/workflows/archetype-ascension.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   qualify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify exact source
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: node --import tsx --test tests/archetype-ascension.test.ts
       - run: npm run build:workspaces
       - run: npm run check
       - run: npm run build
+      - run: npm install --no-save --package-lock=false @playwright/test@1.54.1
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright test --config=tests/pwa/archetype-ascension.config.mjs
