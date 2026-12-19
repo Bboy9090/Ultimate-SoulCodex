@@ -96,7 +96,8 @@
   html {
     color-scheme: dark;
     background: var(--sc-void);
-    scroll-behavior: smooth;
+    /* Keep native focus/blur scrolling synchronous so WebKit cannot move a pressed control before click dispatch. */
+    scroll-behavior: auto;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
   }

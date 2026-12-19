@@ -141,6 +141,7 @@ jobs:
             tests/daily-guidance-differentiation-corpus.test.ts \
             tests/daily-context-authority.test.ts \
             tests/birth-moment-lunar-evidence.test.ts \
+            tests/birth-moment-cycle.test.ts \
             tests/profile-birth-moment-integration.test.ts \
             tests/ai-structure-repetition.test.ts \
             tests/legacy-soul-reading-evidence.test.ts \

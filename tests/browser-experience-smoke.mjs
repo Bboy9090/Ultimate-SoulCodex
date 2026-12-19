@@ -30,7 +30,32 @@ async function visiblePage(page, pathname) {
   }));
   assert.equal(state.routeRecovery, false, pathname + " fell into route error recovery");
   assert.equal(state.opening, false, pathname + " never left the opening screen");
-  report.routes.push({ pathname, heading: state.heading });
+  // The app intentionally imports People and Tools during idle time. A hard
+  // navigation before those actual imports settle cancels their requests and
+  // invalidates strict chunk-delivery evidence. Require real completion,
+  // never sleep for an assumed duration or exempt ERR_ABORTED.
+  await page.waitForFunction(() => {
+    const status = document.querySelector("[data-primary-route-preload]")?.getAttribute("data-primary-route-preload");
+    return status === "ready" || status === "failed";
+  }, { timeout: 25000 });
+  const preload = await page.$eval("[data-primary-route-preload]", (root) => root.getAttribute("data-primary-route-preload"));
+  assert.equal(preload, "ready", pathname + " primary route preload failed");
+  report.routes.push({ pathname, heading: state.heading, preload });
+}
+
+function observeChunks(page, viewport) {
+  const isChunk = (url) => new URL(url).origin === new URL(base).origin && /\.(?:js|css)(?:[?#]|$)/.test(url);
+  page.on("pageerror", (error) => report.pageErrors.push(String(error.message)));
+  page.on("requestfailed", (request) => {
+    if (isChunk(request.url())) {
+      report.failedChunks.push({ viewport, url: request.url(), failure: request.failure()?.errorText });
+    }
+  });
+  page.on("response", (response) => {
+    if (isChunk(response.url()) && response.status() >= 400) {
+      report.failedChunks.push({ viewport, url: response.url(), failure: "HTTP " + response.status() });
+    }
+  });
 }
 
 async function run() {
@@ -42,12 +67,7 @@ async function run() {
   const context = await browser.createBrowserContext();
   const desktop = await context.newPage();
   await desktop.setViewport({ width: 1280, height: 850 });
-  desktop.on("pageerror", (error) => report.pageErrors.push(String(error.message)));
-  desktop.on("requestfailed", (request) => {
-    if (request.url().startsWith(base) && /\.(?:js|css)(?:[?#]|$)/.test(request.url())) {
-      report.failedChunks.push({ url: request.url(), failure: request.failure()?.errorText });
-    }
-  });
+  observeChunks(desktop, "desktop");
 
   for (const route of [
     "/", "/connections", "/people", "/tools", "/systems",
@@ -119,7 +139,7 @@ async function run() {
 
   const mobile = await context.newPage();
   await mobile.setViewport({ width: 390, height: 844 });
-  mobile.on("pageerror", (error) => report.pageErrors.push(String(error.message)));
+  observeChunks(mobile, "mobile");
   await visiblePage(mobile, "/");
   await mobile.click('[data-testid="button-menu"]');
   await mobile.waitForSelector('[data-testid="link-people-mobile"]', { visible: true, timeout: 6000 });
