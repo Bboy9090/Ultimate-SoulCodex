@@ -2,11 +2,16 @@ name: Archetype Ascension qualification
 on:
   pull_request:
     paths:
+      - 'client/src/**'
+      - 'server/**'
+      - 'shared/**'
+      - 'packages/**'
       - 'shared/archetype-ascension.ts'
       - 'shared/archetype-ascension-history.ts'
       - 'client/src/components/ArchetypeAscension.tsx'
       - 'client/src/pages/CodexToolsPage.tsx'
       - 'tests/archetype-ascension.test.ts'
+      - 'tests/archetype-ascension-boundary.test.ts'
       - 'tests/pwa/archetype-ascension*'
       - '.github/workflows/archetype-ascension.yml'
   workflow_dispatch:
@@ -29,7 +34,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: node --import tsx --test tests/archetype-ascension.test.ts
+      - run: node --import tsx --test tests/archetype-ascension.test.ts tests/archetype-ascension-boundary.test.ts
       - run: npm run build:workspaces
       - run: npm run check
       - run: npm run build
