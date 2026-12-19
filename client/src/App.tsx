@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect, type ComponentType, type ReactNode } from "react";
+import { Component, lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { MotionConfig } from "framer-motion";
 import { Switch, Route, useLocation, useParams } from "wouter";
 import { queryClient } from "./lib/queryClient";
@@ -190,14 +190,27 @@ function Router() {
 }
 
 function App() {
+  const [primaryRoutePreload, setPrimaryRoutePreload] = useState<"pending" | "ready" | "failed">("pending");
   useEffect(() => {
     if (typeof window === "undefined") return;
+    let active = true;
     const preloadPrimaryRoutes = () => {
-      void import("./pages/ConnectionsPage").catch((error) => {
-        console.warn("[route-preload] People route did not preload", error);
-      });
-      void import("./pages/CodexToolsPage").catch((error) => {
-        console.warn("[route-preload] Tools route did not preload", error);
+      // A rendered heading does not establish that speculative route imports
+      // have finished. Expose actual completion for browser qualification,
+      // without blocking ordinary navigation or masking a rejected import.
+      void Promise.allSettled([
+        import("./pages/ConnectionsPage").catch((error) => {
+          console.warn("[route-preload] People route did not preload", error);
+          throw error;
+        }),
+        import("./pages/CodexToolsPage").catch((error) => {
+          console.warn("[route-preload] Tools route did not preload", error);
+          throw error;
+        }),
+      ]).then((results) => {
+        if (active) {
+          setPrimaryRoutePreload(results.every((result) => result.status === "fulfilled") ? "ready" : "failed");
+        }
       });
     };
     const idleWindow = window as typeof window & {
@@ -206,16 +219,22 @@ function App() {
     };
     if (idleWindow.requestIdleCallback) {
       const handle = idleWindow.requestIdleCallback(preloadPrimaryRoutes, { timeout: 3500 });
-      return () => idleWindow.cancelIdleCallback?.(handle);
+      return () => {
+        active = false;
+        idleWindow.cancelIdleCallback?.(handle);
+      };
     }
     const handle = window.setTimeout(preloadPrimaryRoutes, 1200);
-    return () => window.clearTimeout(handle);
+    return () => {
+      active = false;
+      window.clearTimeout(handle);
+    };
   }, []);
 
   return (
     <MotionConfig reducedMotion="user">
       <QueryClientProvider client={queryClient}>
-        <TooltipProvider><Toaster /><div className="sc-cosmic-root"><CosmicAtmosphere /><div className="sc-cosmic-content"><PhoneAlertsBootstrap /><Router /></div></div></TooltipProvider>
+        <TooltipProvider><Toaster /><div className="sc-cosmic-root" data-primary-route-preload={primaryRoutePreload}><CosmicAtmosphere /><div className="sc-cosmic-content"><PhoneAlertsBootstrap /><Router /></div></div></TooltipProvider>
       </QueryClientProvider>
     </MotionConfig>
   );

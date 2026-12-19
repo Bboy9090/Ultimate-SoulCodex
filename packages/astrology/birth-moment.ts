@@ -1,5 +1,6 @@
 import * as Astronomy from 'astronomy-engine';
 import { getMoonPhase } from './daily-context';
+import { calculateBirthMomentCycle, type BirthMomentCycle } from './birth-moment-cycle';
 
 const Astro: typeof Astronomy = (Astronomy as any).default ?? Astronomy;
 
@@ -23,6 +24,7 @@ export type BirthMomentLunarEvidence =
         moonPhase: string;
         illuminationPercent: number;
         elongationDegrees: number;
+        lunarCycle: BirthMomentCycle;
         calculationContract: typeof BIRTH_MOMENT_LUNAR_CONTRACT;
         source: 'astronomy-engine';
       };
@@ -33,7 +35,8 @@ export type BirthMomentLunarEvidence =
  * A UTC instant without its originating zone cannot resolve a user's local
  * birth clock. Require an ISO offset supplied by the caller, never guess it.
  *
- * No unverified eclipse, lunar-age, house, Vedic, or identity claims are made.
+ * No eclipse, house, Vedic, or identity claims are made. Lunar age has its own
+ * search contract and explicit unavailable state.
  * The phase label and illumination reuse the existing daily-context authority.
  */
 export function calculateBirthMomentLunarEvidence(
@@ -102,6 +105,7 @@ export function calculateBirthMomentLunarEvidence(
       moonPhase: phase.phase,
       illuminationPercent: phase.percentage,
       elongationDegrees,
+      lunarCycle: calculateBirthMomentCycle(instant, elongationDegrees),
       calculationContract: BIRTH_MOMENT_LUNAR_CONTRACT,
       source: 'astronomy-engine',
     },
