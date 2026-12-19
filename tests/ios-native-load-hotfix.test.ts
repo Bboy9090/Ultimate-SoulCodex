@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { readFile } from "node:fs/promises";
 
 test("native store builds cannot register the browser PWA service worker", async () => {
@@ -75,4 +77,51 @@ test("legacy P12 input is normalized without exporting legacy encryption or logg
   assert.match(workflow, /openssl pkcs12 -export -in "\$LEAF" -inkey "\$KEY" -out "\$MODERN_P12" -passout env:IOS_CERTIFICATE_PASSWORD/);
   assert.match(workflow, /rm -f "\$KEY"/);
   assert.doesNotMatch(workflow, /pkcs12 -export -legacy/);
+});
+
+const swift = readFileSync("ios/App/App/SoulCodexBridgeViewController.swift", "utf8");
+const source = swift.split('let source = """')[1].split('"""')[0];
+
+function probe(text: string, height: number, channel = true) {
+  const root = { innerText: text, getBoundingClientRect: () => ({ height }) };
+  const messages: string[] = [];
+  const jobs: Array<() => void> = [];
+  const enqueue = (fn: () => void) => jobs.push(fn);
+  runInNewContext(source, {
+    document: { getElementById: (id: string) => id === "root" ? root : null },
+    window: { webkit: { messageHandlers: channel ? {
+      soulCodexDocumentPaint: { postMessage: (value: string) => messages.push(value) },
+    } : {} } },
+    requestAnimationFrame: enqueue, setTimeout: enqueue,
+  });
+  return { root, messages, jobs, tick: () => jobs.shift()?.() };
+}
+
+test("native cover hands off only after two frames and a non-empty layout", () => {
+  const p = probe("Opening your Codex", 650);
+  p.tick();
+  assert.deepEqual(p.messages, []);
+  p.tick();
+  assert.deepEqual(p.messages, ["paint"]);
+  assert.equal(p.jobs.length, 0);
+});
+
+test("late content and the existing error UI remain reachable", () => {
+  const p = probe(" ", 650);
+  p.tick(); p.tick();
+  assert.deepEqual(p.messages, []);
+  p.root.innerText = "Unable to open. Try again.";
+  p.tick();
+  assert.deepEqual(p.messages, ["paint"]);
+});
+
+test("zero layout cannot signal success and polling is bounded", () => {
+  const p = probe("Opening", 0);
+  for (let i = 0; i < 70; i++) p.tick();
+  assert.deepEqual(p.messages, []);
+  assert.equal(p.jobs.length, 0);
+  assert.equal(probe("Already mounted", 600, false).jobs.length, 0);
+  assert.match(swift, /afterDelay: 12/);
+  assert.match(swift, /self\?\.loadWebView\(\)/);
+  assert.match(swift, /forMainFrameOnly: true, in: \.defaultClient/);
 });
