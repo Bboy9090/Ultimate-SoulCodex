@@ -82,6 +82,7 @@ jobs:
           npm run build:capacitor
           node --experimental-vm-modules scripts/verify-native-entry-preload.mjs dist/public
       - name: Native entry retry and readiness — actual Chromium and WebKit
+        shell: bash
         env:
           PLAYWRIGHT_RESOLVE_FROM: ${{ runner.temp }}/soul-browser-tools/package.json
         run: |
