@@ -122,9 +122,13 @@ async function assertPrimaryNavigation(page, viewportWidth, routeLabel) {
   if (viewportWidth < 1280) {
     const menu = page.getByTestId("button-menu");
     await expect(menu, `${routeLabel}: mobile menu button is missing`).toBeVisible();
-    const box = await menu.boundingBox();
-    expect(box?.width ?? 0).toBeGreaterThanOrEqual(24);
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
+    // A loading shell can be replaced between visibility and geometry reads.
+    // Require both dimensions on the same live button; an absent, detached,
+    // or undersized button still fails within the existing assertion budget.
+    await expect.poll(async () => {
+      const box = await menu.boundingBox({ timeout: 20_000 });
+      return Math.min(box?.width ?? 0, box?.height ?? 0);
+    }, { message: `${routeLabel}: compact menu target is smaller than 24x24`, timeout: 20_000 }).toBeGreaterThanOrEqual(24);
     await expect(page.getByTestId("link-identity")).toBeHidden();
     await menu.click();
     const drawer = page.getByRole("dialog", { name: "Soul Codex navigation" });
@@ -150,6 +154,11 @@ async function assertRoute(page, routePath, pattern, viewport) {
     new RegExp(`${routePath === "/" ? "/$" : routePath}$`),
   );
   await expect(page.locator("body")).toContainText(pattern);
+  if (routePath === "/compatibility") {
+    // The generic body regex also matches "Loading Compatibility" and nav
+    // labels. Require the actual saved-profile result before geometry checks.
+    await expect(page.getByRole("heading", { level: 1, name: "Responsive Journey Test Compatibility", exact: true })).toBeVisible();
+  }
   await expect(page.locator("body")).not.toContainText(/404 Page Not Found/i);
   await assertPrimaryNavigation(
     page,
