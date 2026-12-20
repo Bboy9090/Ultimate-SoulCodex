@@ -23,7 +23,7 @@ const MASTER_NUMBERS = new Set<number>(NUMEROLOGY_POLICY.masterNumbers);
 const KARMIC_DEBT_NUMBERS = new Set<number>(NUMEROLOGY_POLICY.karmicDebtNumbers);
 
 export function reduceNumerology(num: number): NumerologyReduction {
-  if (!Number.isInteger(num) || num < 0) {
+  if (!Number.isSafeInteger(num) || num < 0) {
     throw new Error('Numerology reduction requires a non-negative integer');
   }
 
@@ -57,15 +57,21 @@ function reduceToSingleDigit(num: number): number {
  * The entered calendar date is parsed as a date-only value; host timezone
  * must never alter the birth day.
  */
-export function calcLifePath(dateISO: string): number {
+export function calcLifePathReduction(dateISO: string): NumerologyReduction {
   const { day, month, year } = parseDateOnly(dateISO);
-  return reduceToSingleDigit(day + month + year);
+  return reduceNumerology(day + month + year);
+}
+export function calcLifePath(dateISO: string): number {
+  return calcLifePathReduction(dateISO).value;
 }
 
 /** Birthday Number: the entered day of month, reduced with master numbers preserved. */
-export function calcBirthday(dateISO: string): number {
+export function calcBirthdayReduction(dateISO: string): NumerologyReduction {
   const { day } = parseDateOnly(dateISO);
-  return reduceToSingleDigit(day);
+  return reduceNumerology(day);
+}
+export function calcBirthday(dateISO: string): number {
+  return calcBirthdayReduction(dateISO).value;
 }
 
 const LETTER_VALUES: Readonly<Record<string, number>> = Object.freeze({
@@ -163,4 +169,21 @@ export function calcCoreNumerology(dateISO: string, fullName: string) {
     personality: calcPersonality(fullName),
     maturity: calcMaturity(dateISO, fullName),
   } as const;
+}
+
+/** Shared nullable presentation contract. Unsupported scripts, omitted names
+ * and empty vowel/consonant subsets cannot erase date-based calculations. */
+export function calcAvailableNameNumerology(fullName: string | null | undefined, birthDate?: string) {
+  const available = (fn:()=>number):number|null => {
+    try { const value=fn(); return [1,2,3,4,5,6,7,8,9,11,22,33].includes(value)?value:null; }
+    catch { return null; }
+  };
+  if(typeof fullName!=="string" || !fullName.trim())return {expression:null,soulUrge:null,personality:null,maturity:null};
+  const expression=available(()=>calcExpression(fullName));
+  return {
+    expression,
+    soulUrge:available(()=>calcSoulUrge(fullName)),
+    personality:available(()=>calcPersonality(fullName)),
+    maturity:birthDate&&expression!==null?available(()=>calcMaturity(birthDate,fullName)):null,
+  };
 }

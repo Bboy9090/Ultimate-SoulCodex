@@ -83,6 +83,131 @@ test("Plus clarity model preserves cached deeper interpretation sources", () => 
 });
 
 
+test("verified planet must not erase an entitled authored depth summary", () => {
+  const sun = { sign: "Virgo", verificationStatus: "verified", evidence: { source: "test reference", engine: "test@1", calculatedAt: "2026-11-28T12:00:00Z" } };
+  const withChart = { ...cachedPlusProfile, verifiedAstrologyData: { planets: { sun } } };
+
+  const plus = buildClarityReadingModel(withChart, {
+    fullNameNumerology: true, humanDesignCore: true, interpretationDepth: true,
+  });
+  assert.equal(plus.summary, "Premium depth summary.", "planetary evidence must not erase the paid chapter introduction");
+  assert.ok(plus.planetaryReadings?.some(reading => reading.key === "sun"), "qualified planet remains available as a distinct interactive layer");
+
+  const free = buildClarityReadingModel(withChart, {
+    fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false,
+  });
+  assert.doesNotMatch(JSON.stringify(free), /Premium depth summary|Premium paid action/);
+  assert.match(free.summary, /Your reading follows Sun in Virgo/);
+  assert.ok(free.planetaryReadings?.some(reading => reading.key === "sun"));
+
+  const withoutAuthoredSummary = buildClarityReadingModel({
+    verifiedAstrologyData: { planets: { sun } },
+  }, { fullNameNumerology: true, humanDesignCore: true, interpretationDepth: true });
+  assert.match(withoutAuthoredSummary.summary, /Your reading follows Sun in Virgo/);
+});
+
+test("saved interpretation provenance never invents freshness or leaks through Free", () => {
+  const entitled = { fullNameNumerology: true, humanDesignCore: true, interpretationDepth: true };
+  const freeAccess = { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false };
+  const legacy = buildClarityReadingModel(cachedPlusProfile, entitled);
+  assert.deepEqual(legacy.summaryProvenance, { status: "not-established", linkedReferences: 0 },
+    "legacy stored prose has no directly linked source receipts");
+  assert.equal(buildClarityReadingModel(cachedPlusProfile, freeAccess).summaryProvenance, undefined,
+    "Free cannot receive premium source metadata or text");
+
+  const structured = {
+    ...cachedPlusProfile,
+    depthInterpretation: {
+      claritySummary: {
+        summary: "An evidence-referenced symbolic reflection.",
+        claimKind: "derived",
+        evidenceIds: ["source-sun", "source-moon"],
+      },
+      evidence: [{ id: "source-sun", system: "astrology" }, { id: "source-moon", system: "astrology" }],
+    },
+  };
+  const linked = buildClarityReadingModel(structured, entitled);
+  assert.equal(linked.summary, "An evidence-referenced symbolic reflection.");
+  assert.deepEqual(linked.summaryProvenance, { status: "references-linked", linkedReferences: 2 });
+  assert.equal(buildClarityReadingModel(structured, freeAccess).summaryProvenance, undefined);
+
+  const missing = buildClarityReadingModel({
+    ...structured,
+    depthInterpretation: { ...structured.depthInterpretation, evidence: [{ id: "source-sun" }] },
+  }, entitled);
+  assert.deepEqual(missing.summaryProvenance, { status: "not-established", linkedReferences: 0 },
+    "a partially missing source trail must not pass");
+  const duplicated = buildClarityReadingModel({
+    ...structured,
+    depthInterpretation: {
+      ...structured.depthInterpretation,
+      evidence: [...structured.depthInterpretation.evidence, { id: "source-sun", system: "astrology" }],
+    },
+  }, entitled);
+  assert.deepEqual(duplicated.summaryProvenance, { status: "not-established", linkedReferences: 0 },
+    "a duplicated receipt ID is ambiguous, even when all cited IDs are present");
+  const unavailable = buildClarityReadingModel({
+    ...structured,
+    depthInterpretation: { ...structured.depthInterpretation,
+      claritySummary: { ...structured.depthInterpretation.claritySummary, claimKind: "unavailable" } },
+  }, entitled);
+  assert.deepEqual(unavailable.summaryProvenance, { status: "not-established", linkedReferences: 0 });
+
+  const legacyOverride = buildClarityReadingModel({
+    ...structured, depthInterpretation: { ...structured.depthInterpretation, summary: "Older uncited text." },
+  }, entitled);
+  assert.deepEqual(legacyOverride.summaryProvenance, { status: "not-established", linkedReferences: 0 },
+    "do not assign a structured layer's receipts to a different legacy summary");
+});
+
+test("generation timestamps detect later profile edits without claiming freshness", () => {
+  const entitled = { fullNameNumerology: true, humanDesignCore: true, interpretationDepth: true };
+  const free = { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false };
+  const depthInterpretation = {
+    generatedAt: "2026-07-24T12:00:00.000Z",
+    claritySummary: { summary: "Saved symbolic reflection.", claimKind: "derived", evidenceIds: ["source-1"] },
+    evidence: [{ id: "source-1", system: "numerology" }],
+  };
+  const later = buildClarityReadingModel({ updatedAt: "2026-08-01T09:00:00.000Z", depthInterpretation }, entitled);
+  assert.deepEqual(later.summaryProvenance, {
+    status: "references-linked", linkedReferences: 1,
+    generatedAt: "2026-07-24T12:00:00.000Z", profileUpdateRelation: "updated-after-generation",
+  });
+  const same = buildClarityReadingModel({ updatedAt: "2026-07-24T12:00:00Z", depthInterpretation }, entitled);
+  assert.equal(same.summaryProvenance?.profileUpdateRelation, "no-later-update-recorded");
+  const missingUpdate = buildClarityReadingModel({ depthInterpretation }, entitled);
+  assert.equal(missingUpdate.summaryProvenance?.profileUpdateRelation, undefined);
+  assert.equal(missingUpdate.summaryProvenance?.generatedAt, "2026-07-24T12:00:00.000Z");
+  const invalidGenerated = buildClarityReadingModel({
+    updatedAt: "2026-08-01T09:00:00Z",
+    depthInterpretation: { ...depthInterpretation, generatedAt: "2026-07-24" },
+  }, entitled);
+  assert.equal(invalidGenerated.summaryProvenance?.generatedAt, undefined, "date-only text is not a comparable instant");
+  assert.equal(invalidGenerated.summaryProvenance?.profileUpdateRelation, undefined);
+  for (const invalid of ["2026-02-30T12:00:00Z", "2026-04-31T12:00:00Z", "2026-12-31T24:00:00Z", "2026-12-01T23:60:00Z"]) {
+    const rejected = buildClarityReadingModel({
+      updatedAt: "2026-12-01T12:00:00Z",
+      depthInterpretation: { ...depthInterpretation, generatedAt: invalid },
+    }, entitled);
+    assert.equal(rejected.summaryProvenance?.generatedAt, undefined, invalid);
+    assert.equal(rejected.summaryProvenance?.profileUpdateRelation, undefined, invalid);
+  }
+  const leapYear = buildClarityReadingModel({
+    updatedAt: "2028-03-01T12:00:00Z",
+    depthInterpretation: { ...depthInterpretation, generatedAt: "2028-02-29T12:00:00+00:00" },
+  }, entitled);
+  assert.equal(leapYear.summaryProvenance?.generatedAt, "2028-02-29T12:00:00.000Z");
+  assert.equal(leapYear.summaryProvenance?.profileUpdateRelation, "updated-after-generation");
+  const untrustedTimestamp = buildClarityReadingModel({
+    updatedAt: "yesterday",
+    depthInterpretation,
+  }, entitled);
+  assert.equal(untrustedTimestamp.summaryProvenance?.profileUpdateRelation, undefined);
+  assert.equal(buildClarityReadingModel({
+    updatedAt: "2026-08-01T09:00:00Z", depthInterpretation,
+  }, free).summaryProvenance, undefined, "Free must not expose paid narrative metadata");
+});
+
 test("distinct Life Paths yield different Free reflections without manufacturing birth-chart evidence", () => {
   const nine = buildClarityReadingModel({ birthDate: "1990-09-17" }, { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false });
   const one = buildClarityReadingModel({ birthDate: "1990-09-18" }, { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false });
@@ -142,4 +267,55 @@ test("cross-system bridges require admitted astrology and deterministic date evi
   assert.match(competing.diamondBrief!, /Stability and freedom suggest competing priorities/);
   assert.match(competing.groundedAction, /reversible change/);
   assert.equal(competing.diamondConnections?.[0]?.kind, "competing priorities");
+});
+
+test("birth-only reading ignores legacy questionnaire fields in both access tiers", () => {
+  const base={birthDate:"1990-09-17"};
+  const injected={...base,personalityData:{evidenceState:"assessed",enneagram:{type:9},mbti:{type:"INFP"},relationshipStyle:"UNSUPPORTED_ASSESSMENT_TEXT"}};
+  for(const interpretationDepth of [false,true]){
+    const access={fullNameNumerology:interpretationDepth,humanDesignCore:true,interpretationDepth};
+    assert.deepEqual(buildClarityReadingModel(injected,access),buildClarityReadingModel(base,access));
+  }
+});
+test("distinct cross-system matches preserve both reinforcement and contrast with a counterexample", () => {
+  const evidence={source:"test reference",engine:"test@1",calculatedAt:"2026-11-28T12:00:00Z"};
+  const placement=(sign:string)=>({sign,verificationStatus:"verified",evidence});
+  const model=buildClarityReadingModel({birthDate:"1990-09-22",verifiedAstrologyData:{sun:placement("Gemini"),moon:placement("Taurus"),rising:placement("Gemini")}}, {fullNameNumerology:false,humanDesignCore:false,interpretationDepth:false});
+  assert.deepEqual(model.diamondConnections?.map(row=>row.kind),["shared theme","competing priorities"]);
+  assert.deepEqual(model.diamondConnections?.map(row=>row.signalIds),[["sun","life-path"],["moon","life-path"]]);
+  assert.ok(model.diamondConnections?.every(row=>row.action&&row.counterexample));
+  assert.match(model.coreContradiction??"",/Stability and freedom/);
+  assert.equal(model.diamondBrief?.split("Exploration and expressive freedom").length,2);
+});
+
+test("contradictory admitted aliases cannot feed personal identity or interpretation",()=>{
+ const evidence={source:"test reference",engine:"test@1",calculatedAt:"2026-11-28T12:00:00Z"};
+ const p=(sign:string)=>({sign,verificationStatus:"verified",evidence});
+ const access={fullNameNumerology:false,humanDesignCore:false,interpretationDepth:false};
+ const result=buildClarityReadingModel({birthDate:"1990-09-17",verifiedAstrologyData:{planets:{sun:p("Virgo"),moon:p("Leo")},sun:p("Aries"),moon:p("Cancer")}},access);
+ assert.equal(result.signals.some(s=>["sun","moon"].includes(s.id)),false);
+ assert.equal(result.planetaryReadings?.length,0);
+ assert.equal(result.diamondConnections?.length,0);
+ assert.doesNotMatch(result.title,/Virgo|Aries|Leo|Cancer/);
+});
+test("three-source name-number reflection requires admitted sign and both calculated numbers",()=>{
+ const evidence={source:"test reference",engine:"test@1",calculatedAt:"2026-11-28T12:00:00Z"};
+ const p={sign:"Leo",verificationStatus:"verified",evidence};
+ const input={fullBirthName:"Avery",verifiedAstrologyData:{sun:p}};
+ const access={fullNameNumerology:true,humanDesignCore:false,interpretationDepth:true};
+ const result=buildClarityReadingModel(input,access);
+ assert.equal(result.signals.find(s=>s.id==="expression")?.value,"8");
+ assert.equal(result.signals.find(s=>s.id==="soul-urge")?.value,"6");
+ const bridge=result.diamondConnections?.find(c=>c.signalIds.includes("expression"));
+ assert.deepEqual(bridge?.signalIds,["sun","expression","soul-urge"]);
+ assert.match(bridge?.reflection??"",/Leadership and reciprocity/);
+ assert.ok(bridge?.action&&bridge.counterexample);
+ for(const m of [
+  buildClarityReadingModel(input,{...access,fullNameNumerology:false}),
+  buildClarityReadingModel({...input,fullBirthName:undefined,numerologyData:{expression:8,soulUrge:6}},access),
+  buildClarityReadingModel({...input,verifiedAstrologyData:{sun:{sign:"Leo"}}},access),
+  buildClarityReadingModel({...input,fullBirthName:"Lynn"},access),
+ ]){
+  assert.equal(m.diamondConnections?.some(c=>c.signalIds.includes("expression")),false);
+ }
 });

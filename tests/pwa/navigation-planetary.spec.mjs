@@ -67,6 +67,11 @@ test("Navigation and planetary browser acceptance: clickable routes, alias, and 
     const explorer = page.getByTestId("planetary-educational-preview");
     await expect(explorer).toBeVisible();
     await expect(explorer).toContainText(/not a personal chart/i);
+    // Interactive SVG controls must be exposed in the accessibility tree, not hidden by role="img".
+    const planetGroup = explorer.getByRole("group", { name: "Interactive ring of ten selectable planetary symbols" });
+    await expect(planetGroup).toBeVisible();
+    await expect(planetGroup.getByRole("button", { name: "Explore Venus" })).toBeVisible();
+    await expect(planetGroup.getByRole("button", { name: "Explore Moon" })).toBeVisible();
     await expect(page.getByTestId("planetary-preview-selection")).toContainText("Sun");
 
     // Click the transparent outer band, outside the smaller painted planet.
@@ -154,6 +159,32 @@ test("Navigation and planetary browser acceptance: saved Identity keeps personal
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole("heading", { name: /Your Codex, under your control/ })).toBeVisible();
   await assertNoOverflow(page, "tablet saved-profile Settings access");
+  await expect(page.getByTestId("cosmic-atmosphere")).toHaveAttribute("data-realm","neutral");
+  await expect(page.getByRole("dialog",{name:"Soul Codex navigation"})).toHaveCount(0);
+  await page.getByTestId("link-home").click();
+  const gateway=page.getByTestId("omniverse-gateway");
+  await expect(gateway).toBeVisible();
+  await expect(gateway.getByRole("link")).toHaveCount(6);
+  await expect(gateway.getByTestId("realm-link-reading")).toHaveAttribute("href",/\/reading\/local-/);
+  await page.setViewportSize({width:320,height:700});
+  await assertNoOverflow(page,"Omniverse gateway at 320px");
+  await gateway.getByTestId("realm-link-systems").focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/systems$/);
+  await expect(page.getByTestId("cosmic-atmosphere")).toHaveAttribute("data-realm","systems");
+  await expect(page.getByTestId("interactive-planetary-system")).toBeVisible();
+  await expect(page.locator(".sc-cosmic-route")).toHaveAttribute("data-realm","systems");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  expect(await page.locator(".sc-cosmic-horizon").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
+  await page.goBack();
+  await expect(gateway).toBeVisible();
+  await expect(page.getByTestId("cosmic-atmosphere")).toHaveAttribute("data-realm","home");
+  await gateway.getByTestId("realm-link-connection").click();
+  await expect(page).toHaveURL(/\/connections$/);
+  await expect(page.getByTestId("cosmic-atmosphere")).toHaveAttribute("data-realm","connection");
+  await expect(destinations[0].ready(page)).toBeVisible();
+  await assertNoOverflow(page,"connection dimension at 320px");
+  await testInfo.attach("omniverse-connection-mobile.png",{body:await page.screenshot({animations:"disabled"}),contentType:"image/png"});
   expect(pageErrors).toEqual([]);
   await testInfo.attach("profiled-planetary-journey.json", {
     body: Buffer.from(JSON.stringify({ noBirthTime: true, verifiedDegreesDrawn: 0, pageErrors }, null, 2)),
@@ -228,15 +259,19 @@ test("Navigation and planetary browser acceptance: cosmic shared-chart orbit res
   await page.addInitScript(({ keys, signs }) => {
     const stamp = "2026-11-01T00:00:00.000Z";
     const sourceInstant = "1990-09-17T15:11:00.000Z";
+    const zodiac = ["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
+    // Explicit synthetic chart: all ten positions lie inside their declared
+    // Equal House sector, with a common receipt and exact Aries Rising anchor.
+    const evidence = { source: "browser-fixture", engine: "browser-fixture", calculatedAt: stamp, inputTimestamp: sourceInstant };
     const planets = Object.fromEntries(keys.map((key, i) => [key, {
-      sign: signs[i], verificationStatus: "verified",
-      provenance: { source: "browser-fixture", engine: "browser-fixture", calculatedAt: stamp, inputTimestamp: sourceInstant },
+      sign: signs[i], longitude: zodiac.indexOf(signs[i])*30+15, verificationStatus: "verified", provenance: evidence,
     }]));
-    const planetaryHouses = Object.fromEntries(keys.map((key, i) => [key, i + 1]));
-    const houses = Array.from({ length: 12 }, (_, i) => ({
-      house: i + 1, sign: signs[i % 10], verificationStatus: "verified",
-      policyId: "ASTRO-EQUAL-HOUSE-v1", evidenceArtifactId: "test-house-" + (i + 1),
+    const planetaryHouses = Object.fromEntries(keys.map((key, i) => [key, zodiac.indexOf(signs[i])+1]));
+    const houses = zodiac.map((sign, i) => ({
+      house: i+1, sign, longitude:i*30, degree:0, verificationStatus:"verified",
+      policyId:"ASTRO-EQUAL-HOUSE-v1", evidenceArtifactId:"synthetic-orbit-house-fixture",
     }));
+    const rising = {sign:"Aries",longitude:0,verificationStatus:"verified",provenance:evidence};
     localStorage.setItem("soulcodex.activeProfile.v1", JSON.stringify({
       id: "browser-fixture", schemaVersion: 1, birthDate: "1990-09-17", name: "Test Profile",
       birthTime: "11:11", birthTimeStatus: "known", timezone: "America/New_York",
@@ -245,7 +280,7 @@ test("Navigation and planetary browser acceptance: cosmic shared-chart orbit res
       // verification evidence MUST bind to its declared birth inputs.
       birthEvidenceInput: { version: 1, birthDate: "1990-09-17", timezone: "America/New_York",
         mode: "known", utc: sourceInstant, latitude: 40.7, longitude: -73.9 },
-      astrologyData: { houseSystem: "equal", houses, planetaryHouses, planets },
+      astrologyData: { houseSystem: "equal", houses, planetaryHouses, planets, rising },
     }));
     localStorage.setItem("soulcodex.connections.v1", JSON.stringify({
       version: 1, connections: [{
@@ -279,4 +314,26 @@ test("Navigation and planetary browser acceptance: cosmic shared-chart orbit res
     }
     await assertNoOverflow(page, "populated orbit " + width);
   }
+});
+
+test("Omniverse procedural surfaces follow all ten educational planet selections",async({page},testInfo)=>{
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.setViewportSize({width:390,height:844});
+ await page.goto("/systems",{waitUntil:"domcontentloaded"});
+ const explorer=page.getByTestId("planetary-educational-preview");
+ const group=explorer.getByRole("group",{name:"Interactive ring of ten selectable planetary symbols"});
+ for(const key of ["sun","moon","mercury","venus","mars","jupiter","saturn","uranus","neptune","pluto"]){
+  const label=key[0].toUpperCase()+key.slice(1);
+  await group.getByRole("button",{name:"Explore "+label,exact:true}).click();
+  await expect(explorer.locator(".sco-material")).toHaveCount(1);
+  await expect(explorer.locator(".sco-material")).toHaveAttribute("data-material",key);
+  await expect(explorer.getByTestId("planetary-preview-selection")).toContainText(label);
+  await expect(explorer.getByTestId("celestial-material-pattern")).toHaveCount(1);
+ }
+ await group.getByRole("button",{name:"Explore Saturn",exact:true}).click();
+ await page.emulateMedia({reducedMotion:"reduce"});
+ expect(await explorer.locator(".sco-planet-core").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
+ await assertNoOverflow(page,"procedural Saturn mobile");
+ await testInfo.attach("omniverse-saturn-mobile.png",{body:await explorer.screenshot({animations:"disabled"}),contentType:"image/png"});
+ expect(errors).toEqual([]);
 });
