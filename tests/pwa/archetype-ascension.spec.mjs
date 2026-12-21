@@ -51,6 +51,12 @@ test("private assessment computes creature from recent responses and clears safe
   expect(parsed.entries[0]).not.toHaveProperty("profileId");
   await panel.getByRole("button",{name:"Clear timeline"}).click();
   await expect(panel.getByRole("button",{name:"Export private timeline"})).toHaveCount(0);
+  await expect(panel.getByRole("button",{name:"Add this check-in to private timeline"})).toBeEnabled();
+  await expect(panel.getByLabel("Import timeline JSON")).toBeDisabled();
+  await panel.getByRole("checkbox",{name:/I confirm this private history file/}).check();
+  await panel.getByLabel("Import timeline JSON").setInputFiles({name:"invalid.json",mimeType:"application/json",buffer:Buffer.from("{}")});
+  await expect(panel).toContainText("Unsupported history file.");
+  await expect(panel.getByRole("button",{name:"Export private timeline"})).toHaveCount(0);
   await expect(panel.getByLabel("Import timeline JSON")).toBeDisabled();
   await panel.getByRole("checkbox",{name:/I confirm this private history file/}).check();
   await panel.getByLabel("Import timeline JSON").setInputFiles({name:"history.json",mimeType:"application/json",buffer:bytes});

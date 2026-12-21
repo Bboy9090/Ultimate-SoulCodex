@@ -143,12 +143,12 @@ function AscensionAssessment({profileSign}: {profileSign?: Sign}) {
           <p className="mt-3 text-sm">Suggested next voluntary check-in: {new Date(nextCheckIn(history[history.length-1])).toLocaleDateString()} (30 days after the last recorded check-in).</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className={actionClass} onClick={exportFile}>Export private timeline</button>
-            <button type="button" className="sc-button-secondary min-h-11 px-4" onClick={()=>{setHistory([]);setImportConsent(false);setHistoryMessage("Timeline cleared from this page.");}}>Clear timeline</button>
+            <button type="button" className="sc-button-secondary min-h-11 px-4" onClick={()=>{setHistory([]);setSaved(false);setImportConsent(false);setHistoryMessage("Timeline cleared from this page.");}}>Clear timeline</button>
           </div>
         </> : <div className="mt-4">
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={importConsent} disabled={importPending} onChange={e=>setImportConsent(e.target.checked)}/> I confirm this private history file is mine and want to load it into this page.</label>
           <label className="mt-2 block text-sm" htmlFor="ascension-history-file">Import timeline JSON</label>
-          <input id="ascension-history-file" type="file" accept=".json,application/json" disabled={!importConsent||importPending} className="mt-2 block w-full max-w-full text-sm" onChange={e=>{const file=e.target.files?.[0];e.target.value="";void importFile(file);}}/>
+          <input id="ascension-history-file" type="file" accept=".json,application/json" disabled={!importConsent||importPending} className="mt-2 block w-full max-w-full text-sm" onChange={e=>{const input=e.currentTarget;const file=input.files?.[0];/* WebKit can invalidate the selected file when the input is cleared before its asynchronous read settles. */ void importFile(file).finally(()=>{input.value="";});}}/>
         </div>}
         <p className="mt-2 text-sm" role="status">{historyMessage}</p>
       </section>
