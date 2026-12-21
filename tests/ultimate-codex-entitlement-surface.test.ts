@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const systems = readFileSync(new URL("../client/src/pages/SystemsDetailsPage.tsx", import.meta.url), "utf8");
+const constellation = readFileSync(new URL("../client/src/components/NumerologyConstellation.tsx", import.meta.url), "utf8");
 const offline = readFileSync(new URL("../client/src/pages/offline-profile.tsx", import.meta.url), "utf8");
 
 test("Systems inspector passes current entitlement into combined synthesis", () => {
@@ -10,7 +11,10 @@ test("Systems inspector passes current entitlement into combined synthesis", () 
   assert.match(systems, /tierAllowsCapability\(tier, "full_name_numerology"\)/);
   assert.match(systems, /tierAllowsCapability\(tier, "human_design_depth"\)/);
   assert.match(systems, /buildUltimateCodexSynthesis\(profile, \{[\s\S]*fullNameNumerology: canSeeFullNumerology[\s\S]*humanDesignCore: canSeeHumanDesignCore/);
-  assert.match(systems, /canSeeFullNumerology \? numerology\.expression : "Soul Codex\+"/);
+  assert.match(systems, /<NumerologyConstellation[^>]*allowName=\{canSeeFullNumerology\}/);
+  assert.match(constellation, /key:"expression",label:"Expression",nameBased:true/);
+  assert.match(constellation, /const locked=Boolean\(slot\.nameBased&&!allowName\)/);
+  assert.match(constellation, /const value=!locked&&numberValid\(values\[slot\.key\]\)\?values\[slot\.key\]:null/);
   assert.match(systems, /humanDesignVerified && canSeeHumanDesignCore/);
   assert.match(systems, /tierAllowsCapability\(tier, "human_design_depth"\)/);
 });

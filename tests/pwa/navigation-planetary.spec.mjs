@@ -166,6 +166,16 @@ test("Navigation and planetary browser acceptance: saved Identity keeps personal
   await expect(gateway).toBeVisible();
   await expect(gateway.getByRole("link")).toHaveCount(6);
   await expect(gateway.getByTestId("realm-link-reading")).toHaveAttribute("href",/\/reading\/local-/);
+  const readingPortal = gateway.getByRole("link", { name: "Reading", exact: true });
+  await expect(readingPortal).toBeVisible();
+  await expect(readingPortal.locator(".sco-realm-title")).toHaveText("Inner Cosmos");
+  const hierarchy = await readingPortal.evaluate(node => ({
+    label: parseFloat(getComputedStyle(node.querySelector("strong")).fontSize),
+    realm: parseFloat(getComputedStyle(node.querySelector(".sco-realm-title")).fontSize),
+    art: parseFloat(getComputedStyle(node.querySelector("svg")).opacity),
+  }));
+  expect(hierarchy.label).toBeGreaterThan(hierarchy.realm);
+  expect(hierarchy.art).toBeLessThanOrEqual(.3);
   await page.setViewportSize({width:320,height:700});
   await assertNoOverflow(page,"Omniverse gateway at 320px");
   await gateway.getByTestId("realm-link-systems").focus();

@@ -13,11 +13,11 @@ function Portal({realm}:{realm:keyof typeof REALMS}){
  </svg>;
 }
 export default function RealmGateway({profileId}:{profileId?:string|null}){
- return <section className="sco-realm-gateway" aria-label="Omniverse destinations" data-testid="omniverse-gateway">
-  <header><p className="sca-eyebrow">Omniverse navigation</p><h2>Choose your dimension</h2><p>Open a real Soul Codex section. These environments are navigation, not additional personality systems.</p></header>
+ return <section className="sco-realm-gateway" aria-label="Soul Codex destinations" data-testid="omniverse-gateway">
+  <header><h2>Explore Soul Codex</h2><p>Omniverse environments are visual navigation, not additional personality systems.</p></header>
   <nav className="sco-realm-grid" aria-label="Explore dimensions">
-   {realmDestinations(profileId).map(d=><Link key={d.realm} href={d.href} className={"sco-realm-portal sco-realm-"+d.realm} data-testid={"realm-link-"+d.realm}>
-    <Portal realm={d.realm}/><span className="sco-realm-title">{REALMS[d.realm].title}</span><strong>{d.label}</strong><small>{REALMS[d.realm].subtitle}</small>
+   {realmDestinations(profileId).map(d=><Link key={d.realm} href={d.href} className={"sco-realm-portal sco-realm-"+d.realm} data-testid={"realm-link-"+d.realm} aria-label={d.label}>
+    <strong>{d.label}</strong><span className="sco-realm-title" aria-hidden="true">{REALMS[d.realm].title}</span><Portal realm={d.realm}/>
    </Link>)}
   </nav>
  </section>;

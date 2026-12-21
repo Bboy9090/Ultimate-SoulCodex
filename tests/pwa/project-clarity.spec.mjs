@@ -568,6 +568,14 @@ test("Diamond overview reflects admitted inputs and opens real reading destinati
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   const profile = await createProfile(page, "10:10");
+  const biography = page.getByTestId("free-offline-diamond-clarity");
+  await expect(biography.getByRole("heading",{name:"Your Biography",exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Your Biography",exact:true})).toHaveCount(1);
+  await expect(biography).toContainText("Life Path 9");
+  await expect(page.getByTestId("soul-signature")).toBeVisible();
+  expect(await biography.evaluate(node=>Boolean(node.compareDocumentPosition(document.querySelector('[data-testid="soul-signature"]')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await page.setViewportSize({width:390,height:844});
+  await testInfo.attach("diamond-biography-phone.png",{body:await biography.screenshot(),contentType:"image/png"});
   const reading = profile.replace("/profile/", "/reading/");
   await page.goto(reading, { waitUntil: "domcontentloaded" });
   const overview = page.getByTestId("diamond-results-overview");

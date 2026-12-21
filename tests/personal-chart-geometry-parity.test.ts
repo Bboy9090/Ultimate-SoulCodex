@@ -97,3 +97,13 @@ test("Midheaven cannot claim exact geometry with a different cusp receipt",()=>{
  assert.equal(buildClarityReadingModel(profile).signals.some(x=>x.id==="midheaven"),false);
  assert.equal(personalAtlasOverview(data).some(x=>x.key==="midheaven"),false);
 });
+
+test("a non-opposed mean-node pair with a verified label cannot claim exact houses",()=>{
+ const data=chart();
+ data.northNode.longitude=302;
+ for(const [key,id] of [["northNode","north-node"],["southNode","south-node"]] as const){
+  assert.deepEqual(pointHouses(data,key,id),[null,null,null,null]);
+  const point=buildUltimateCodexSynthesis({verifiedAstrologyData:data}).supportingPoints.find(x=>x.key===key);
+  assert.equal(point?.longitude,null);
+ }
+});

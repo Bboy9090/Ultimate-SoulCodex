@@ -765,14 +765,13 @@ html[data-cosmic-motion="still"] .sc-cosmic-root :is(.sc-card-link, .feature-car
 .sc-cosmic-atmosphere[data-realm] .sc-cosmic-horizon{background:radial-gradient(ellipse 80% 20% at 50% 109%,var(--realm-a,#6640ba),transparent 80%);opacity:.85}
 .sc-cosmic-root .sc-cosmic-route[data-realm] .sc-panel-gold{border-color:var(--realm-accent,#d9b66f)}
 .sco-realm-gateway{margin:0 0 24px;padding:clamp(14px,3vw,24px);border:1px solid #68637e;border-radius:20px;background:#101a2ddd;min-width:0}
-.sco-realm-gateway header h2{font-family:Georgia,serif;font-size:clamp(24px,4vw,36px);color:#eed5a3;margin:4px 0}
+.sco-realm-gateway header h2{font-family:Georgia,serif;font-size:clamp(24px,4vw,32px);color:#f5efff;margin:4px 0}
 .sco-realm-gateway header>p:not(.sca-eyebrow){font-size:13px;line-height:1.6;color:#d3dce9}
 .sco-realm-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
-.sco-realm-portal{display:grid;justify-items:center;text-align:center;align-content:start;gap:4px;min-width:0;padding:12px 8px;border-radius:15px;border:1px solid #74809b;background:linear-gradient(145deg,#24334b,#131f31);color:#e8eaf3;text-decoration:none;overflow-wrap:anywhere;transition:border-color .2s,background-color .2s}
-.sco-realm-portal svg{width:100%;max-width:112px;height:auto}
-.sco-realm-title{font-family:Georgia,serif;font-size:16px;color:#efd5a1}
-.sco-realm-portal strong{font-size:13px}
-.sco-realm-portal small{font-size:11px;line-height:1.5;color:#ccd7e6}
+.sco-realm-portal{position:relative;isolation:isolate;overflow:hidden;display:grid;justify-items:start;text-align:left;align-content:center;gap:4px;min-width:0;min-height:88px;padding:14px 12px;border-radius:15px;border:1px solid #74809b;background:linear-gradient(145deg,#24334b,#131f31);color:#e8eaf3;text-decoration:none;overflow-wrap:anywhere;transition:border-color .2s,background-color .2s}
+.sco-realm-portal svg{position:absolute;right:-12px;bottom:-8px;z-index:-1;width:64%;max-width:108px;height:auto;opacity:.22;pointer-events:none}
+.sco-realm-title{font-size:11px;line-height:1.45;color:#cbd5e4}
+.sco-realm-portal strong{font-size:clamp(15px,2.5vw,19px);line-height:1.25;color:#fff7ff}
 .sco-realm-portal:hover,.sco-realm-portal:focus-visible{border-color:#f4d7a0;background:#30394f}
 @media(max-width:600px){.sco-realm-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 @media(prefers-contrast:more){.sc-cosmic-atmosphere[data-realm] :is(.sc-cosmic-nebula--far,.sc-cosmic-nebula--near,.sc-cosmic-horizon){opacity:.1}}
