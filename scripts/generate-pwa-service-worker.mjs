@@ -75,38 +75,58 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-async function networkFirstNavigation(request) {
-  const timeout = new Promise((_, reject) => {
-    setTimeout(() => reject(new Error("navigation timeout")), 4000);
-  });
-
+// Cache maintenance is opportunistic. Failure must never replace valid network
+// HTML/asset bytes, nor falsely imply the shell is available offline.
+async function readCached(request) {
   try {
-    const response = await Promise.race([fetch(request), timeout]);
-    if (!response || !response.ok) throw new Error("navigation unavailable");
+    return await caches.match(request);
+  } catch {
+    console.warn("[SoulCodex SW] Cache read unavailable; trying live network or explicit offline fallback.");
+    return undefined;
+  }
+}
+
+async function rememberResponse(request, response) {
+  try {
     const cache = await caches.open(CACHE_NAME);
-    await cache.put(INDEX_URL, response.clone());
-    return response;
+    await cache.put(request, response.clone());
+  } catch {
+    console.warn("[SoulCodex SW] Cache write unavailable; live response remains usable but offline persistence is not assured.");
+  }
+}
+
+async function networkFirstNavigation(request) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error("navigation timeout")), 4000);
+  });
+  let response;
+  try {
+    response = await Promise.race([fetch(request), timeout]);
+    if (!response || !response.ok) throw new Error("navigation unavailable");
   } catch {
     return (
-      (await caches.match(INDEX_URL)) ||
-      (await caches.match(ROOT_URL)) ||
+      (await readCached(INDEX_URL)) ||
+      (await readCached(ROOT_URL)) ||
       new Response(
         ${JSON.stringify(offlineHtml)},
         { headers: { "Content-Type": "text/html; charset=utf-8" }, status: 503 },
       )
     );
+  } finally {
+    clearTimeout(timer);
   }
+
+  await rememberResponse(INDEX_URL, response);
+  return response;
 }
 
 async function cacheFirst(request) {
-  const cached = await caches.match(request);
+  const cached = await readCached(request);
   if (cached) return cached;
 
   const response = await fetch(request);
-  if (response.ok) {
-    const cache = await caches.open(CACHE_NAME);
-    await cache.put(request, response.clone());
-  }
+  if (response.ok) await rememberResponse(request, response);
   return response;
 }
 
