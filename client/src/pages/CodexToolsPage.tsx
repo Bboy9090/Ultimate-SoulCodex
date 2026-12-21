@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import Navigation from "@/components/navigation";
+import ArchetypeAscension from "@/components/ArchetypeAscension";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/queryClient";
 
@@ -104,7 +105,7 @@ export default function CodexToolsPage() {
             <div className="sc-eyebrow mb-4"><Compass className="h-3.5 w-3.5" />Clarity tools</div>
             <h1 className="sc-display sc-display-gradient">Useful prompts without fake certainty</h1>
             <p className="mt-4 max-w-3xl text-base leading-8 text-[var(--sc-stone)] sm:text-lg">
-              These recovered tools are deliberately narrow. They use only the text you enter here, not your birth date, saved profile, Moon, Rising, Human Design, or hidden account data.
+              The three text and draw tools use only what you enter, not saved profile or account data. Archetype Ascension uses your own responses and, if available, an evidence-admitted Sun placement for optional symbolism only.
             </p>
             <div className="mt-5 flex max-w-3xl items-start gap-3 rounded-2xl border border-[rgba(57,194,173,.18)] bg-[rgba(57,194,173,.055)] p-4 text-sm leading-6 text-[var(--sc-ivory-soft)]">
               <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--sc-teal)]" />
@@ -114,6 +115,8 @@ export default function CodexToolsPage() {
             </div>
           </div>
         </header>
+
+        <ArchetypeAscension />
 
         <section className="mt-7 grid gap-5 lg:grid-cols-3">
           <article className="sc-panel p-5 sm:p-6">
