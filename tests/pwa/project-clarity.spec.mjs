@@ -776,3 +776,128 @@ test.describe("clustered verified planet touch controls", () => {
     }
   });
 });
+
+// Browser route fixtures below exercise the actual rendered form with
+// controlled latency/errors. They are not live geocoder or chart evidence.
+test.describe("birthplace evidence integrity", () => {
+  test.use({ serviceWorkers: "block" });
+
+  async function birthStep(page) {
+    await page.goto("/create", { waitUntil: "domcontentloaded" });
+    await page.getByTestId("input-name").fill("Birthplace integrity fixture");
+    await page.getByTestId("input-birth-date").fill("1990-09-17");
+    await page.getByTestId("input-birth-time").fill("11:11");
+    await page.getByTestId("button-onboarding-next").click();
+    await page.getByTestId("input-birth-location").fill("Bronx, New York");
+    await page.getByTestId("button-location-lookup").click();
+    await expect(page.getByTestId("birthplace-resolution-status")).toContainText("Bronx, New York, USA");
+    await page.getByText("Advanced accuracy details", { exact: true }).click();
+    await expect(page.getByLabel("Latitude", { exact: true })).toHaveValue("40.8448");
+  }
+
+  test("editing a resolved birthplace clears stale evidence in both persisted stores", async ({ page }) => {
+    await birthStep(page);
+    await page.getByTestId("input-birth-location").fill("Chicago, Illinois");
+    for (const label of ["Latitude", "Longitude", "Birth-place timezone"]) {
+      await expect(page.getByLabel(label, { exact: true })).toHaveValue("");
+    }
+    await page.getByTestId("button-onboarding-next").click();
+    await expect(page.getByTestId("timezone-required-guidance")).toBeVisible();
+    await expect(page.getByTestId("checkbox-online-verification")).toHaveCount(0);
+    await page.getByRole("button", { name: "Continue with date only" }).click();
+    await expect(page.getByTestId("checkbox-online-verification")).toBeDisabled();
+    await expect(page.getByTestId("chart-input-readiness")).not.toContainText("Chart calculation inputs are ready");
+    await Promise.all([page.waitForURL(/\/profile\/local-/), page.getByTestId("button-create-profile").click()]);
+    const persisted = await page.evaluate(async () => {
+      const active = JSON.parse(localStorage.getItem("soulcodex.activeProfile.v1"));
+      const offline = await new Promise((resolve, reject) => {
+        const request = indexedDB.open("soulcodex-offline", 1);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const get = db.transaction("profiles", "readonly").objectStore("profiles").get(active.id);
+          get.onsuccess = () => { db.close(); resolve(get.result); };
+          get.onerror = () => reject(get.error);
+        };
+      });
+      return [active, offline];
+    });
+    for (const stored of persisted) {
+      expect(stored.birthLocation).toBe("Chicago, Illinois");
+      for (const key of ["latitude", "longitude", "timezone"]) expect([undefined, null, ""]).toContain(stored[key]);
+    }
+  });
+
+  test("a conflicting city never falls back locally; online candidates require confirmation", async ({ page }) => {
+    await birthStep(page);
+    let requested;
+    await page.route("**/api/location/resolve", async route => {
+      requested = route.request().postDataJSON();
+      await route.fulfill({ json: { normalizedPlace: "San Juan, Argentina", latitude: -31.5375, longitude: -68.5364, timezone: "America/Argentina/San_Juan" } });
+    });
+    await page.getByTestId("input-birth-location").fill("San Juan, Argentina");
+    await page.getByTestId("button-location-lookup").click();
+    await expect(page.getByTestId("birthplace-confirmation")).toContainText("San Juan, Argentina");
+    expect(requested).toEqual({ place: "San Juan, Argentina" });
+    await expect(page.getByLabel("Latitude", { exact: true })).toHaveValue("");
+    await expect(page.getByTestId("button-onboarding-next")).toBeDisabled();
+    await page.getByRole("button", { name: "Not the right place" }).click();
+    await expect(page.getByTestId("button-onboarding-next")).toBeEnabled();
+    await expect(page.getByLabel("Birth-place timezone")).toHaveValue("");
+    await page.getByTestId("button-location-lookup").click();
+    await page.getByRole("button", { name: "Confirm birthplace" }).click();
+    await expect(page.getByLabel("Latitude", { exact: true })).toHaveValue("-31.5375");
+    await expect(page.getByLabel("Birth-place timezone")).toHaveValue("America/Argentina/San_Juan");
+    await page.getByTestId("button-onboarding-next").click();
+    await expect(page.getByTestId("checkbox-online-verification")).toBeEnabled();
+  });
+
+  test("late location response cannot overwrite a newer qualified city or manual inputs", async ({ page }) => {
+    await birthStep(page);
+    let signalStarted;
+    let release;
+    let completed;
+    const started = new Promise(resolve => { signalStarted = resolve; });
+    const blocked = new Promise(resolve => { release = resolve; });
+    const responseCompleted = new Promise(resolve => { completed = resolve; });
+    await page.route("**/api/location/resolve", async route => {
+      signalStarted();
+      await blocked;
+      await route.fulfill({ json: { normalizedPlace: "Glasgow, Scotland", latitude: 55.8642, longitude: -4.2518, timezone: "Europe/London" } });
+      completed();
+    });
+    await page.getByTestId("input-birth-location").fill("Glasgow, Scotland");
+    await page.getByTestId("button-location-lookup").click();
+    await started;
+    await expect(page.getByTestId("button-onboarding-next")).toBeDisabled();
+    await page.getByTestId("input-birth-location").fill("Chicago, Illinois");
+    await page.getByTestId("button-location-lookup").click();
+    await expect(page.getByLabel("Latitude", { exact: true })).toHaveValue("41.8781");
+    await page.getByLabel("Latitude", { exact: true }).fill("41.8800");
+    release();
+    await responseCompleted;
+    // Wait for the received response and subsequent React rendering.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(page.getByTestId("birthplace-confirmation")).toHaveCount(0);
+    await expect(page.getByLabel("Latitude", { exact: true })).toHaveValue("41.8800");
+    await expect(page.getByLabel("Birth-place timezone")).toHaveValue("America/Chicago");
+    await expect(page.getByTestId("input-birth-location")).toHaveValue("Chicago, Illinois, USA");
+  });
+
+  test("failed lookup leaves coordinates unavailable and permits partial creation", async ({ page }) => {
+    await birthStep(page);
+    await page.route("**/api/location/resolve", route => route.fulfill({ status: 503, json: { message: "Test-only provider unavailable" } }));
+    await page.getByTestId("input-birth-location").fill("San Juan, Argentina");
+    await page.getByTestId("button-location-lookup").click();
+    await expect(page.getByTestId("birthplace-resolution-status")).toContainText("Location lookup unavailable");
+    await expect(page.getByLabel("Latitude", { exact: true })).toHaveValue("");
+    await expect(page.getByLabel("Longitude", { exact: true })).toHaveValue("");
+    await expect(page.getByLabel("Birth-place timezone", { exact: true })).toHaveValue("");
+    await page.getByTestId("button-onboarding-next").click();
+    await expect(page.getByTestId("timezone-required-guidance")).toBeVisible();
+    await expect(page.getByTestId("checkbox-online-verification")).toHaveCount(0);
+    await page.getByRole("button", { name: "Continue with date only" }).click();
+    await expect(page.getByTestId("checkbox-online-verification")).toBeDisabled();
+    await expect(page.getByTestId("button-create-profile")).toBeEnabled();
+  });
+});
