@@ -110,3 +110,11 @@ test("Galactic card keeps symbolic frequency non-physical and stable coverage ev
   assert.doesNotMatch(galacticCard, />Traits</);
   assert.match(galacticCard, /personality context remains supporting reflection only and is excluded from this stable coverage score/);
 });
+
+test("identity shows its current biography before decorative charts and never repeats raw stored houses",()=>{
+  assert.ok(offline.indexOf("Your Biography") < offline.indexOf("<SoulSignature"));
+  assert.match(offline,/const displayFullNatal = verifiedFullNatal/);
+  assert.match(offline,/ultimateCodex\.placements\.map/);
+  assert.match(offline,/ultimateCodex\.supportingPoints\.filter/);
+  assert.doesNotMatch(offline,/Object\.entries\(verifiedPlanets\)|verifiedNorthNode\?\.house|verifiedChiron\?\.house/);
+});

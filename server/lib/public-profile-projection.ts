@@ -3,6 +3,8 @@ import { calcLifePath } from "@soulcodex/core";
 import type { Profile } from "@shared/schema";
 import type { SoulCodexTier } from "@shared/product-access";
 import { quarantineStoredProfileEvidence } from "./profile-birth-evidence-integrity";
+import { personalChartCusps, personalPlanetHouse, governedSupportingPointGeometry } from "@shared/personalChartGeometry";
+import { reconciledPlacementRecord } from "@shared/placementVerification";
 
 export type PublicShareField =
   | "displayName"
@@ -68,7 +70,7 @@ function verifiedPlacementSign(placement: unknown): string | undefined {
 
 function verifiedSign(container: unknown, key: "sun" | "moon" | "rising"): string | undefined {
   if (!container || typeof container !== "object") return undefined;
-  return verifiedPlacementSign((container as Record<string, unknown>)[key]);
+  return verifiedPlacementSign(reconciledPlacementRecord(container as Record<string, any>, key));
 }
 
 function safeLifePath(profile: Profile): number | undefined {
@@ -88,37 +90,25 @@ function safeArchetypeTitle(profile: Profile): string | undefined {
   return cleanText(archetype?.title);
 }
 
-function validHouse(value: unknown): value is number {
-  return Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 12;
-}
-
+/** Project only reconciled geometry. Unlike a private reading, the public
+ * shape requires both a verified sign and an exact house; no receipt, degree,
+ * longitude or birth input is disclosed. */
 function verifiedComparisonChart(container: unknown): PublicComparisonPlacement[] {
   if (!container || typeof container !== "object") return [];
   const astrology = container as Record<string, any>;
-  const planetaryHouses = astrology.planetaryHouses as Record<string, unknown> | undefined;
-  const planets = astrology.planets as Record<string, any> | undefined;
+  const cusps = personalChartCusps(astrology);
+  if (cusps.length !== 12) return [];
   const rows: PublicComparisonPlacement[] = [];
 
   for (const key of COMPARISON_PLANETS) {
-    const placement = planets?.[key] ?? astrology[key];
-    const sign = verifiedPlacementSign(placement);
-    const actualSign = cleanText(placement?.sign);
-    const house = planetaryHouses?.[key];
-    if (!sign || sign !== actualSign || !ZODIAC_SIGNS.has(actualSign) || !validHouse(house)) continue;
-    rows.push({ key, sign: actualSign, house });
+    const sign = verifiedPlacementSign(reconciledPlacementRecord(astrology,key));
+    const house = personalPlanetHouse(astrology,key,cusps);
+    if (sign && house !== null) rows.push({ key, sign, house });
   }
 
   for (const key of COMPARISON_POINTS) {
-    const point = astrology[key] as Record<string, unknown> | undefined;
-    const sign = cleanText(point?.sign);
-    const policyId = key === "chiron" ? "ASTRO-CHIRON-v1" : "ASTRO-MEAN-NODE-v1";
-    if (
-      point?.verificationStatus !== "verified" || !sign || !ZODIAC_SIGNS.has(sign) ||
-      !validHouse(point.house) || point.policyId !== policyId || !cleanText(point.evidenceArtifactId)
-    ) continue;
-    if (key === "chiron" && point.qualificationMethod !== "live-jpl-qualified-against-swiss") continue;
-    if ((key === "northNode" || key === "southNode") && point.mode !== "mean") continue;
-    rows.push({ key, sign, house: point.house });
+    const point = governedSupportingPointGeometry(astrology,key,cusps);
+    if(point && point.house !== null) rows.push({key,sign:point.sign,house:point.house});
   }
 
   return rows;
