@@ -285,6 +285,7 @@ function verifiedPlacement(value: unknown): AnyRecord | undefined {
     evidenceText(placement.evidenceArtifactId)
   );
   return placement.verificationStatus === "verified" &&
+    (placement.evidenceState == null || placement.evidenceState === "verified") &&
     typeof placement.sign === "string" &&
     ZODIAC_SIGNS.has(placement.sign) &&
     (directEvidence || governedDerivedEvidence)

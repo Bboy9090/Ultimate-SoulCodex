@@ -281,3 +281,14 @@ test("public sign rejects invalid vocabulary even when a stored placement claims
   const invalid={...profile,astrologyData:{...profile.astrologyData,sun:verified("NotASign")}};
   assert.equal(buildPublicProfileProjection(invalid,{fields:["sunSign"]}).fields.sunSign,undefined);
 });
+
+test("consented sharing refuses conditional or range-stable legacy verified aliases", () => {
+  const rangeEvidence = { resolutionMinutes: 1, rangeStartLocal: "1990-09-17T00:00", rangeEndLocal: "1990-09-17T23:59", timezone: "America/New_York", testedValues: 1440 };
+  const snapshot = { ...profile, astrologyData: { ...profile.astrologyData,
+    sun: { ...verified("Virgo"), evidenceState: "conditional" },
+    moon: { ...verified("Virgo"), evidenceState: "stable_across_range", rangeEvidence },
+    rising: { ...verified("Scorpio"), evidenceState: "unavailable" },
+  } };
+  const projection = buildPublicProfileProjection(snapshot, { fields: ["sunSign", "moonSign", "risingSign", "lifePath"] }, "plus");
+  assert.deepEqual(projection.fields, { lifePath: 9 });
+});

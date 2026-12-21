@@ -783,3 +783,17 @@ test("explicit unknown time with a legacy default cannot enter the exact-instant
   };
   assert.equal(profileNeedsOnlineVerification(unknown), true);
 });
+
+test("local profile aliases never promote explicit uncertainty through a legacy verified status", () => {
+  const base = { ...verifiedPlanets.sun };
+  const rangeEvidence = { resolutionMinutes: 1, rangeStartLocal: "1990-09-17T00:00", rangeEndLocal: "1990-09-17T23:59", timezone: "America/New_York", testedValues: 1440 };
+  for (const evidenceState of ["conditional", "unavailable", "stable_across_range"] as const) {
+    const astrology = { sun: { ...base, evidenceState } };
+    assert.equal(getVerifiedAstrologySign(astrology, "sun"), null, evidenceState);
+    assert.equal(getSynthesisAstrologySign(astrology, "sun"), null, evidenceState);
+  }
+  const stable = { sun: { ...base, evidenceState: "stable_across_range" as const, rangeEvidence } };
+  assert.equal(getVerifiedAstrologySign(stable, "sun"), null);
+  assert.equal(getSynthesisAstrologySign(stable, "sun"), "Virgo");
+  assert.equal(getVerifiedAstrologySign({ sun: base }, "sun"), "Virgo");
+});

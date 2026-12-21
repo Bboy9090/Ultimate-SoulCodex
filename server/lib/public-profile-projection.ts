@@ -4,7 +4,7 @@ import type { Profile } from "@shared/schema";
 import type { SoulCodexTier } from "@shared/product-access";
 import { quarantineStoredProfileEvidence } from "./profile-birth-evidence-integrity";
 import { personalChartCusps, personalPlanetHouse, governedSupportingPointGeometry } from "@shared/personalChartGeometry";
-import { reconciledPlacementRecord } from "@shared/placementVerification";
+import { getVerifiedPlacement, reconciledPlacementRecord, type PlacementLike } from "@shared/placementVerification";
 
 export type PublicShareField =
   | "displayName"
@@ -56,7 +56,7 @@ function cleanText(value: unknown): string | undefined {
 function verifiedPlacementSign(placement: unknown): string | undefined {
   if (!placement || typeof placement !== "object") return undefined;
   const record = placement as Record<string, unknown>;
-  if (record.verificationStatus !== "verified") return undefined;
+  if (record.verificationStatus !== "verified" || !getVerifiedPlacement(record as PlacementLike)) return undefined;
 
   const evidence = (record.provenance ?? record.evidence) as Record<string, unknown> | undefined;
   const source = cleanText(evidence?.source);

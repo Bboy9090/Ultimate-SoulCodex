@@ -367,3 +367,32 @@ test("Omniverse procedural surfaces follow all ten educational planet selections
  await testInfo.attach("omniverse-saturn-mobile.png",{body:await explorer.screenshot({animations:"disabled"}),contentType:"image/png"});
  expect(errors).toEqual([]);
 });
+
+test("Navigation and planetary browser acceptance: Celestial motion responds to radio keys and updates other open tabs", async ({ page }) => {
+  await page.goto("/settings", { waitUntil: "domcontentloaded" });
+  const group = page.getByRole("radiogroup", { name: "Celestial motion intensity" });
+  const ambient = page.getByTestId("cosmic-motion-ambient");
+  const still = page.getByTestId("cosmic-motion-still");
+  const full = page.getByTestId("cosmic-motion-full");
+  await expect(group.locator('[role="radio"][tabindex="0"]')).toHaveCount(1);
+  await ambient.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(still).toBeFocused();
+  await expect(still).toHaveAttribute("aria-checked", "true");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("soulcodex.cosmic-motion.v1"))).toBe("still");
+  await page.keyboard.press("ArrowRight");
+  await expect(full).toBeFocused();
+  await expect(full).toHaveAttribute("aria-checked", "true");
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.cosmicMotion)).toBe("full");
+  const other = await page.context().newPage();
+  try {
+    await other.goto("/settings", { waitUntil: "domcontentloaded" });
+    await expect(other.getByTestId("cosmic-motion-full")).toHaveAttribute("aria-checked", "true");
+    await other.getByTestId("cosmic-motion-still").click();
+    await expect(still).toHaveAttribute("aria-checked", "true");
+    await expect(group.locator('[role="radio"][tabindex="0"]')).toHaveCount(1);
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.cosmicMotion)).toBe("still");
+    await expect(page.getByTestId("cosmic-vista")).toHaveCSS("animation-name", "none");
+    await expect(page.getByTestId("cosmic-vista")).toHaveCSS("transform", "none");
+  } finally { await other.close(); }
+});

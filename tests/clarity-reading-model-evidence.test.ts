@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildClarityReadingModel } from "../client/src/lib/clarityReadingModel.ts";
+import { getSynthesisPlacement, getVerifiedPlacement } from "../shared/placementVerification.ts";
 
 const SIGNS = [
   "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
@@ -325,4 +326,35 @@ test("invalid date does not erase valid independent name calculations", () => {
   assert.equal(model.signals.some(s=>s.id==="life-path"),false);
   assert.equal(String(model.signals.find(s=>s.id==="expression")?.value),"6");
   assert.equal(String(model.signals.find(s=>s.id==="soul-urge")?.value),"2");
+});
+
+test("explicit uncertainty overrides stale verified aliases in the primary reading", () => {
+  const rangeEvidence = {
+    resolutionMinutes: 1, rangeStartLocal: "1990-09-17T00:00", rangeEndLocal: "1990-09-17T23:59",
+    timezone: "America/New_York", testedValues: 1440,
+  };
+  const base = { sign: "Virgo", verificationStatus: "verified", evidence: placementEvidence, degree: 24 };
+  const modelFor = (sun: object) => buildClarityReadingModel({ birthDate: "1990-09-17", verifiedAstrologyData: { sun, planets: { sun } } });
+  for (const explicit of [
+    { evidenceState: "conditional" },
+    { evidenceState: "unavailable" },
+    { evidenceState: "stable_across_range" },
+    { evidenceState: "stable_across_range", rangeEvidence: { ...rangeEvidence, testedValues: 1439 } },
+    { evidenceState: "unknown-to-this-client" },
+  ]) {
+    const model = modelFor({ ...base, ...explicit });
+    assert.equal(model.signals.some(row => row.id === "sun"), false, JSON.stringify(explicit));
+    assert.equal(model.planetaryReadings?.some(row => row.key === "sun"), false);
+    assert.equal(model.diamondConnections?.some(row => row.signalIds.includes("sun")), false);
+  }
+  const stableRecord = { ...base, evidenceState: "stable_across_range" as const, rangeEvidence };
+  assert.equal(getVerifiedPlacement(stableRecord), null);
+  assert.equal(getSynthesisPlacement(stableRecord)?.verificationStatus, "calculated");
+  assert.equal(getSynthesisPlacement(stableRecord)?.degree, undefined);
+  const stable = modelFor(stableRecord);
+  assert.equal(stable.signals.find(row => row.id === "sun")?.evidenceStatus, "stable-across-range");
+  assert.equal(stable.planetaryReadings?.find(row => row.key === "sun")?.house, null);
+  assert.equal(stable.planetaryReadings?.find(row => row.key === "sun")?.evidence, "Stable across full birth-time range · symbolic interpretation");
+  assert.equal(modelFor(base).signals.find(row => row.id === "sun")?.evidenceStatus, "verified-source");
+  assert.equal(modelFor({ ...base, evidenceState: "verified" }).signals.find(row => row.id === "sun")?.evidenceStatus, "verified-source");
 });

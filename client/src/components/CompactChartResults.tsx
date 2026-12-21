@@ -1,6 +1,6 @@
 import { Sun, Moon, Orbit } from "lucide-react";
 import { compactPlacement, compactPlanetRows } from "@/lib/compactChartReading";
-import type { ClarityReadingModel, EvidenceStatus } from "@/lib/clarityReadingModel";
+import { EXPRESSION_THEMES, type ClarityReadingModel, type EvidenceStatus } from "@/lib/clarityReadingModel";
 import { getSignatureFacets } from "./SoulAtlasInstruments";
 
 const evidenceLabels: Record<EvidenceStatus, string> = {
@@ -31,8 +31,9 @@ export function CoreChartResults({ model, prefix = "diamond", showLifePath = fal
       })}
     </dl>
     {showLifePath && (() => { const facet = facets.find(f => f.id === "life-path")!; const signal = facet.signal;
+      const theme = signal ? EXPRESSION_THEMES[Number(signal.value)] : undefined;
       return <dl className="scd-core-secondary"><div data-testid={`${prefix}-core-life-path`} data-evidence={signal?.evidenceStatus ?? "unresolved"}>
-        <dt>Life Path</dt><dd>{signal?.value ?? "Not available"}</dd><dd className="scd-results-status">{signal ? evidenceLabels[signal.evidenceStatus] : "Unresolved"}</dd>
+        <dt>Life Path</dt><dd>{signal?.value ?? "Not available"}</dd>{theme && <dd className="scd-core-copy">Explore {theme.drive}.</dd>}<dd className="scd-results-status">{signal ? evidenceLabels[signal.evidenceStatus] : "Unresolved"}</dd>
       </div></dl>;
     })()}
     <p className="scd-results-note">Placement meanings are symbolic; source status applies to the calculation.</p>

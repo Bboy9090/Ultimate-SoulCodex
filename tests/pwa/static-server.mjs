@@ -166,7 +166,13 @@ const server = http.createServer(async (request, response) => {
       return;
     }
     response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-    response.end(await readFile(new URL("./fixtures/partial-chart.json", import.meta.url), "utf8"));
+    const fixture = JSON.parse(await readFile(new URL("./fixtures/partial-chart.json", import.meta.url), "utf8"));
+    // Deliberately contradictory legacy record in this isolated test context.
+    if (/(?:^|;\s*)sc-test-contradictory-placement=1(?:;|$)/.test(request.headers.cookie || "")) {
+      fixture.astrologyData.sun.evidenceState = "conditional";
+      fixture.astrologyData.planets.sun.evidenceState = "conditional";
+    }
+    response.end(JSON.stringify(fixture));
     return;
   }
 

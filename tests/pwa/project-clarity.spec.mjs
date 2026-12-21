@@ -613,6 +613,7 @@ test("Diamond overview reflects admitted inputs and opens real reading destinati
   expect(hierarchy.sealOpacity).toBeLessThanOrEqual(0.3);
   await expect(overview.getByTestId("diamond-core-life-path")).toContainText("9");
   await expect(overview.getByTestId("diamond-core-life-path")).toHaveAttribute("data-evidence", "calculated");
+  await expect(overview.getByTestId("diamond-core-life-path")).toContainText("completion, perspective, and service beyond the self");
   await expect(overview.getByTestId("diamond-core-rising")).toContainText("Not available");
   await expect(overview.getByTestId("diamond-core-rising")).toHaveAttribute("data-evidence", "unresolved");
   await expect(overview.getByTestId("diamond-core-rising").locator(".scd-core-copy")).toHaveCount(0);
@@ -685,4 +686,32 @@ test("Diamond overview reflects admitted inputs and opens real reading destinati
   await overview.getByRole("button", { name: "Explore your reading", exact: true }).click();
   await testInfo.attach("diamond-guided-chapter-phone.png", { body: await journey.screenshot(), contentType: "image/png" });
   expect(errors).toEqual([]);
+});
+
+
+test("conditional legacy placement cannot appear verified on Identity or Diamond after verification and reload", async ({ page }) => {
+  test.skip(process.env.SOUL_CODEX_TEST_PARTIAL_CHART !== "1", "Requires explicit isolated verification fixture.");
+  await page.context().addCookies([{ name: "sc-test-contradictory-placement", value: "1", url: "http://127.0.0.1:4173" }]);
+  const profile = await createProfile(page, "10:10");
+  const request = page.waitForResponse(response => response.url().endsWith("/api/verification/profile") && response.status() === 200);
+  await page.getByRole("button", { name: "Verify complete profile systems", exact: true }).click();
+  const fixture = await (await request).json();
+  expect(fixture.astrologyData.sun.evidenceState).toBe("conditional");
+  expect(fixture.astrologyData.sun.verificationStatus).toBe("verified");
+  // Another actual admitted placement proves the verification response was applied.
+  await expect(page.getByTestId("identity-core-moon")).toHaveAttribute("data-evidence", "verified-source");
+  await expect(page.getByTestId("identity-core-sun")).toHaveAttribute("data-evidence", "unresolved");
+  await expect(page.getByTestId("identity-core-sun")).toContainText("Not available");
+  await page.goto(profile.replace("/profile/", "/reading/"), { waitUntil: "domcontentloaded" });
+  await expect(page.getByTestId("diamond-core-moon")).toHaveAttribute("data-evidence", "verified-source");
+  await expect(page.getByTestId("diamond-core-sun")).toHaveAttribute("data-evidence", "unresolved");
+  await expect(page.getByTestId("diamond-core-sun").locator(".scd-core-copy")).toHaveCount(0);
+  const planets = page.getByTestId("diamond-planet-brief");
+  await planets.locator("summary").click();
+  await expect(planets.getByTestId("diamond-planet-sun")).toHaveCount(0);
+  const highlights = page.getByTestId("diamond-theme-highlights");
+  if (await highlights.count()) await expect(highlights).not.toContainText("Sun:");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.getByTestId("diamond-core-sun")).toHaveAttribute("data-evidence", "unresolved");
+  await expect(page.getByTestId("diamond-core-moon")).toHaveAttribute("data-evidence", "verified-source");
 });

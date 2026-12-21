@@ -30,6 +30,9 @@ export interface SynthesisPlacement {
  */
 export function getVerifiedPlacement(value: PlacementLike | null | undefined): VerifiedPlacement | null {
   if (!value?.sign) return null;
+  // A modern explicit evidence state outranks the legacy status alias.
+  // Range stability does not establish an exact natal placement.
+  if (value.evidenceState != null && value.evidenceState !== "verified") return null;
 
   const state = value.verificationStatus ?? value.status;
   if (state !== "verified") return null;
@@ -72,9 +75,8 @@ export function getSynthesisPlacement(value: PlacementLike | null | undefined): 
 
   return {
     sign: value.sign,
-    ...(typeof value.degree === "number" ? { degree: value.degree } : {}),
     evidenceState: "stable_across_range",
-    verificationStatus: String(value.verificationStatus ?? value.status ?? "calculated"),
+    verificationStatus: "calculated",
     evidence: value.provenance ?? value.evidence ?? null,
     rangeEvidence: range,
   };
