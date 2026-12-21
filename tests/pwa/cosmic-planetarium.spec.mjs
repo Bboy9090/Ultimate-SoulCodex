@@ -41,12 +41,16 @@ test("planetarium preserves the evidence reticle and touch geometry across motio
   await setMotion("full");
   await expect(stage).toHaveAttribute("data-motion-state", "full");
   await expect.poll(() => starLayer.evaluate(e => getComputedStyle(e).animationName)).toBe("sco-planetarium-spin");
-  const moving = await starLayer.evaluate(async e => {
-    const first = getComputedStyle(e).transform;
-    await new Promise(resolve => setTimeout(resolve, 220));
-    return [first, getComputedStyle(e).transform];
-  });
-  expect(moving[0]).not.toBe(moving[1]);
+  // WebKit can delay its first composited CSS animation frame under load.
+  // Poll actual rendered transforms rather than assuming a frame at 220ms.
+  const firstTransform = await starLayer.evaluate(e => getComputedStyle(e).transform);
+  await expect.poll(() => starLayer.evaluate(e => getComputedStyle(e).transform), {
+    timeout: 5000, message: "Far stars must actually move in full motion mode",
+  }).not.toBe(firstTransform);
+  const nextTransform = await starLayer.evaluate(e => getComputedStyle(e).transform);
+  await expect.poll(() => starLayer.evaluate(e => getComputedStyle(e).transform), {
+    timeout: 5000, message: "Far stars must continue moving, not just initialize",
+  }).not.toBe(nextTransform);
   expect(await centers()).toEqual(coordinates);
 
   await setMotion("ambient");

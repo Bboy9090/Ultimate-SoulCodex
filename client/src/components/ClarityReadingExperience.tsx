@@ -1,4 +1,5 @@
 import DiamondResultsOverview from "./DiamondResultsOverview";
+import SavedReadingCard from "./SavedReadingCard";
 import ChartCoverageSummary from "./ChartCoverageSummary";
 import SynthesisReflectionInspector from "./SynthesisReflectionInspector";
 import PersonalPlanetObservatory from "./PersonalPlanetObservatory";
@@ -91,6 +92,13 @@ function DepthChapterCard({
 
         <p className="relative mb-4 leading-7 text-[var(--sc-ivory-soft)]">{chapter.observation}</p>
 
+        {showStandard && (
+          <section className="relative mb-5 border-l-2 border-[var(--sc-line-gold)] pl-4" data-testid="reading-plain-language">
+            <h3 className="mb-1 text-sm font-semibold text-[var(--sc-gold-bright)]">In plain language</h3>
+            <p className="leading-7 text-[var(--sc-ivory-soft)]">{chapter.translation}</p>
+          </section>
+        )}
+
         <section className="relative mt-4 rounded-2xl border border-[rgba(114,216,197,.2)] bg-[rgba(114,216,197,.05)] p-4" data-testid="reading-grounded-move">
           <h3 className="mb-2 flex items-center gap-2 font-semibold text-[#c9f2e6]"><CheckCircle2 aria-hidden="true" className="h-4 w-4" /> One grounded move</h3>
           <p className="leading-7 text-[var(--sc-ivory)]">{chapter.practicalTakeaway || chapter.action}</p>
@@ -100,13 +108,10 @@ function DepthChapterCard({
           <>
             <details className="group relative mt-4 rounded-xl border border-[var(--sc-line)] bg-white/[0.02] p-4">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-[var(--sc-ivory-soft)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-gold)]">
-                Plain language and real-life examples
+                Real-life examples, strengths and tradeoffs
                 <ChevronDown aria-hidden="true" className="h-4 w-4 text-[var(--sc-gold)] transition group-open:rotate-180" />
               </summary>
               <div className="space-y-5 pt-4">
-                <section>
-                  <p className="leading-7 text-[var(--sc-ivory-soft)]">{chapter.translation}</p>
-                </section>
                 <section>
                   <h3 className="mb-2 text-sm font-bold uppercase tracking-[0.13em] text-[var(--sc-teal)]">In real life</h3>
                   <ul className="space-y-2 text-[var(--sc-ivory-soft)]">
@@ -129,6 +134,14 @@ function DepthChapterCard({
                 </section>
               </div>
             </details>
+            {chapter.sourceContext && (
+              <details className="group relative mt-3 rounded-xl border border-[var(--sc-line)] bg-white/[0.02] px-4" data-testid="reading-chapter-sources">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-[var(--sc-ivory-soft)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-gold)]">
+                  Sources for this chapter <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--sc-gold)] transition group-open:rotate-180" />
+                </summary>
+                <p className="pb-4 text-sm leading-6 text-[var(--sc-stone)]" data-testid="reading-chapter-source-context">{chapter.sourceContext}</p>
+              </details>
+            )}
           </>
         )}
 
@@ -334,33 +347,11 @@ export default function ClarityReadingExperience({ profileId, profileName, model
       </section>
 
       {deeperInterpretationUnlocked && effectiveDepth === "deep" && model.summaryProvenance && (
-        <section className="mb-6 rounded-2xl border border-[var(--sc-line-gold)] bg-[linear-gradient(145deg,rgba(237,229,215,.08),rgba(34,29,47,.8))] p-5 sm:p-7" aria-label="Saved deeper interpretation" data-testid="diamond-saved-depth-summary">
-          <p className="sc-eyebrow mb-3">Soul Codex+ · Saved interpretation</p>
-          <h2 className="font-serif text-2xl text-[var(--sc-ivory)] sm:text-3xl">{model.historicalSummary ? "Historical reading · review required" : "Your deeper reading"}</h2>
-          <p className="mt-3 text-base leading-8 text-[var(--sc-ivory-soft)]">{model.historicalSummary ?? model.summary}</p>
-          <p className="mt-4 border-t border-[var(--sc-line)] pt-3 text-sm leading-6 text-[var(--sc-stone)]" data-testid="diamond-summary-provenance">
-            {model.summaryProvenance.status === "references-linked"
-              ? `Source trail: ${model.summaryProvenance.linkedReferences} saved evidence reference(s) matched. This supports traceability, not proof of a behavioral claim or that the sources are still current.`
-              : "Source trail: a matching evidence record for this saved interpretation is not established. Treat it as a reflection, not a verified personal finding."}
-          </p>
-          <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]" data-testid="diamond-summary-input-binding">
-            {model.summaryProvenance.inputBinding === "matches"
-              ? "Local generation receipt: saved inputs and narrative match the recorded generation. This is an integrity check, not independent verification of astrology, Human Design, or behavior."
-              : model.summaryProvenance.inputBinding === "mismatch" || model.summaryProvenance.inputBinding === "unsupported"
-                ? "Local generation receipt: the saved narrative cannot be matched to its recorded inputs and policy. It is retained here as historical text and excluded from current reading chapters."
-                : "Local generation receipt: not established for this saved narrative. No exact source-input match is claimed."}
-          </p>
-          <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]" data-testid="diamond-summary-currency">
-            {model.summaryProvenance.generatedAt
-              ? `Narrative generated (UTC): ${model.summaryProvenance.generatedAt}. `
-              : "Narrative generation time is not established. "}
-            {model.summaryProvenance.profileUpdateRelation === "updated-after-generation"
-              ? "The saved profile was updated after this narrative was generated. Review its source inputs before relying on the interpretation."
-              : model.summaryProvenance.profileUpdateRelation === "no-later-update-recorded"
-                ? "No later profile update is recorded. This does not establish that the original source inputs or interpretation remain current."
-                : "A comparable profile-update timestamp is unavailable. Source-input currency cannot be established."}
-          </p>
-        </section>
+        <SavedReadingCard
+          narrative={model.historicalSummary ?? model.summary}
+          historical={Boolean(model.historicalSummary)}
+          provenance={model.summaryProvenance}
+        />
       )}
 
       <section aria-label="Human-depth reading chapters" className="scd-reading-chapters mb-6 grid gap-5">

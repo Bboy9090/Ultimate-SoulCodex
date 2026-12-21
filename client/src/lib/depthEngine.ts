@@ -10,6 +10,7 @@ export interface DepthChapter {
   title: string;
   observation: string;
   translation: string;
+  sourceContext: string;
   dailyLife: string[];
   strength: string;
   cost: string;
@@ -98,6 +99,7 @@ function chapter(seed: ChapterSeed, action: string): DepthChapter {
     title: seed.title,
     observation: clean(seed.observation),
     translation: clean(seed.translation),
+    sourceContext: clean(seed.sourceContext),
     dailyLife: [seed.decisionExample, seed.relationshipExample, seed.workExample],
     strength: clean(seed.strength),
     cost: clean(seed.cost),
@@ -181,8 +183,8 @@ function suppliedContradiction(model: ClarityReadingModel): string | null {
 function tensionStatement(model: ClarityReadingModel): string {
   const supplied = suppliedContradiction(model);
   return supplied
-    ? `The strongest supplied contradiction is: ${sentence(supplied)}`
-    : "The working tension is between the developed gift and the stated cost described in this reading.";
+    ? `A possible tension: ${sentence(supplied)}`
+    : "The same approach can be useful in one situation and create a tradeoff in another.";
 }
 
 function tensionReference(model: ClarityReadingModel): string {
@@ -219,13 +221,14 @@ function buildChapterSeeds(model: ClarityReadingModel): ChapterSeed[] {
       eyebrow: "What may show first",
       title: "The visible pattern",
       observation: model.visiblePattern,
-      translation: `${tensionStatement(model)} The Diamond Way does not treat the first visible behavior as the whole person. Read it as a surface move that may change with context, stakes, and choice. ${visibleSignals}`,
+      translation: `${tensionStatement(model)} Look at what you actually do in a situation, not what a label suggests you should be. Notice when the pattern helps and when a different response works better.`,
+      sourceContext: visibleSignals,
       strength: `If the visible pattern is accurate, the developed capacity named in this reading is worth protecting. The useful test is whether the behavior helps that capacity become clearer and more deliberate rather than simply more automatic.`,
       cost: `Compare the stated cost with the visible behavior instead of assuming the two are identical. A pattern becomes expensive when the observable result starts moving toward that cost even while the behavior still feels reasonable from the inside.`,
       misunderstanding: `Another person may only see the outward move described above, without access to the protection, tradeoff, or intention underneath it. Treat their reaction as relationship data, not as proof that either reading is complete.`,
       relationshipView: `Check whether the visible pattern becomes easier to understand when expectations are spoken instead of inferred, using the relationship pattern described in the final chapter as the reference point.`,
       stressView: `Under pressure, watch whether the visible pattern accelerates the stated cost — ${cost} — or whether the two sides of the tension can be sequenced instead of forced into one answer.`,
-      practicalTakeaway: `Use one recent situation as the experiment. Mark what happened immediately before the visible pattern appeared, what you did next, and whether the result moved toward the stated gift or the stated cost. Then use the grounded action: ${model.groundedAction}`,
+      practicalTakeaway: `Recall one recent situation. What happened just before this pattern appeared, what did you do, and did it help? Try this next: ${model.groundedAction}`,
       reflection: "What did you actually do the last time this visible pattern showed up, and did the result look more like the gift or more like the cost?",
       decisionExample: `Decision check: when this pattern appears around a choice, separate the observable move from the story you tell yourself about why it happened.`,
       relationshipExample: `Relationship check: compare the visible move with how it lands on the people closest to you, and ask what they actually observed.`,
@@ -236,7 +239,8 @@ function buildChapterSeeds(model: ClarityReadingModel): ChapterSeed[] {
       eyebrow: "What it may be protecting",
       title: "The protective function",
       observation: model.protectiveFunction,
-      translation: `Protection is a hypothesis about function, not a diagnosis or invented backstory. Compare it with the visible pattern — ${visible} — and ask what the behavior preserves, prevents, or makes easier in the present situation. ${protectionSignals}`,
+      translation: `Protection is a hypothesis about function, not a diagnosis or invented backstory. Compare it with the visible pattern — ${visible} — and ask what the behavior preserves, prevents, or makes easier in the present situation.`,
+      sourceContext: protectionSignals,
       strength: `The protective function can be useful when it creates enough room for the developed gift to operate deliberately. A useful protection increases choice; it does not need to explain every part of the personality.`,
       cost: `The same strategy should be questioned when it starts producing the cost this reading names — ${cost}. That comparison gives you a practical boundary between protection that is serving the present and protection that may be running after its usefulness has changed.`,
       misunderstanding: `If the protective reading fits internally but the visible behavior looks different externally, other people may respond to the behavior without knowing the function you recognize underneath it.`,
@@ -253,7 +257,8 @@ function buildChapterSeeds(model: ClarityReadingModel): ChapterSeed[] {
       eyebrow: "What may become skill",
       title: "The developed gift",
       observation: model.gift,
-      translation: `This capacity is most useful when it can be separated from the automatic pattern that may accompany it. ${protectionAvailable ? `Compare the gift with the protective function — ${protection} — and keep the capability without requiring the same defense or overuse every time.` : "Test the capability on its own merits without assuming a hidden motive."} ${giftSignals}`,
+      translation: `This capacity is most useful when it can be separated from the automatic pattern that may accompany it. ${protectionAvailable ? `Compare the gift with the protective function — ${protection} — and keep the capability without requiring the same defense or overuse every time.` : "Test the capability on its own merits without assuming a hidden motive."}`,
+      sourceContext: giftSignals,
       strength: `Treat the stated gift as a capability to test in behavior. A developed gift should produce something observable: a cleaner decision, a clearer conversation, more useful work, a stronger boundary, or another result you can name afterward.`,
       cost: `The Diamond Way check is whether the gift is still creating value once the stated cost begins to rise. Being capable of doing more is not the same as more being required.`,
       misunderstanding: `People may respond to the visible pattern and miss the developed capacity beneath it. That gap is worth noticing without assuming that either perspective is automatically the correct one.`,
@@ -270,7 +275,8 @@ function buildChapterSeeds(model: ClarityReadingModel): ChapterSeed[] {
       eyebrow: "Where the pattern may overreach",
       title: "The tradeoff",
       observation: model.cost,
-      translation: `A cost is useful only if it can be recognized in actual outcomes. Compare it with the developed gift — ${gift} — because the same behavior can be constructive in one context and too expensive in another; the difference is what it produces, not whether the behavior has a respectable name. ${costSignals}`,
+      translation: `A cost is useful only if it can be recognized in actual outcomes. Compare it with the developed gift — ${gift} — because the same behavior can be constructive in one context and too expensive in another; the difference is what it produces, not whether the behavior has a respectable name.`,
+      sourceContext: costSignals,
       strength: `Seeing the cost clearly lets you keep what is useful in the gift without treating the entire pattern as a flaw. The strength is the ability to change dose, timing, or context instead of choosing between total identification and total rejection.`,
       cost: `Use the stated cost as the warning condition. If the pattern repeatedly produces that outcome, more effort in the same direction is information, not automatically a solution.`,
       misunderstanding: `A person can look highly capable while privately paying the cost described here. Conversely, somebody else may see a cost where you do not. The app should not decide that disagreement for you; compare both views with observable results.`,
@@ -287,7 +293,8 @@ function buildChapterSeeds(model: ClarityReadingModel): ChapterSeed[] {
       eyebrow: "How the pattern meets another person",
       title: "Relationship dynamics",
       observation: model.relationshipImpact,
-      translation: `Relationship interpretation should describe an exchange, not assign destiny or compatibility from one person's symbols. ${protectionAvailable ? `Bring the visible pattern — ${visible} — and the protective function — ${protection} — into the same frame` : `Start with the visible pattern — ${visible} — without assuming a hidden motive`}, then ask what another person can actually observe, respond to, or misunderstand. ${relationshipSignals}`,
+      translation: `Relationship interpretation should describe an exchange, not assign destiny or compatibility from one person's symbols. ${protectionAvailable ? `Bring the visible pattern — ${visible} — and the protective function — ${protection} — into the same frame` : `Start with the visible pattern — ${visible} — without assuming a hidden motive`}, then ask what another person can actually observe, respond to, or misunderstand.`,
+      sourceContext: relationshipSignals,
       strength: `In connection, the developed gift matters most when it improves mutual understanding or action without erasing another person's agency, needs, or version of events.`,
       cost: `In a relationship, the stated cost deserves attention when one person repeatedly has to absorb, translate, compensate for, or guess around the pattern while the underlying need remains unspoken.`,
       misunderstanding: `The visible pattern may be interpreted differently by another person. Instead of choosing whose interpretation wins, compare both accounts with the actual sequence of events and what each person was trying to protect or request.`,
@@ -329,6 +336,7 @@ export function chapterWordCount(chapter: DepthChapter): number {
   return [
     chapter.observation,
     chapter.translation,
+    chapter.sourceContext,
     ...chapter.dailyLife,
     chapter.strength,
     chapter.cost,

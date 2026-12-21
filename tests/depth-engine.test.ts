@@ -78,8 +78,8 @@ describe("Depth Engine", () => {
 
     const first = buildDepthChapters(model);
     const second = buildDepthChapters(other);
-    const firstText = first.map((chapter) => [chapter.translation, chapter.strength, chapter.cost, chapter.relationshipView].join(" ")).join(" ");
-    const secondText = second.map((chapter) => [chapter.translation, chapter.strength, chapter.cost, chapter.relationshipView].join(" ")).join(" ");
+    const firstText = first.map((chapter) => [chapter.translation, chapter.sourceContext, chapter.strength, chapter.cost, chapter.relationshipView].join(" ")).join(" ");
+    const secondText = second.map((chapter) => [chapter.translation, chapter.sourceContext, chapter.strength, chapter.cost, chapter.relationshipView].join(" ")).join(" ");
 
     expect(secondText).not.toBe(firstText);
     expect(secondText).toContain(other.visiblePattern);
@@ -107,7 +107,8 @@ describe("Depth Engine", () => {
     expect(source).toContain("Quick insight");
     expect(source).toContain("Standard reading");
     expect(source).toContain("Deep dive");
-    expect(source).toContain("Plain language and real-life examples");
+    expect(source).toContain("Real-life examples, strengths and tradeoffs");
+    expect(source).toContain("In plain language");
     expect(source).toContain("One grounded move");
     expect(source).toContain("How other people may experience it");
     expect(source).toContain("Reflection check");

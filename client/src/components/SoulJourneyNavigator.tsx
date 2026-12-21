@@ -1,4 +1,4 @@
-import React,{useId,useState,type ReactNode} from "react";
+import React,{useEffect,useId,useRef,useState,type ReactNode} from "react";
 import {ArrowLeft,ArrowRight,BookOpen,Compass,Eye,ShieldCheck,Gift,Target,HeartHandshake} from "lucide-react";
 
 type Chapter={id:string;title:string;eyebrow:string};
@@ -8,14 +8,21 @@ const roman=["I","II","III","IV","V","VI","VII","VIII","IX","X"];
 export function SoulJourneyNavigator({chapters,renderChapter,initiallyGuided=false}:{chapters:readonly Chapter[];renderChapter:(id:string)=>ReactNode;initiallyGuided?:boolean}){
  const [guided,setGuided]=useState(initiallyGuided),[chosen,setChosen]=useState<string|null>(null);
  const uid=useId();
+ const sceneRef=useRef<HTMLDivElement>(null),shouldFocus=useRef(false);
  const index=Math.max(0,chapters.findIndex(c=>c.id===chosen)),active=chapters[index];
+ useEffect(()=>{
+   if(!shouldFocus.current||!guided)return;
+   shouldFocus.current=false;
+   sceneRef.current?.focus({preventScroll:true});
+   sceneRef.current?.scrollIntoView({block:"start",behavior:"instant"});
+ },[chosen,guided]);
  if(!active)return null;
- const choose=(i:number)=>{if(i>=0&&i<chapters.length)setChosen(chapters[i].id);};
+ const choose=(i:number)=>{if(i>=0&&i<chapters.length&&chapters[i].id!==active.id){shouldFocus.current=true;setChosen(chapters[i].id);}};
  return <section className="scj-journey" aria-label="Diamond Way chapter navigation">
    <header className="scj-header scd-editorial-heading" data-testid="diamond-editorial-heading"><div><p className="sca-eyebrow"><Compass size={16} aria-hidden="true"/> The inner mirror</p><h2>Explore your story</h2><p>Move through the available chapters at your own pace, or read them together.</p></div><div className="scj-mode" role="group" aria-label="Reading presentation"><button type="button" aria-pressed={!guided} onClick={()=>setGuided(false)}><BookOpen size={16} aria-hidden="true"/> Full reading</button><button type="button" aria-pressed={guided} onClick={()=>setGuided(true)}><Compass size={16} aria-hidden="true"/> Guided journey</button></div></header>
    {guided&&<><nav className="scj-rail" aria-label="Choose reading chapter">{chapters.map((c,i)=>{const Icon=icons[c.id as keyof typeof icons]??BookOpen;return <button type="button" key={c.id} aria-current={active.id===c.id?"step":undefined} onClick={()=>choose(i)} aria-controls={uid}><span className="scj-rail-icon"><Icon size={19} aria-hidden="true"/></span><span><small>Chapter {roman[i]??i+1}</small>{c.title}</span></button>})}</nav>
    <div className="scj-journey-position" role="status">Chapter {index+1} of {chapters.length} · {active.title}</div>
-   <div id={uid} className="scj-scene" key={active.id}>{renderChapter(active.id)}</div>
+   <div ref={sceneRef} id={uid} className="scj-scene" key={active.id} tabIndex={-1} role="region" aria-label={active.title}>{renderChapter(active.id)}</div>
    <div className="scj-step-controls"><button type="button" disabled={index===0} onClick={()=>choose(index-1)}><ArrowLeft size={18} aria-hidden="true"/> Previous chapter</button><button type="button" disabled={index===chapters.length-1} onClick={()=>choose(index+1)}>Next chapter <ArrowRight size={18} aria-hidden="true"/></button></div></>}
    {!guided&&<div className="scj-full">{chapters.map(c=><React.Fragment key={c.id}>{renderChapter(c.id)}</React.Fragment>)}</div>}
  </section>;

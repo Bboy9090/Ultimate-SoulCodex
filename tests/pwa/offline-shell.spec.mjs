@@ -48,9 +48,12 @@ async function createLocalCodex(page) {
   await page.getByTestId("input-birth-location").fill("Bronx, New York");
   await page.getByTestId("button-location-lookup").click();
 
-  await expect(page.locator('input[placeholder="40.7128"]')).toHaveValue("40.8448");
-  await expect(page.locator('input[placeholder="-74.0060"]')).toHaveValue("-73.8648");
-  await expect(page.locator('input[placeholder="America/New_York"]')).toHaveValue("America/New_York");
+  await expect(page.getByTestId("birthplace-resolution-status")).toContainText("city reference point, not exact birth-site coordinates");
+  await page.getByText("Advanced accuracy details", { exact: true }).click();
+  await expect(page.getByLabel("Latitude", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Latitude", { exact: true })).toHaveValue("40.8448");
+  await expect(page.getByLabel("Longitude", { exact: true })).toHaveValue("-73.8648");
+  await expect(page.getByLabel("Birth-place timezone", { exact: true })).toHaveValue("America/New_York");
   await page.getByTestId("button-onboarding-next").click();
   await expect(page.getByTestId("button-create-profile")).toBeVisible();
 
@@ -112,6 +115,27 @@ test("validates local persistence and supported browser offline behavior", async
       await page.reload({ waitUntil: "domcontentloaded" });
       await assertStoredProfileVisible(page);
     }
+
+    const persisted = await page.evaluate(async profileId => {
+      const active = JSON.parse(localStorage.getItem("soulcodex.activeProfile.v1") ?? "null");
+      const db = await new Promise((resolve, reject) => {
+        const req = indexedDB.open("soulcodex-offline", 1);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      try {
+        const saved = await new Promise((resolve, reject) => {
+          const req = db.transaction("profiles", "readonly").objectStore("profiles").get(profileId);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        const evidence = row => ({ id: row?.id, latitude: String(row?.latitude), longitude: String(row?.longitude), timezone: row?.timezone, birthTime: row?.birthTime });
+        return { active: evidence(active), saved: evidence(saved) };
+      } finally { db.close(); }
+    }, new URL(profileUrl).pathname.split("/").pop());
+    const expected = { id: new URL(profileUrl).pathname.split("/").pop(), latitude: "40.8448", longitude: "-73.8648", timezone: "America/New_York", birthTime: "11:11" };
+    expect(persisted.active).toEqual(expected);
+    expect(persisted.saved).toEqual(expected);
 
     const registrationState = await page.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();

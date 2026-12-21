@@ -220,6 +220,11 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
   const savedSummary = page.getByTestId("diamond-saved-depth-summary");
   await expect(savedSummary).toBeVisible();
   await expect(savedSummary.getByRole("heading", { name: "Your deeper reading", exact: true })).toBeVisible();
+  await expect(savedSummary.getByTestId("diamond-summary-narrative")).toBeVisible();
+  await expect(savedSummary.getByTestId("diamond-summary-provenance")).toBeHidden();
+  await savedSummary.getByTestId("diamond-summary-receipt").locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(savedSummary.getByTestId("diamond-summary-provenance")).toBeVisible();
   await expect(savedSummary.getByTestId("diamond-summary-provenance")).toContainText("Source trail:");
   await expect(savedSummary.getByTestId("diamond-summary-provenance")).toContainText(/not proof|not a verified personal finding/);
   await expect(savedSummary.getByTestId("diamond-summary-currency")).toContainText(/Narrative generated \(UTC\):|Narrative generation time is not established/);
@@ -498,6 +503,56 @@ test("Soul Circle refuses old shared fields when the roster narrows consent mid-
   await expect(page.getByRole("button", { name: "Refresh shared results", exact: true })).toBeVisible();
 });
 
+// Exercise the actual disclosure in the built reading, retaining every original
+// receipt assertion and checking the warning/narrative before opening it.
+async function inspectSavedReading(page, card, testInfo, label, { historical = false } = {}) {
+  const disclosure = card.getByTestId("diamond-summary-receipt");
+  const toggle = disclosure.locator("summary");
+  const narrative = card.getByTestId("diamond-summary-narrative");
+  await expect(narrative).toBeVisible();
+  await expect(disclosure).not.toHaveAttribute("open", "");
+  await expect(card.getByTestId("diamond-summary-input-binding")).toBeHidden();
+  if (historical) {
+    const warning = card.getByTestId("diamond-summary-visible-warning");
+    await expect(warning).toBeVisible();
+    await expect(warning).toContainText("not used in your current reading chapters");
+    expect(await warning.evaluate(node => Boolean(node.compareDocumentPosition(document.querySelector('[data-testid="diamond-summary-narrative"]')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  } else {
+    await expect(card.getByTestId("diamond-summary-visible-status")).toContainText("Saved inputs and narrative match");
+  }
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect((await toggle.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    const geometry = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
+    expect(geometry.scroll, `Saved reading overflow at ${width}px`).toBeLessThanOrEqual(geometry.viewport + 1);
+  }
+  const closed = (await card.boundingBox()).height;
+  await testInfo.attach(`${label}-mobile`, { body: await card.screenshot(), contentType: "image/png" });
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(disclosure).toHaveAttribute("open", "");
+  const binding = card.getByTestId("diamond-summary-input-binding");
+  await expect(binding).toBeVisible();
+  await expect(binding).toContainText(historical ? "excluded from current reading chapters" : "saved inputs and narrative match");
+  await expect(card.getByTestId("diamond-summary-provenance")).toContainText("Source trail:");
+  const time = card.getByTestId("diamond-summary-currency").locator("time");
+  await expect(time).toBeVisible();
+  const timestamp = await time.getAttribute("datetime");
+  expect(timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  expect(await time.textContent()).toMatch(/UTC|GMT/);
+  expect(await time.textContent()).not.toContain(timestamp);
+  await expect(card.getByTestId("diamond-summary-currency")).toContainText(timestamp);
+  const opened = (await card.boundingBox()).height;
+  expect(opened).toBeGreaterThan(closed);
+  await testInfo.attach(`${label}-expanded-mobile`, { body: await card.screenshot(), contentType: "image/png" });
+  await testInfo.attach(`${label}-height`, { body: Buffer.from(JSON.stringify({ closed, opened, saved: opened - closed })), contentType: "application/json" });
+  await toggle.click();
+  await expect(disclosure).not.toHaveAttribute("open", "");
+  await expect(binding).toBeHidden();
+  await expect(narrative).toBeVisible();
+  if (historical) await expect(card.getByTestId("diamond-summary-visible-warning")).toBeVisible();
+}
+
 test("local generation receipt persists through reload and quarantines changed inputs across Identity and Reading", async ({ page }, testInfo) => {
   test.skip(process.env.SOUL_CODEX_TEST_PARTIAL_CHART !== "1", "Requires isolated Plus entitlement fixture.");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -515,8 +570,7 @@ test("local generation receipt persists through reload and quarantines changed i
   await page.goto(readingPath, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Deep dive", exact: true }).click();
   const summary = page.getByTestId("diamond-saved-depth-summary");
-  await expect(summary.getByTestId("diamond-summary-input-binding")).toContainText("saved inputs and narrative match");
-  await testInfo.attach("local-receipt-matched-mobile", { body: await summary.screenshot(), contentType: "image/png" });
+  await inspectSavedReading(page, summary, testInfo, "local-receipt-matched");
 
   // Modify only the isolated browser fixture's persisted inputs. Leave timestamps
   // and old narrative intact to prove the digest, not chronology, detects the change.
@@ -568,9 +622,8 @@ test("local generation receipt persists through reload and quarantines changed i
   await page.getByRole("button", { name: "Deep dive", exact: true }).click();
   await expect(summary.getByRole("heading", { name: "Historical reading · review required", exact: true })).toBeVisible();
   await expect(summary).toContainText(prior.summary);
-  await expect(summary.getByTestId("diamond-summary-input-binding")).toContainText("excluded from current reading chapters");
+  await inspectSavedReading(page, summary, testInfo, "local-receipt-historical", { historical: true });
   await expect(page.locator("body")).not.toContainText(prior.digest);
-  await testInfo.attach("local-receipt-historical-mobile", { body: await summary.screenshot(), contentType: "image/png" });
   expect(errors).toEqual([]);
 });
 
@@ -632,8 +685,10 @@ test("verified-chart generation receipt persists and quarantines changed Human D
   await page.goto(readingPath, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Deep dive", exact: true }).click();
   const summary = page.getByTestId("diamond-saved-depth-summary");
-  await expect(summary.getByTestId("diamond-summary-input-binding")).toContainText("saved inputs and narrative match");
-  await testInfo.attach("verified-receipt-matched-mobile", { body: await summary.screenshot(), contentType: "image/png" });
+  await inspectSavedReading(page, summary, testInfo, "verified-receipt-matched");
+  await page.setViewportSize({ width: 1365, height: 900 });
+  await testInfo.attach("verified-receipt-desktop", { body: await summary.screenshot(), contentType: "image/png" });
+  await page.setViewportSize({ width: 390, height: 844 });
   await stored(true);
   await page.goto(profilePath, { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("identity-historical-depth")).toBeVisible();
@@ -642,9 +697,8 @@ test("verified-chart generation receipt persists and quarantines changed Human D
   await page.getByRole("button", { name: "Deep dive", exact: true }).click();
   await expect(summary.getByRole("heading", { name: "Historical reading · review required", exact: true })).toBeVisible();
   await expect(summary).toContainText(prior.summary);
-  await expect(summary.getByTestId("diamond-summary-input-binding")).toContainText("excluded from current reading chapters");
+  await inspectSavedReading(page, summary, testInfo, "verified-receipt-historical", { historical: true });
   expect((await stored()).receipt).toEqual(prior.receipt);
-  await testInfo.attach("verified-receipt-historical-mobile", { body: await summary.screenshot(), contentType: "image/png" });
   expect(errors).toEqual([]);
 });
 
@@ -718,6 +772,9 @@ test("Diamond overview reflects admitted inputs and opens real reading destinati
   await expect(chapterChoices.first()).toHaveAttribute("aria-current", "step");
   await journey.getByRole("button", { name: "Next chapter", exact: true }).click();
   await expect(chapterChoices.nth(1)).toHaveAttribute("aria-current", "step");
+  await expect(journey.locator(".scj-scene")).toBeFocused();
+  const sceneTop = await journey.locator(".scj-scene").evaluate(node => node.getBoundingClientRect().top);
+  expect(sceneTop).toBeGreaterThanOrEqual(75);
   await expect(chapterChoices.first()).not.toHaveAttribute("aria-current", "step");
   await expect(journey.locator("article")).toHaveCount(1);
   await journey.getByRole("button", { name: "Full reading", exact: true }).click();
@@ -759,6 +816,24 @@ test("Diamond overview reflects admitted inputs and opens real reading destinati
   await testInfo.attach("diamond-overview-phone.png", { body: await overview.screenshot(), contentType: "image/png" });
   await overview.getByRole("button", { name: "Explore your reading", exact: true }).click();
   await testInfo.attach("diamond-guided-chapter-phone.png", { body: await journey.screenshot(), contentType: "image/png" });
+  await page.getByRole("button", { name: "Standard reading", exact: true }).click();
+  await expect(journey.getByTestId("reading-plain-language")).toBeVisible();
+  await expect(journey.getByTestId("reading-grounded-move")).toBeVisible();
+  const chapterSources = journey.getByTestId("reading-chapter-sources");
+  await expect(chapterSources.getByTestId("reading-chapter-source-context")).toBeHidden();
+  await expect(journey.getByTestId("reading-plain-language")).not.toContainText("For context, this reading rests on");
+  await chapterSources.locator("summary").click();
+  await expect(chapterSources.getByTestId("reading-chapter-source-context")).toContainText("Sun: Virgo");
+  await expect(chapterSources.getByTestId("reading-chapter-source-context")).toBeVisible();
+  await chapterSources.locator("summary").click();
+  await expect(chapterSources.getByTestId("reading-chapter-source-context")).toBeHidden();
+  const examples = journey.getByText("Real-life examples, strengths and tradeoffs", { exact: true });
+  await expect(journey.getByText("In real life", { exact: true })).toBeHidden();
+  await testInfo.attach("diamond-standard-reading-phone.png", { body: await journey.screenshot(), contentType: "image/png" });
+  await examples.click();
+  await expect(journey.getByText("In real life", { exact: true })).toBeVisible();
+  await examples.click();
+  await expect(journey.getByText("In real life", { exact: true })).toBeHidden();
   expect(errors).toEqual([]);
 });
 

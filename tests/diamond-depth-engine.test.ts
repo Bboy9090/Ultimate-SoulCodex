@@ -59,10 +59,10 @@ test("server depth chapters are profile-derived instead of universal essays", ()
   assert.equal(new Set(second.map((chapter) => chapter.action)).size, 5);
 
   const firstText = first
-    .map((chapter) => [chapter.translation, chapter.strength, chapter.cost, chapter.relationshipView].join(" "))
+    .map((chapter) => [chapter.translation, chapter.sourceContext, chapter.strength, chapter.cost, chapter.relationshipView].join(" "))
     .join(" ");
   const secondText = second
-    .map((chapter) => [chapter.translation, chapter.strength, chapter.cost, chapter.relationshipView].join(" "))
+    .map((chapter) => [chapter.translation, chapter.sourceContext, chapter.strength, chapter.cost, chapter.relationshipView].join(" "))
     .join(" ");
 
   assert.notEqual(firstText, secondText);
