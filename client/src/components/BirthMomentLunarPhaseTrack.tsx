@@ -1,3 +1,5 @@
+import React from "react";
+
 const PHASES = [
   { name: "New Moon", symbol: "🌑" },
   { name: "Waxing Crescent", symbol: "🌒" },
@@ -13,9 +15,9 @@ const PHASES = [
 export default function BirthMomentLunarPhaseTrack({ phase }: { phase: string }) {
   if (!PHASES.some((entry) => entry.name === phase)) return null;
   return (
-    <div className="rounded-xl border border-white/10 p-3" aria-label="Calculated lunar cycle phase">
+    <div className="rounded-xl border border-white/10 p-3" role="group" aria-label="Nearest standard lunar phase marker">
       <p className="mb-3 text-xs text-[var(--sc-stone)]">
-        Eight-phase lunar cycle · Highlighted phase is calculated, not a personality prediction
+        Eight-phase reference cycle · The highlighted marker is the nearest 45° sector, not an exact phase event.
       </p>
       <ol className="grid grid-cols-4 gap-2 sm:grid-cols-8">
         {PHASES.map(({ name, symbol }) => {
