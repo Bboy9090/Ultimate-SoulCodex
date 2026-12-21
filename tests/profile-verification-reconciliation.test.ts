@@ -426,6 +426,7 @@ test("fresh full-chart reconciliation seals the actual verified Western and Huma
   assert.match(receipt.digest, /^[a-f0-9]{64}$/);
   assert.doesNotMatch(JSON.stringify(receipt), /Robert Example|1990-09-17|America\/New_York|Reflector|Scorpio|equal-house-fixture/);
   assert.equal(inspectLocalNarrativeBinding(saved, depth), "matches");
+  assert.equal(inspectLocalNarrativeBinding({ ...saved, humanDesignData: { ...saved.humanDesignData, definition: "UNQUALIFIED", variables: "UNQUALIFIED", incarnationCross: "UNQUALIFIED" } }, depth), "matches");
   const restored = JSON.parse(JSON.stringify(saved));
   assert.equal(inspectLocalNarrativeBinding(restored, restored.depthInterpretation), "matches");
   assert.equal(inspectLocalNarrativeBinding({ ...restored, updatedAt: "2026-12-21T01:00:00Z" }, restored.depthInterpretation), "matches");

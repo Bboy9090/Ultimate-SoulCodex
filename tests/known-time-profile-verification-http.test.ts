@@ -7,6 +7,7 @@ import { generateFoundationOfflineCodexProfile } from "../client/src/lib/foundat
 import { hasVerifiedHumanDesignTrust, reconcileOfflineProfile } from "../client/src/lib/profileVerificationReconciliation.ts";
 import { calculateKnownTimeHumanDesign } from "../server/routes/profile-verification.ts";
 import { resolveCivilTimeStrict } from "../packages/core/compute/civil-time.ts";
+import { inspectLocalNarrativeBinding, VERIFIED_LOCAL_NARRATIVE_POLICY } from "../client/src/lib/localNarrativeReceipt.ts";
 
 const input = {
   birthDate: "1990-09-17", birthTime: "11:11", timezone: "America/New_York",
@@ -83,11 +84,25 @@ test("first verification POST calculates real HD and feeds the saved full synthe
       reconciled.biography,
       "unqualified Definition must not change synthesized biography",
     );
+    // Two independently generated receipts must have different random salts.
+    // Compare the entire semantic result (apart from generation time as before)
+    // and separately assert receipt integrity and the unqualified-field boundary.
+    const { generationReceipt: changedReceipt, ...changedDepth } = changedDefinition.depthInterpretation as typeof changedDefinition.depthInterpretation & { generationReceipt?: { policy: string; salt: string } };
+    const { generationReceipt: originalReceipt, ...originalDepth } = reconciled.depthInterpretation as typeof reconciled.depthInterpretation & { generationReceipt?: { policy: string; salt: string } };
     assert.deepEqual(
-      { ...changedDefinition.depthInterpretation, generatedAt: "<normalized>" },
-      { ...reconciled.depthInterpretation, generatedAt: "<normalized>" },
+      { ...changedDepth, generatedAt: "<normalized>" },
+      { ...originalDepth, generatedAt: "<normalized>" },
       "unqualified Definition must not change depth synthesis",
     );
+    assert.equal(originalReceipt?.policy, VERIFIED_LOCAL_NARRATIVE_POLICY);
+    assert.equal(changedReceipt?.policy, VERIFIED_LOCAL_NARRATIVE_POLICY);
+    assert.notEqual(changedReceipt?.salt, originalReceipt?.salt);
+    assert.equal(inspectLocalNarrativeBinding(reconciled, reconciled.depthInterpretation), "matches");
+    assert.equal(inspectLocalNarrativeBinding(changedDefinition, changedDefinition.depthInterpretation), "matches");
+    assert.equal(inspectLocalNarrativeBinding({ ...reconciled, humanDesignData: changedDefinition.humanDesignData }, reconciled.depthInterpretation), "matches",
+      "changing an excluded Definition must not invalidate the original saved reading");
+    assert.equal(inspectLocalNarrativeBinding({ ...reconciled, humanDesignData: { ...reconciled.humanDesignData, activatedGates: [] } }, reconciled.depthInterpretation), "mismatch",
+      "changing admitted gate evidence must invalidate the original saved reading");
     assert.equal(snapshot.processing.persistedProfile, false);
 
     // Rejected civil input is explicit through HTTP; it cannot masquerade as

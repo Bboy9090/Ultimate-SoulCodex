@@ -75,6 +75,13 @@ function verifiedDigestFor(profile: RecordValue, depth: RecordValue, includeName
   const hd = record(profile.humanDesignData);
   if (hdEntries.length && (hdEntries.length !== 1 || hdEntries[0]?.id !== "verified.human-design.core" ||
     hdEntries[0]?.provenanceStatus !== "externally-verified" || !hasVerifiedHumanDesignTrust(hd))) return null;
+  // Bind only the admitted core/bodygraph inputs and their trust envelope.
+  // Definition, variables and incarnation-cross names are not qualified
+  // synthesis inputs: a change to them must not invalidate this reading.
+  const hdSource = hdEntries.length && hd ? Object.fromEntries([
+    "type", "strategy", "authority", "profile", "centers", "channels", "activatedGates",
+    "status", "engine", "source", "calculatedAt", "inputTimestampUtc", "verificationReceiptId", "independentSource", "verifiedAt",
+  ].map(key => [key, hd[key]])) : null;
   const { generationReceipt: _receipt, ...payload } = depth;
   return bytesToHex(sha256(utf8ToBytes(canonicalJson({
     version: 2, policy: VERIFIED_LOCAL_NARRATIVE_POLICY, salt,
@@ -83,7 +90,7 @@ function verifiedDigestFor(profile: RecordValue, depth: RecordValue, includeName
     lifePath: numbers.lifePath,
     expression: includeNameNumerology ? numbers.expression ?? null : null,
     soulUrge: includeNameNumerology ? numbers.soulUrge ?? null : null,
-    chart, humanDesign: hdEntries.length ? hd : null,
+    chart, humanDesign: hdSource,
     narrative: payload,
     biography: profile.biography, dailyGuidance: profile.dailyGuidance, archetypeData: profile.archetypeData,
   }))));
