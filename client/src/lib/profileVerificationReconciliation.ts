@@ -9,6 +9,7 @@ import {
 } from "./foundationOfflineCodex";
 import { hasVerifiedHumanDesignTrust } from "./humanDesignTrust";
 import { assertVerificationBirthInputs, birthEvidenceInput, staleBirthEvidenceReason, type BirthEvidenceInput } from "./profileBirthEvidence";
+import { sealVerifiedLocalNarrative } from "./localNarrativeReceipt";
 export { hasVerifiedHumanDesignTrust } from "./humanDesignTrust";
 
 type PlacementRecord = {
@@ -310,6 +311,7 @@ export function hasVerifiedFullNatalChart(
     houses.length !== 12 ||
     houses.some(
       (house, index) =>
+        !house ||
         house.verificationStatus !== "verified" ||
         house.house !== index + 1 ||
         house.policyId !== "ASTRO-EQUAL-HOUSE-v1" ||
@@ -347,6 +349,7 @@ export function hasVerifiedFullNatalChart(
   }
 
   if (!Array.isArray(astrology.aspects) || astrology.aspects.some((aspect) =>
+    !aspect ||
     typeof aspect.planet1 !== "string" ||
     typeof aspect.planet2 !== "string" ||
     !MAJOR_ASPECTS.has(String(aspect.aspect).toLowerCase()) ||
@@ -538,8 +541,9 @@ export function reconcileOfflineProfile(
       : local.humanDesignData,
   };
 
+  const fullChartQualified = hasVerifiedFullNatalChart(remote.astrologyData);
   const verifiedNarrative =
-    remote.astrologyData && hasVerifiedFullNatalChart(remote.astrologyData)
+    remote.astrologyData && fullChartQualified
       ? synthesizeVerifiedFoundationProfile(
           mergedLocal,
           remote.astrologyData as VerifiedAstrologyForSynthesis,
@@ -559,7 +563,7 @@ export function reconcileOfflineProfile(
           )
         : null;
 
-  return {
+  const hydrated: ReconciledOfflineProfile = {
     ...local,
     birthEvidenceInput: birthEvidenceInput(local) ?? undefined,
     birthEvidenceInvalidation: undefined,
@@ -599,6 +603,14 @@ export function reconcileOfflineProfile(
     },
     updatedAt: syncedAt,
   };
+
+  // Seal only the newly generated full-chart output against the exact snapshot
+  // we are about to persist. A partial response, old narrative or range sweep
+  // never gets an exact-generation receipt merely by passing through this path.
+  if (fullChartQualified && verifiedNarrative && verifiedNarrative.depthInterpretation !== local.depthInterpretation) {
+    hydrated.depthInterpretation = sealVerifiedLocalNarrative(hydrated, hydrated.depthInterpretation);
+  }
+  return hydrated;
 }
 
 /**

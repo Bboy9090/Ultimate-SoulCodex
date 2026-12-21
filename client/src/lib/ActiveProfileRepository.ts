@@ -16,7 +16,7 @@ import { calcLifePath } from "@soulcodex/core";
 import type { PlacementLike } from './placementVerification';
 import { FOUNDATION_NARRATIVE_REVISION, generateFoundationOfflineCodexProfile, repairStaleBirthEvidence } from "./foundationOfflineCodex";
 import type { BirthEvidenceInput } from "./profileBirthEvidence";
-import { reconcileOfflineProfile } from "./profileVerificationReconciliation";
+import { hasVerifiedFullNatalChart, reconcileOfflineProfile } from "./profileVerificationReconciliation";
 import { readBoundedOfflinePlus } from "./offlineEntitlementCache";
 
 function validEvidenceText(value: unknown): value is string {
@@ -58,7 +58,12 @@ function sanitizeAstrologyVerificationClaims(astrologyData: any): any {
   }
 
   const sanitized: any = { ...astrologyData };
+  // Midheaven is derived under the governed Equal House contract, not a
+  // direct ephemeris placement. Preserve it only when the existing full-chart
+  // contract passes; otherwise the normal direct-evidence downgrade applies.
+  const governedFullChart = hasVerifiedFullNatalChart(astrologyData);
   for (const key of ["sun", "moon", "rising", "ascendant", "midheaven"]) {
+    if (key === "midheaven" && governedFullChart) continue;
     if (key in sanitized) sanitized[key] = sanitizePlacementVerificationClaim(sanitized[key]);
   }
 

@@ -545,7 +545,7 @@ export default function OfflineProfilePage() {
           </section>
         ) : canSeeInterpretationDepth ? (
           <section data-testid="identity-current-depth" aria-label="Saved interpretation">
-            <p className="mb-3 text-sm leading-6 text-[var(--sc-stone)]">{localBinding === "matches" ? "Local numerology generation receipt matches the saved inputs and narrative. This is an integrity check, not independent verification of behavior." : "An exact source-input receipt is not established for this saved narrative."}</p>
+            <p className="mb-3 text-sm leading-6 text-[var(--sc-stone)]">{localBinding === "matches" ? "Local generation receipt matches the saved inputs and narrative. This is an integrity check, not independent verification of behavior." : "An exact source-input receipt is not established for this saved narrative."}</p>
             <DepthSoulGuide interpretation={profile.depthInterpretation} />
           </section>
         ) : null}

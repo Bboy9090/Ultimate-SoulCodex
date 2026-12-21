@@ -160,13 +160,14 @@ const server = http.createServer(async (request, response) => {
     for await (const chunk of request) raw += chunk;
     let inputs;
     try { inputs = JSON.parse(raw); } catch { inputs = {}; }
-    if (inputs.birthDate !== "1990-09-17" || inputs.birthTime !== "10:10" || inputs.timezone !== "America/New_York") {
+    const fullReceiptFixture = /(?:^|;\s*)sc-test-full-chart-receipt=1(?:;|$)/.test(request.headers.cookie || "");
+    if (inputs.birthDate !== "1990-09-17" || inputs.birthTime !== (fullReceiptFixture ? "11:11" : "10:10") || inputs.timezone !== "America/New_York") {
       response.writeHead(422, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       response.end(JSON.stringify({ message: "Test fixture requires the exact regression instant." }));
       return;
     }
     response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-    const fixture = JSON.parse(await readFile(new URL("./fixtures/partial-chart.json", import.meta.url), "utf8"));
+    const fixture = JSON.parse(await readFile(new URL(fullReceiptFixture ? "./fixtures/full-chart-receipt.json" : "./fixtures/partial-chart.json", import.meta.url), "utf8"));
     // Deliberately contradictory legacy record in this isolated test context.
     if (/(?:^|;\s*)sc-test-contradictory-placement=1(?:;|$)/.test(request.headers.cookie || "")) {
       fixture.astrologyData.sun.evidenceState = "conditional";

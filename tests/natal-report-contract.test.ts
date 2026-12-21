@@ -265,18 +265,20 @@ test("private natal exports reject stale saved astronomy, Human Design, and pros
 
 test("natal export recomputes Life Path and excludes private receipt envelopes", () => {
   const original = evidenceProfile();
-  const receipt = { version: 1, policy: "foundation-local-numerology-v1", salt: "aa".repeat(16), digest: "bb".repeat(32) };
-  const contaminated = {
-    ...original,
-    numerologyData: { lifePath: 77, lifePathNumber: 88 },
-    astrologyData: { ...original.astrologyData, verification: { generationReceipt: receipt } },
-    depthInterpretation: { generationReceipt: receipt },
-    synthesis: { generationReceipt: receipt },
-  };
-  const report = buildNatalReportInput(contaminated, { premiumAccess: true });
-  assert.equal(report.astrology.numerology.lifePathNumber, 9);
-  assert.match(report.aiText.whatStandsOut.join(" "), /Life Path 9 is a deterministic numerology calculation/);
-  const serialized = JSON.stringify(report);
-  for (const value of ["generationReceipt", receipt.policy, receipt.digest, receipt.salt]) assert.equal(serialized.includes(value), false);
-  assert.doesNotMatch(serialized, /Life Path 77|Life Path 88/);
+  for (const [version, policy] of [[1, "foundation-local-numerology-v1"], [2, "foundation-local-verified-chart-v2"]] as const) {
+    const receipt = { version, policy, salt: "aa".repeat(16), digest: "bb".repeat(32) };
+    const contaminated = {
+      ...original,
+      numerologyData: { lifePath: 77, lifePathNumber: 88 },
+      astrologyData: { ...original.astrologyData, verification: { generationReceipt: receipt } },
+      depthInterpretation: { generationReceipt: receipt },
+      synthesis: { generationReceipt: receipt },
+    };
+    const report = buildNatalReportInput(contaminated, { premiumAccess: true });
+    assert.equal(report.astrology.numerology.lifePathNumber, 9);
+    assert.match(report.aiText.whatStandsOut.join(" "), /Life Path 9 is a deterministic numerology calculation/);
+    const serialized = JSON.stringify(report);
+    for (const value of ["generationReceipt", receipt.policy, receipt.digest, receipt.salt]) assert.equal(serialized.includes(value), false);
+    assert.doesNotMatch(serialized, /Life Path 77|Life Path 88/);
+  }
 });

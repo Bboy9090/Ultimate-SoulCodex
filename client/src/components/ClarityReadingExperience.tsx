@@ -346,10 +346,10 @@ export default function ClarityReadingExperience({ profileId, profileName, model
           </p>
           <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]" data-testid="diamond-summary-input-binding">
             {model.summaryProvenance.inputBinding === "matches"
-              ? "Local numerology receipt: saved inputs and narrative match the recorded generation. This is an integrity check, not independent verification of astrology, Human Design, or behavior."
+              ? "Local generation receipt: saved inputs and narrative match the recorded generation. This is an integrity check, not independent verification of astrology, Human Design, or behavior."
               : model.summaryProvenance.inputBinding === "mismatch" || model.summaryProvenance.inputBinding === "unsupported"
-                ? "Local numerology receipt: the saved narrative cannot be matched to its recorded inputs and policy. It is retained here as historical text and excluded from current reading chapters."
-                : "Local numerology receipt: not established for this saved narrative. No exact source-input match is claimed."}
+                ? "Local generation receipt: the saved narrative cannot be matched to its recorded inputs and policy. It is retained here as historical text and excluded from current reading chapters."
+                : "Local generation receipt: not established for this saved narrative. No exact source-input match is claimed."}
           </p>
           <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]" data-testid="diamond-summary-currency">
             {model.summaryProvenance.generatedAt

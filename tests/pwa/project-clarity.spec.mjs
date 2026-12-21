@@ -574,6 +574,80 @@ test("local generation receipt persists through reload and quarantines changed i
   expect(errors).toEqual([]);
 });
 
+test("verified-chart generation receipt persists and quarantines changed Human Design evidence", async ({ page }, testInfo) => {
+  test.skip(process.env.SOUL_CODEX_TEST_PARTIAL_CHART !== "1", "Requires isolated full-chart and owner-access fixtures.");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const profilePath = await createProfile(page, "11:11");
+  const id = profilePath.split("/").pop();
+  const readingPath = profilePath.replace("/profile/", "/reading/");
+  await page.context().addCookies([{ name: "sc-test-full-chart-receipt", value: "1", url: new URL(page.url()).origin }]);
+  await page.request.post("/__test/owner-access");
+  await page.goto(profilePath, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Verify complete profile systems", exact: true }).click();
+  const current = page.getByTestId("identity-current-depth");
+  await expect(current).toContainText("receipt matches the saved inputs and narrative");
+
+  // Inspect the actual IndexedDB record, not a fabricated DOM receipt.
+  const stored = async (mutate = false) => page.evaluate(async ({ profileId, mutate }) => {
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open("soulcodex-offline", 1);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction("profiles", mutate ? "readwrite" : "readonly");
+        const store = tx.objectStore("profiles");
+        let snapshot;
+        tx.oncomplete = () => resolve(snapshot);
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error("Fixture update aborted"));
+        const req = store.get(profileId);
+        req.onsuccess = () => {
+          const profile = req.result;
+          if (!profile?.depthInterpretation?.generationReceipt) { tx.abort(); return; }
+          snapshot = { receipt: profile.depthInterpretation.generationReceipt,
+            summary: profile.depthInterpretation.claritySummary.summary,
+            evidence: profile.depthInterpretation.evidence.map(entry => entry.id),
+            hdProfile: profile.humanDesignData?.profile };
+          // Same birth inputs and same timestamp, but different admitted HD core.
+          if (mutate) store.put({ ...profile, humanDesignData: { ...profile.humanDesignData, profile: "1/3" } });
+        };
+      });
+    } finally { db.close(); }
+  }, { profileId: id, mutate });
+
+  await expect.poll(async () => (await stored()).receipt.version).toBe(2);
+  const prior = await stored();
+  expect(prior.receipt.policy).toBe("foundation-local-verified-chart-v2");
+  expect(prior.evidence).toContain("verified.astrology.sun");
+  expect(prior.evidence).toContain("verified.human-design.core");
+  expect(prior.hdProfile).toBe("2/5");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(current).toContainText("receipt matches the saved inputs and narrative");
+  expect((await stored()).receipt).toEqual(prior.receipt);
+
+  await page.goto(readingPath, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Deep dive", exact: true }).click();
+  const summary = page.getByTestId("diamond-saved-depth-summary");
+  await expect(summary.getByTestId("diamond-summary-input-binding")).toContainText("saved inputs and narrative match");
+  await testInfo.attach("verified-receipt-matched-mobile", { body: await summary.screenshot(), contentType: "image/png" });
+  await stored(true);
+  await page.goto(profilePath, { waitUntil: "domcontentloaded" });
+  await expect(page.getByTestId("identity-historical-depth")).toBeVisible();
+  await expect(current).toHaveCount(0);
+  await page.getByRole("link", { name: "Review the saved reading", exact: true }).click();
+  await page.getByRole("button", { name: "Deep dive", exact: true }).click();
+  await expect(summary.getByRole("heading", { name: "Historical reading · review required", exact: true })).toBeVisible();
+  await expect(summary).toContainText(prior.summary);
+  await expect(summary.getByTestId("diamond-summary-input-binding")).toContainText("excluded from current reading chapters");
+  expect((await stored()).receipt).toEqual(prior.receipt);
+  await testInfo.attach("verified-receipt-historical-mobile", { body: await summary.screenshot(), contentType: "image/png" });
+  expect(errors).toEqual([]);
+});
+
 test("Diamond overview reflects admitted inputs and opens real reading destinations", async ({ page }, testInfo) => {
   test.skip(process.env.SOUL_CODEX_TEST_PARTIAL_CHART !== "1", "Requires the explicit isolated chart verification fixture.");
   const errors = [];

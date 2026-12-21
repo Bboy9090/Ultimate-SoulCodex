@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { birthEvidenceInput } from "../client/src/lib/profileBirthEvidence.ts";
+import { inspectLocalNarrativeBinding, sealVerifiedLocalNarrative, VERIFIED_LOCAL_NARRATIVE_POLICY } from "../client/src/lib/localNarrativeReceipt.ts";
+import { buildClarityReadingModel } from "../client/src/lib/clarityReadingModel.ts";
+import { loadActiveProfile, saveActiveProfile } from "../client/src/lib/ActiveProfileRepository.ts";
 import { generateOfflineCodexProfile } from "../packages/core/offline-codex/index.ts";
 import {
   CURRENT_ASTROLOGY_VERIFICATION_VERSION,
@@ -410,6 +413,110 @@ test("offline profile keeps its local symbolic chart while carrying a separate v
   assert.equal(hasVerifiedBigThree(hydrated.verifiedAstrologyData), true);
   assert.equal(hasVerifiedFullNatalChart(hydrated.verifiedAstrologyData), true);
   assert.equal(profileNeedsOnlineVerification(hydrated), false);
+});
+
+test("fresh full-chart reconciliation seals the actual verified Western and Human Design reading", () => {
+  const saved = reconcileOfflineProfile(local, verifiedRemote, "2026-12-21T00:01:00Z");
+  const depth = saved.depthInterpretation as typeof saved.depthInterpretation & { generationReceipt?: any };
+  const receipt = depth.generationReceipt;
+  assert.ok(receipt);
+  assert.equal(receipt.version, 2);
+  assert.equal(receipt.policy, VERIFIED_LOCAL_NARRATIVE_POLICY);
+  assert.match(receipt.salt, /^[a-f0-9]{32}$/);
+  assert.match(receipt.digest, /^[a-f0-9]{64}$/);
+  assert.doesNotMatch(JSON.stringify(receipt), /Robert Example|1990-09-17|America\/New_York|Reflector|Scorpio|equal-house-fixture/);
+  assert.equal(inspectLocalNarrativeBinding(saved, depth), "matches");
+  const restored = JSON.parse(JSON.stringify(saved));
+  assert.equal(inspectLocalNarrativeBinding(restored, restored.depthInterpretation), "matches");
+  assert.equal(inspectLocalNarrativeBinding({ ...restored, updatedAt: "2026-12-21T01:00:00Z" }, restored.depthInterpretation), "matches");
+  const reordered = Object.fromEntries(Object.entries(restored.verifiedAstrologyData).reverse());
+  assert.equal(inspectLocalNarrativeBinding({ ...restored, verifiedAstrologyData: reordered }, depth), "matches");
+  assert.strictEqual(sealVerifiedLocalNarrative(saved, depth), depth, "must not reseal a saved reading");
+  const regenerated = reconcileOfflineProfile(saved, verifiedRemote);
+  assert.notEqual((regenerated.depthInterpretation as any).generationReceipt.salt, receipt.salt);
+  assert.equal(inspectLocalNarrativeBinding(regenerated, regenerated.depthInterpretation), "matches");
+});
+
+test("chart source, governed geometry, HD core, birth inputs and authored output invalidate v2 independently", () => {
+  const saved = reconcileOfflineProfile(local, verifiedRemote);
+  const depth = saved.depthInterpretation;
+  const chart = saved.verifiedAstrologyData!;
+  const hd = saved.humanDesignData!;
+  for (const [label, changed] of [
+    ["birth instant", { ...saved, birthTime: "11:12" }],
+    ["stored binding absent", { ...saved, birthEvidenceInput: undefined }],
+    ["profile identity", { ...saved, id: "local-another-profile" }],
+    ["display name", { ...saved, name: "Changed Display Name" }],
+    ["changed Moon", { ...saved, verifiedAstrologyData: { ...chart, moon: { ...chart.moon, sign: "Libra" } } }],
+    ["changed source receipt", { ...saved, verifiedAstrologyData: { ...chart, sun: { ...chart.sun, evidence: { ...chart.sun?.evidence, calculatedAt: "2026-12-21T01:00:00Z" } } } }],
+    ["changed house", { ...saved, verifiedAstrologyData: { ...chart, planetaryHouses: { ...chart.planetaryHouses, moon: 11 } } }],
+    ["changed HD profile", { ...saved, humanDesignData: { ...hd, profile: "1/3" } }],
+    ["changed HD receipt", { ...saved, humanDesignData: { ...hd, verificationReceiptId: "unapproved" } }],
+    ["removed HD", { ...saved, humanDesignData: null }],
+    ["removed chart", { ...saved, verifiedAstrologyData: undefined }],
+    ["changed Life Path", { ...saved, numerologyData: { ...saved.numerologyData, lifePath: 3 } }],
+    ["changed companion prose", { ...saved, biography: "STALE COMPANION MARKER", dailyGuidance: "STALE GUIDANCE MARKER" }],
+  ] as const) {
+    assert.equal(inspectLocalNarrativeBinding(changed, depth), "mismatch", label);
+  }
+  const changedDepth = { ...depth, claritySummary: { ...depth.claritySummary, summary: "A different summary" } };
+  assert.equal(inspectLocalNarrativeBinding(saved, changedDepth), "mismatch");
+  const changed = { ...saved, humanDesignData: { ...hd, profile: "1/3" }, biography: "STALE COMPANION MARKER" };
+  const plus = buildClarityReadingModel(changed, { fullNameNumerology: true, humanDesignCore: true, interpretationDepth: true });
+  assert.equal(plus.summaryProvenance?.inputBinding, "mismatch");
+  assert.equal(plus.historicalSummary, depth.claritySummary.summary);
+  assert.notEqual(plus.summary, plus.historicalSummary);
+  assert.doesNotMatch(JSON.stringify(plus), /STALE COMPANION MARKER|"generationReceipt"|"salt"|"digest"/);
+  const free = buildClarityReadingModel(changed, { fullNameNumerology: false, humanDesignCore: false, interpretationDepth: false });
+  assert.equal(free.historicalSummary, undefined);
+  assert.equal(free.summaryProvenance, undefined);
+});
+
+test("full Western chart can be sealed without HD; an incomplete, legacy or range narrative cannot acquire a v2 receipt", () => {
+  const western = reconcileOfflineProfile(local, { ...verifiedRemote, humanDesignData: undefined });
+  assert.equal(western.depthInterpretation.evidence.some(entry => entry.system === "human-design"), false);
+  assert.equal(inspectLocalNarrativeBinding(western, western.depthInterpretation), "matches");
+  assert.equal(inspectLocalNarrativeBinding({ ...western, humanDesignData: { status: "unavailable" } }, western.depthInterpretation), "matches");
+  const partial = reconcileOfflineProfile(local, bigThreeOnlyRemote);
+  assert.notEqual((partial.depthInterpretation as any).generationReceipt?.version, 2);
+  assert.strictEqual(sealVerifiedLocalNarrative(partial, partial.depthInterpretation), partial.depthInterpretation);
+  const { generationReceipt: _receipt, ...legacy } = western.depthInterpretation as any;
+  assert.equal(inspectLocalNarrativeBinding(western, legacy), "unbound");
+  assert.strictEqual(sealVerifiedLocalNarrative({ ...western, birthEvidenceInput: undefined }, legacy), legacy);
+});
+
+test("active-profile reload preserves the governed Midheaven and generates a matching current chart receipt", () => {
+  const prior = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const entries = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: (key: string) => entries.get(key) ?? null,
+    setItem: (key: string, value: string) => entries.set(key, value),
+    removeItem: (key: string) => entries.delete(key),
+  } });
+  try {
+    assert.equal(saveActiveProfile(reconcileActiveProfile(local, verifiedRemote)).success, true);
+    const restored = loadActiveProfile();
+    assert.equal(restored.status, "loaded");
+    assert.equal(restored.profile?.astrologyData.midheaven.verificationStatus, "verified");
+    const depth = restored.profile?.depthInterpretation;
+    assert.equal(depth.generationReceipt.version, 2);
+    assert.equal(inspectLocalNarrativeBinding(restored.profile!, depth), "matches");
+    assert.equal(loadActiveProfile().profile?.depthInterpretation.generationReceipt.digest, depth.generationReceipt.digest);
+
+    const bad = { ...verifiedRemote, astrologyData: { ...verifiedRemote.astrologyData,
+      midheaven: { ...verifiedRemote.astrologyData.midheaven, longitude: 5 } } };
+    assert.equal(saveActiveProfile(reconcileActiveProfile(local, bad)).success, true);
+    assert.notEqual(loadActiveProfile().profile?.astrologyData.midheaven.verificationStatus, "verified");
+    assert.notEqual(loadActiveProfile().profile?.depthInterpretation?.generationReceipt?.version, 2);
+    const malformed = { ...verifiedRemote, astrologyData: { ...verifiedRemote.astrologyData,
+      houses: [null, ...verifiedRemote.astrologyData.houses.slice(1)] as any } };
+    assert.equal(hasVerifiedFullNatalChart(malformed.astrologyData), false);
+    assert.equal(saveActiveProfile(reconcileActiveProfile(local, malformed)).success, true);
+    assert.notEqual(loadActiveProfile().profile?.astrologyData.midheaven.verificationStatus, "verified");
+  } finally {
+    if (prior) Object.defineProperty(globalThis, "localStorage", prior);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
 });
 
 test("a Big Three-only snapshot refreshes when exact inputs can support the full natal contract", () => {
