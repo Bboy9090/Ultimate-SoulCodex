@@ -58,3 +58,42 @@ test("unsupported precision or contradictory sign aliases cannot create houses",
  assert.equal(personalAtlasOverview(conflicting).some(x=>x.key==="sun"),false);
  assert.equal(personalAtlasPlacements(conflicting).some(x=>x.key==="sun"),false);
 });
+
+function pointHouses(data:any,key:string,id:string){
+ const profile={verifiedAstrologyData:data};
+ const clarity=buildClarityReadingModel(profile).signals.find(x=>x.id===id)?.value;
+ const technical=buildUltimateCodexSynthesis(profile).supportingPoints.find(x=>x.key===key)?.house;
+ const atlas=personalAtlasOverview(data).find(x=>x.key===key)?.house;
+ const circle=circleViewerPlacements(data).find(x=>x.key===key)?.house;
+ const match=typeof clarity==="string"?clarity.match(/House (\d+)/):null;
+ return [match?Number(match[1]):null,technical??null,atlas??null,circle??null];
+}
+test("retained reference supporting points agree across all four local reading surfaces",()=>{
+ const data=chart();
+ for(const [key,id,house] of [["northNode","north-node",3],["southNode","south-node",9],["chiron","chiron",9]] as const){
+  assert.deepEqual(pointHouses(data,key,id),[house,house,house,house],key);
+ }
+});
+test("contradictory supporting houses, angles and cusp boundaries fail closed across local views",()=>{
+ for(const change of [
+  (c:any)=>{c.chiron.house=8},
+  (c:any)=>{c.chiron.longitude=0},
+  (c:any)=>{c.chiron.longitude=c.houses[8].longitude},
+  (c:any)=>{c.houses.pop()},
+  (c:any)=>{c.rising.internalCandidate.longitude+=1},
+ ]){
+  const data=chart();change(data);
+  assert.deepEqual(pointHouses(data,"chiron","chiron"),[null,null,null,null]);
+  assert.equal(personalAtlasPlacements(data).some(x=>x.key==="chiron"),false);
+ }
+});
+test("Midheaven cannot claim exact geometry with a different cusp receipt",()=>{
+ const data=chart();
+ data.midheaven.evidenceArtifactId="different-artifact";
+ const profile={verifiedAstrologyData:data};
+ const point=buildUltimateCodexSynthesis(profile).supportingPoints.find(x=>x.key==="midheaven");
+ assert.equal(point?.longitude,null);
+ assert.equal(point?.degree,null);
+ assert.equal(buildClarityReadingModel(profile).signals.some(x=>x.id==="midheaven"),false);
+ assert.equal(personalAtlasOverview(data).some(x=>x.key==="midheaven"),false);
+});

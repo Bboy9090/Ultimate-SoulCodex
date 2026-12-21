@@ -1,4 +1,4 @@
-import {personalChartCusps,personalPlanetHouse,admittedChartLongitude} from "./personalChartGeometry";
+import {personalChartCusps,personalPlanetHouse,admittedChartLongitude,governedSupportingPointGeometry} from "./personalChartGeometry";
 import {
   calcBirthday,
   calcPersonalYear,
@@ -13,7 +13,6 @@ import { SOUL_CODEX_PRODUCTION_SYSTEM_REGISTRY } from "@shared/system-registry";
 import { calculateMajorAspects, LEGACY_COMPAT_MAJOR_ASPECT_POLICY_V1, type VerifiedLongitudePlacement } from "../../../shared/major-aspect-engine";
 import { humanDesignChannelLabel, humanDesignDefinedChannels, normalizeHumanDesignCenters } from "./humanDesignDisplay";
 import { getSynthesisPlacement, getVerifiedPlacement, reconciledPlacementRecord } from "./placementVerification";
-import { hasGovernedMidheaven } from "./governedMidheaven";
 import { hasVerifiedHumanDesignTrust } from "./profileVerificationReconciliation";
 import { humanDesignAvailability } from "./humanDesignAvailability";
 
@@ -184,52 +183,6 @@ function finiteNumber(value: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function validHouse(value: unknown): number | null {
-  return typeof value==="number" && Number.isInteger(value) && value >= 1 && value <= 12 ? value : null;
-}
-
-function governedEvidence(
-  value: AnyRecord | undefined,
-  policyId: string,
-): boolean {
-  return Boolean(
-    value?.verificationStatus === "verified" &&
-    value?.policyId === policyId &&
-    typeof value?.evidenceArtifactId === "string" &&
-    value.evidenceArtifactId.trim().length > 0
-  );
-}
-
-function verifiedSupportingPoint(
-  key: UltimateCodexPoint["key"],
-  point: AnyRecord | undefined,
-): boolean {
-  if (!point || !validSign(point.sign)) return false;
-  if (key === "rising") return Boolean(getSynthesisPlacement(point));
-  if (key === "midheaven") return hasGovernedMidheaven(point);
-  if (key === "northNode" || key === "southNode") {
-    return governedEvidence(point, "ASTRO-MEAN-NODE-v1") &&
-      point.mode === "mean" &&
-      validHouse(point.house) !== null;
-  }
-  return governedEvidence(point, "ASTRO-CHIRON-v1") &&
-    point.qualificationMethod === "live-jpl-qualified-against-swiss" &&
-    validHouse(point.house) !== null;
-}
-
-function normalizedLongitude(value: unknown): number | null {
-  const n = finiteNumber(value);
-  return n!==null&&n>=0&&n<360?n:null;
-}
-
-function placementLongitude(placement: AnyRecord | undefined): number | null {
-  return normalizedLongitude(
-    placement?.longitude ??
-    placement?.internalCandidate?.longitude ??
-    placement?.evidence?.longitude
-  );
-}
-
 function canonicalNumerology(profile: AnyRecord, targetYear:number, includeNameNumerology = true) {
   const birthDate = typeof profile?.birthDate === "string" ? profile.birthDate.slice(0, 10) : null;
   const fullBirthName = includeNameNumerology && typeof profile?.fullBirthName === "string" && profile.fullBirthName.trim()
@@ -366,33 +319,16 @@ export function buildUltimateCodexSynthesis(
   }
 
   const supportingPoints: UltimateCodexPoint[] = [];
-  const pointSpecs = [
-    ["rising", "Rising", risingRecord, null],
-    ["midheaven", "Midheaven", astrology?.midheaven, null],
-    ["northNode", "North Node", astrology?.northNode, validHouse(astrology?.northNode?.house)],
-    ["southNode", "South Node", astrology?.southNode, validHouse(astrology?.southNode?.house)],
-    ["chiron", "Chiron", astrology?.chiron, validHouse(astrology?.chiron?.house)],
-  ] as const;
-  for (const [key, label, point, house] of pointSpecs) {
-    if (!verifiedSupportingPoint(key, point as AnyRecord | undefined)) continue;
-    // A supporting sign is not authority for exact angular precision.
-    // Rising uses the shared verified chart boundary; other governed points
-    // must agree with their own longitude. Derive degree from that longitude,
-    // never from a potentially stale standalone degree field.
-    const candidateLongitude = key === "rising"
-      ? admittedChartLongitude(astrology, "rising")
-      : placementLongitude(point);
-    const longitude = candidateLongitude !== null &&
-      Object.keys(SIGN_META)[Math.floor(candidateLongitude / 30)] === point.sign
-      ? candidateLongitude : null;
-    supportingPoints.push({
-      key,
-      label,
-      sign: point.sign,
-      house,
-      degree: longitude === null ? null : Math.min(29.99, Math.round((longitude % 30) * 100) / 100),
-      longitude,
-    });
+  const rising = getSynthesisPlacement(risingRecord);
+  if(rising && validSign(rising.sign)) {
+    const longitude=admittedChartLongitude(astrology,"rising");
+    supportingPoints.push({key:"rising",label:"Rising",sign:rising.sign,house:null,longitude,degree:longitude===null?null:Math.min(29.99,Math.round((longitude%30)*100)/100)});
+  }
+  for(const [key,label] of [["midheaven","Midheaven"],["northNode","North Node"],["southNode","South Node"],["chiron","Chiron"]] as const) {
+    const point=governedSupportingPointGeometry(astrology,key,houseCusps);
+    if(!point)continue;
+    const {sign,longitude,house}=point;
+    supportingPoints.push({key,label,sign,longitude,house,degree:longitude===null?null:Math.min(29.99,Math.round((longitude%30)*100)/100)});
   }
 
   // A policy label alone cannot establish an aspect. Recheck persisted rows
@@ -499,7 +435,7 @@ export function buildUltimateCodexSynthesis(
   const evidenceSignature = [
     ...placements.map((p) => `astro:${p.evidenceState}:${p.key}:${p.sign}:${p.degree ?? "?"}:H${p.house ?? "?"}`),
     ...houseCusps.map((h) => `house:${h.house}:${h.sign}:${h.degree ?? "?"}`),
-    ...supportingPoints.map((p) => `point:${p.key}:${p.sign}:${p.degree ?? "?"}:H${p.house ?? "angle"}`),
+    ...supportingPoints.map((p) => `point:${p.key}:${p.sign}:${p.degree ?? "?"}:H${p.house ?? (p.key==="rising"||p.key==="midheaven"?"angle":"?")}`),
     ...aspects.map((a) => `aspect:${a.planet1}:${a.aspect}:${a.planet2}:${a.orb.toFixed(2)}`),
     ...stelliums.map((s) => `cluster:${s.kind}:${s.key}:${s.planetKeys.join(",")}`),
     lifePath ? `num:lp:${lifePath}` : null,
@@ -525,7 +461,9 @@ export function buildUltimateCodexSynthesis(
   if (houseCusps.length < 12) unresolved.push("Complete coherent Equal House cusp geometry anchored to verified Rising is unavailable; planetary house assignments are excluded.");
   else if (placements.some(p=>p.house===null)) unresolved.push("One or more admitted planetary placements lack a reconciled house assignment; those houses are excluded.");
   for (const [key, label] of [["rising","Rising"],["midheaven","Midheaven"],["northNode","North Node"],["southNode","South Node"],["chiron","Chiron"]] as const) {
-    if (!supportingPoints.some((point) => point.key === key)) unresolved.push(`${label} is unavailable or conditional under the current evidence and is excluded from the main synthesis.`);
+    const point=supportingPoints.find(p=>p.key===key);
+    if (!point) unresolved.push(`${label} is unavailable or conditional under the current evidence and is excluded from the main synthesis.`);
+    else if(point.longitude===null || (key!=="rising"&&key!=="midheaven"&&point.house===null)) unresolved.push(`${label} has incomplete or contradictory exact geometry; unsupported precision is withheld.`);
   }
   if (!hdType || !hdAuthority || !hdProfile) unresolved.push(humanDesignAvailability(profile).message);
   if (!lifePath) unresolved.push("Life Path is unavailable to the combined synthesis.");
@@ -541,7 +479,8 @@ export function buildUltimateCodexSynthesis(
     Boolean(hdType && hdAuthority),
   ].filter(Boolean).length;
   const completeNumerology = Boolean(lifePath && birthday && expression && soulUrge && personality && maturity);
-  const completeSupportingPoints = supportingPoints.length === 5;
+  const hasCompletePoint = (key: UltimateCodexPoint["key"]) => supportingPoints.some(p=>p.key===key&&p.longitude!==null&&(key==="rising"||key==="midheaven"||p.house!==null));
+  const completeSupportingPoints = supportingPoints.length === 5 && supportingPoints.every(p=>hasCompletePoint(p.key));
   const coverage: UltimateCodexCoverage =
     systemsPresent >= 3 && verifiedPlacementCount === 10 && placements.every(p=>p.longitude!==null&&p.house!==null) && houseCusps.length === 12 && completeSupportingPoints && verifiedHd && completeNumerology
       ? "complete"
@@ -787,8 +726,8 @@ export function buildUltimateCodexSynthesis(
     },
     {
       system: "Houses / Midheaven",
-      status: houseCusps.length === 12 && supportingPoints.some((point) => point.key === "midheaven") ? "verified governed geometry" : "unresolved",
-      detail: `${houseCusps.length}/12 Equal House cusps · Midheaven ${supportingPoints.some((point) => point.key === "midheaven") ? "verified" : "unresolved"}`,
+      status: houseCusps.length === 12 && hasCompletePoint("midheaven") ? "verified governed geometry" : "unresolved",
+      detail: `${houseCusps.length}/12 Equal House cusps · Midheaven ${hasCompletePoint("midheaven") ? "verified" : "unresolved"}`,
     },
     {
       system: "Major aspects",
@@ -797,8 +736,8 @@ export function buildUltimateCodexSynthesis(
     },
     {
       system: "Nodes / Chiron",
-      status: ["northNode", "southNode", "chiron"].every((key) => supportingPoints.some((point) => point.key === key)) ? "verified governed points" : "unresolved",
-      detail: `${["northNode", "southNode", "chiron"].filter((key) => supportingPoints.some((point) => point.key === key)).length}/3 supported points`,
+      status: (["northNode", "southNode", "chiron"] as const).every(hasCompletePoint) ? "verified governed points" : "unresolved",
+      detail: `${(["northNode", "southNode", "chiron"] as const).filter(hasCompletePoint).length}/3 geometrically reconciled points`,
     },
     {
       system: "Numerology",

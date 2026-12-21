@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowDownRight, Gem, Orbit, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowDownRight, Gem, Orbit, ShieldCheck } from "lucide-react";
 import type { ClarityReadingModel, EvidenceStatus } from "@/lib/clarityReadingModel";
 import type { getSignatureFacets } from "./SoulAtlasInstruments";
 
@@ -35,11 +35,25 @@ export default function DiamondResultsOverview({
         <h1 id="clarity-reading-title">Your Diamond Results</h1>
         <p className="scd-results-profile">{profileName}{offline ? " · Device-local profile" : ""}</p>
         <div className="scd-results-intro">
-          <p className="scd-results-label">Core synthesis</p>
-          <h2 id="core-synthesis-title">{model.title}</h2>
+          <h2 id="core-synthesis-title">{model.coreTitle ?? "Your supported core pattern"}</h2>
           <p data-testid="diamond-brief">{model.diamondBrief ?? model.summary}</p>
         </div>
       </div>
+      <section className="scd-results-action" aria-labelledby="diamond-truth-title">
+        <div>
+          <h2 id="diamond-truth-title">Your next move</h2>
+          <p>{model.groundedAction}</p>
+        </div>
+        {model.streetTranslation && <p className="scd-results-street"><strong>Street Translation</strong> {model.streetTranslation}</p>}
+        {model.connectionPrompt && <p className="scd-results-connection"><strong>Relationships</strong> {model.connectionPrompt}</p>}
+        {model.coreContradiction && (
+          <details className="scd-results-tension" aria-label="Cross-system tension">
+            <summary>Cross-system tension</summary>
+            <p>{model.coreContradiction}</p>
+            <p className="scd-results-note">These symbolic themes can coexist. They do not prove an inner conflict, diagnosis or fixed identity.</p>
+          </details>
+        )}
+      </section>
       <dl className="scd-results-facets" aria-label="Core identity results">
         {coreFacets.map(({ id, label, signal }) => {
           const status = signal?.evidenceStatus ?? "unresolved";
@@ -58,22 +72,6 @@ export default function DiamondResultsOverview({
         <button type="button" onClick={onOpenSystems}><Orbit size={17} aria-hidden="true" /> Charts &amp; systems</button>
         <button type="button" onClick={onOpenEvidence}><ShieldCheck size={17} aria-hidden="true" /> Evidence trace</button>
       </nav>
-      <section className="scd-results-action" aria-labelledby="diamond-truth-title">
-        <div>
-          <p className="scd-results-label"><Sparkles size={15} aria-hidden="true" /> The Diamond Truth</p>
-          <h2 id="diamond-truth-title">Your next move</h2>
-          <p>{model.groundedAction}</p>
-        </div>
-        {model.streetTranslation && <p className="scd-results-street"><strong>Street Translation</strong> {model.streetTranslation}</p>}
-        {model.connectionPrompt && <p className="scd-results-connection"><strong>Relationships</strong> {model.connectionPrompt}</p>}
-        {model.coreContradiction && (
-          <details className="scd-results-tension" aria-label="Cross-system tension">
-            <summary>Cross-system tension</summary>
-            <p>{model.coreContradiction}</p>
-            <p className="scd-results-note">These symbolic themes can coexist. They do not prove an inner conflict, diagnosis or fixed identity.</p>
-          </details>
-        )}
-      </section>
     </header>
   );
 }

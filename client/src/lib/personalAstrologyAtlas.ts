@@ -1,6 +1,6 @@
 import { ATLAS_SIGNS, type AtlasSign } from "./astrologyAtlas";
 import { getSynthesisPlacement, getVerifiedPlacement,reconciledPlacementRecord } from "./placementVerification";
-import {personalChartCusps,personalPlanetHouse} from "./personalChartGeometry";
+import {personalChartCusps,personalPlanetHouse,governedSupportingPointGeometry} from "./personalChartGeometry";
 
 export const PERSONAL_ATLAS_HOUSE_CONTRACT = "ASTRO-EQUAL-HOUSE-v1";
 
@@ -48,18 +48,6 @@ function verifiedDirectSign(value: Placement | undefined): AtlasSign | null {
     : null;
 }
 
-function governedSign(
-  value: Placement | undefined,
-  policyId: string,
-): AtlasSign | null {
-  return value?.verificationStatus === "verified" &&
-    value.policyId === policyId &&
-    typeof value.evidenceArtifactId === "string" &&
-    value.evidenceArtifactId.trim()
-    ? atlasSign(value.sign)
-    : null;
-}
-
 /** Returns only evidence-bearing chart placements. It never falls back to legacy aliases. */
 export function personalAtlasPlacements(astrology: any): PersonalAtlasPlacement[] {
   const cusps = personalChartCusps(astrology ?? {});
@@ -76,21 +64,12 @@ export function personalAtlasPlacements(astrology: any): PersonalAtlasPlacement[
   const rising = astrology.rising ? verifiedDirectSign(reconciledPlacementRecord(astrology,"rising") as Placement | undefined) : null;
   if (rising) results.push({ key: "rising", label: "Ascendant / Rising", sign: rising, kind: "angle" });
 
-  const midheaven = governedSign(astrology.midheaven, PERSONAL_ATLAS_HOUSE_CONTRACT);
-  if (midheaven) results.push({ key: "midheaven", label: "Midheaven", sign: midheaven, kind: "angle" });
+  const midheaven = governedSupportingPointGeometry(astrology,"midheaven",cusps);
+  if (midheaven && midheaven.longitude !== null) results.push({ key:"midheaven", label:"Midheaven", sign:midheaven.sign as AtlasSign, kind:"angle" });
 
-  for (const [key, label] of [["northNode", "North Node"], ["southNode", "South Node"]] as const) {
-    const placement = astrology[key] as Placement | undefined;
-    const sign = governedSign(placement, "ASTRO-MEAN-NODE-v1");
-    if (sign && placement?.mode === "mean" && validHouse(placement?.house)) {
-      results.push({ key, label, sign, house: placement.house, kind: "node" });
-    }
-  }
-
-  const chiron = astrology.chiron as Placement | undefined;
-  const chironSign = governedSign(chiron, "ASTRO-CHIRON-v1");
-  if (chironSign && validHouse(chiron?.house) && chiron?.qualificationMethod === "live-jpl-qualified-against-swiss") {
-    results.push({ key: "chiron", label: "Chiron", sign: chironSign, house: chiron.house, kind: "chiron" });
+  for (const [key,label,kind] of [["northNode","North Node","node"],["southNode","South Node","node"],["chiron","Chiron","chiron"]] as const) {
+    const point=governedSupportingPointGeometry(astrology,key,cusps);
+    if(point && validHouse(point.house)) results.push({key,label,sign:point.sign as AtlasSign,house:point.house,kind});
   }
   return results;
 }
