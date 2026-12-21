@@ -126,13 +126,71 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
   await expect(numbers).toContainText("Life Path");
   await expect(inspector.getByTestId("system-result-life-path").locator("dd").first()).toHaveText("9");
   await expect(inspector.getByTestId("system-result-expression")).toContainText("Not available in this reading");
+  const reflection=inspector.getByTestId("synthesis-reflection-inspector");
+  await expect(reflection).toBeVisible();
+  await reflection.getByRole("button",{name:"Shared themes",exact:true}).focus();
+  await page.keyboard.press("Enter");
+  const shared=reflection.getByTestId("synthesis-reflection");
+  await expect(shared).toHaveCount(1);
+  await expect(shared).toContainText("making help useful rather than limitless");
+  await expect(shared).toContainText("When to set it aside");
+  await shared.getByText("Inspect source receipts",{exact:true}).click();
+  await expect(shared.getByText("verified · verified-source",{exact:true})).toBeVisible();
+  await expect(shared.getByText("deterministic · calculated",{exact:true})).toBeVisible();
+  await reflection.getByRole("button",{name:"Contrasts",exact:true}).click();
+  await expect(reflection.getByText("No admitted reflection matches this filter.")).toBeVisible();
+  await reflection.getByRole("button",{name:"All reflections",exact:true}).click();
+  await expect(shared.first()).toBeVisible();
   await expect(inspector.getByRole("link", { name: "Open this profile's full charts and evidence" })).toHaveAttribute("href", new URL(page.url()).pathname.replace("/reading/", "/profile/"));
   const readings = page.getByRole("region", { name: "Your planetary placement readings", exact: true });
   await expect(readings).toContainText("Sun in Virgo · House 11");
   await expect(readings).toContainText("Moon in Virgo · House 11");
   await expect(readings).toContainText("Mercury in Virgo · House 11");
+  await expect(readings.getByTestId("chart-house-count")).toHaveText("3");
+  await expect(readings.getByTestId("chart-sign-only-count")).toHaveText("0");
   await expect(readings).toContainText("friendships, groups, collective projects");
+  const planetFocus = readings.getByTestId("planetary-reading-focus");
+  await expect(planetFocus.getByRole("button", {name:/Sun in Virgo/})).toHaveAttribute("aria-pressed", "true");
+  await planetFocus.getByRole("button", {name:/Mercury in Virgo/}).click();
+  await expect(planetFocus.getByTestId("planetary-focus-result")).toContainText("Mercury in Virgo");
+  await expect(planetFocus.getByTestId("planetary-focus-result").getByRole("heading", {name:"Possible strength"})).toBeVisible();
+  await expect(planetFocus.getByTestId("planetary-focus-result").getByRole("heading", {name:"Potential tension"})).toBeVisible();
+  await expect(planetFocus.getByTestId("planetary-focus-result")).toContainText("One thing to try:");
+  await expect(planetFocus.getByRole("button", {name:/Mercury in Virgo/})).toHaveAttribute("aria-pressed", "true");
+  const observatory=planetFocus.getByTestId("personal-planet-observatory");
+  await expect(observatory.locator('[data-material="mercury"]')).toHaveCount(1);
+  await observatory.getByRole("button",{name:"Surface view",exact:true}).click();
+  await expect(observatory.locator(".sco-personal-orbit")).toHaveAttribute("viewBox","91 91 138 138");
+  await expect(observatory.getByRole("button",{name:"Surface view",exact:true})).toHaveAttribute("aria-pressed","true");
+  await observatory.getByRole("button",{name:"Orbit view",exact:true}).click();
+  await expect(observatory.locator(".sco-personal-orbit")).toHaveAttribute("viewBox","0 0 320 320");
+  await expect(observatory.getByTestId("personal-orbit-node-mercury")).toBeVisible();
+  const before=await observatory.getByTestId("personal-orbit-node-mercury").locator("circle").getAttribute("cx");
+  await observatory.getByRole("button",{name:/Moon in Virgo/}).focus();
+  await page.keyboard.press("Enter");
+  await expect(planetFocus.getByTestId("planetary-focus-result")).toContainText("Moon in Virgo");
+  await expect(observatory.locator('[data-material="moon"]')).toHaveCount(1);
+  await expect(observatory.locator('[data-material="mercury"]')).toHaveCount(0);
+  await expect(observatory.getByTestId("personal-orbit-node-mercury").locator("circle")).toHaveAttribute("cx",before);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  expect(await observatory.locator(".sco-personal-core").evaluate(e=>getComputedStyle(e).animationName)).toBe("none");
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await observatory.getByRole("button",{name:/Mercury in Virgo/}).click();
+  const fullLibrary = readings.getByTestId("planetary-full-library");
+  await expect(fullLibrary).not.toHaveAttribute("open", "");
+  await expect(planetFocus.getByTestId("planetary-focus-result")).toBeVisible();
+  await fullLibrary.locator("summary").click();
+  await expect(fullLibrary).toHaveAttribute("open", "");
+  await expect(fullLibrary.getByRole("heading", {name:/Moon in Virgo/})).toBeVisible();
+  for (const width of [320, 390]) {
+    await page.setViewportSize({width, height:844});
+    const geometry = await page.evaluate(() => ({viewport: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth}));
+    expect(geometry.scroll, `expanded personal reading overflow at ${width}px`).toBeLessThanOrEqual(geometry.viewport + 1);
+    await expect(planetFocus.getByTestId("planetary-focus-result")).toBeVisible();
+  }
   await expect(page.getByTestId("planetary-plus-depth")).toHaveCount(0);
+  await expect(page.getByTestId("diamond-saved-depth-summary")).toHaveCount(0);
+  await expect(page.getByTestId("diamond-summary-currency")).toHaveCount(0);
   await expect(page.getByRole("complementary", { name: "Free and Plus placement access", exact: true })).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready);
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
@@ -158,6 +216,14 @@ test("a partial verified chart keeps its wheel, personal planet meanings and Fre
   await depth.locator("summary").click();
   await expect(depth.getByRole("heading", { name: "Relationship context", exact: true })).toBeVisible();
   await expect(depth.getByRole("heading", { name: "Decision worksheet", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Deep dive", exact: true }).click();
+  const savedSummary = page.getByTestId("diamond-saved-depth-summary");
+  await expect(savedSummary).toBeVisible();
+  await expect(savedSummary.getByRole("heading", { name: "Your deeper reading", exact: true })).toBeVisible();
+  await expect(savedSummary.getByTestId("diamond-summary-provenance")).toContainText("Source trail:");
+  await expect(savedSummary.getByTestId("diamond-summary-provenance")).toContainText(/not proof|not a verified personal finding/);
+  await expect(savedSummary.getByTestId("diamond-summary-currency")).toContainText(/Narrative generated \(UTC\):|Narrative generation time is not established/);
+  await expect(savedSummary.getByTestId("diamond-summary-currency")).toContainText(/Review its source inputs|This does not establish|Source-input currency cannot be established/);
   await page.goto("/pricing");
   await expect(page.getByText("Soul Codex+ active · Complimentary lifetime owner access", { exact: true })).toBeVisible();
   expect(runtimeErrors).toEqual([]);
@@ -261,7 +327,29 @@ test("Soul Circle hides previous friend and account results, including revocatio
   await page.goto("/circle", { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("circle-friend-qa-circle-first")).toContainText("Owner-only Cedar");
   await page.evaluate(() => { window.__circleSameDocument = true; });
-  await page.getByTestId("circle-friend-qa-circle-first").click();
+  const orbit = page.getByTestId("circle-orbit");
+  await expect(orbit).toBeVisible();
+  await orbit.getByTestId("circle-orbit-select-qa-circle-first").click();
+  const preview = orbit.getByTestId("circle-orbit-preview");
+  await expect(preview.getByRole("heading")).toHaveText("Owner-only Cedar");
+  const inserts = preview.getByTestId("circle-orbit-insights").locator("dt");
+  await expect(inserts.first()).toBeVisible();
+  expect(await inserts.count()).toBeGreaterThanOrEqual(3);
+  expect(await inserts.count()).toBeLessThanOrEqual(5);
+  const stepper = orbit.getByTestId("circle-friend-stepper");
+  await expect(stepper.getByRole("button",{name:"Previous friend"})).toBeDisabled();
+  await stepper.getByRole("button",{name:"Next friend"}).click();
+  await expect(preview.getByRole("heading")).toHaveText("Owner-only Maple");
+  await expect(preview).not.toContainText("Owner-only Cedar");
+  await expect(stepper.getByRole("button",{name:"Next friend"})).toBeDisabled();
+  await stepper.getByRole("button",{name:"Previous friend"}).click();
+  await expect(preview.getByRole("heading")).toHaveText("Owner-only Cedar");
+  await orbit.getByTestId("circle-orbit-select-qa-circle-second").click();
+  await expect(preview.getByRole("heading")).toHaveText("Owner-only Maple");
+  await expect(preview).not.toContainText("Owner-only Cedar");
+  await orbit.getByTestId("circle-orbit-select-qa-circle-first").click();
+  await expect(preview.getByRole("heading")).toHaveText("Owner-only Cedar");
+  await preview.getByTestId("circle-orbit-open").click();
   await expect(page.getByTestId("circle-friend-name")).toHaveText("Owner-only Cedar");
   await expect(page.getByTestId("circle-theirs")).toContainText("Virgo");
   const story = page.getByTestId("circle-relationship-story");
@@ -272,7 +360,25 @@ test("Soul Circle hides previous friend and account results, including revocatio
   const lens = page.getByTestId("circle-relationship-lens");
   await expect(lens).toBeVisible();
   await expect(lens.getByRole("button",{name:"Emotional rhythm"})).toHaveAttribute("aria-pressed","true");
+  // The active friend comparison must expose the selected theme and both perspectives to assistive technology.
+  await expect(lens.getByRole("status",{name:/Emotional rhythm comparison: your .+, their .+/})).toBeVisible();
   await expect(lens.getByRole("group",{name:"Selected shared placement"})).toContainText("Virgo");
+  await lens.getByText("When this reading may not fit",{exact:true}).click();
+  await expect(lens.getByTestId("circle-lens-counterexample")).toContainText("shared symbolism is not a reason to expect agreement");
+  // Test-only visibility override: exercise the real event handler and DOM removal.
+  await page.evaluate(() => {
+    Object.defineProperty(document,"visibilityState",{configurable:true,get:()=> "hidden"});
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(lens).toHaveCount(0);
+  await expect(page.getByTestId("circle-theirs")).toHaveCount(0);
+  await expect(page.getByTestId("circle-friend-name")).toHaveText("Shared view expired");
+  await page.evaluate(() => {
+    delete document.visibilityState;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(page.getByTestId("circle-friend-name")).toHaveText("Owner-only Cedar");
+  await expect(lens).toBeVisible();
   const daily = page.getByTestId("circle-daily-reflection");
   await expect(daily).toBeVisible();
   const cedarDaily = await daily.innerText();
@@ -330,5 +436,227 @@ test("Soul Circle hides previous friend and account results, including revocatio
   await expect(page.getByTestId("circle-friend-missing")).toBeVisible();
   await expect(page.getByText("Owner-only Maple", { exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => window.__circleSameDocument)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("personal Atlas opens supported placement meaning and remains usable on phones", async ({ page }) => {
+  test.skip(process.env.SOUL_CODEX_TEST_PARTIAL_CHART !== "1", "Requires the explicit test-only verification backend fixture.");
+  await createProfile(page, "10:10");
+  await page.getByRole("button", { name: "Verify complete profile systems", exact: true }).click();
+  await expect(page.getByTestId("verified-natal-chart")).toBeVisible();
+  await page.goto("/systems/atlas", {waitUntil:"domcontentloaded"});
+  const atlas=page.getByTestId("personal-atlas-overview");
+  await expect(atlas).toBeVisible();
+  await expect(atlas.getByTestId("chart-house-count")).toHaveText("3");
+  await expect(atlas.getByTestId("chart-sign-only-count")).toHaveText("0");
+  await atlas.getByTestId("atlas-select-mercury").focus();
+  await page.keyboard.press("Enter");
+  const reading=atlas.getByTestId("atlas-placement-reading");
+  await expect(reading).toContainText("Mercury in Virgo");
+  await expect(reading).toContainText("Possible strength");
+  await expect(reading).toContainText("Potential shadow");
+  await expect(reading).toContainText("Integration");
+  for (const width of [320,390,768]) {
+    await page.setViewportSize({width,height:844});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+  }
+  await atlas.getByTestId("atlas-select-sun").click();
+  await expect(reading).toContainText("Sun in Virgo");
+  await expect(reading).not.toContainText("Mercury in Virgo");
+});
+
+test("Soul Circle refuses old shared fields when the roster narrows consent mid-request", async ({ page }) => {
+  test.skip(process.env.SOUL_CODEX_TEST_PARTIAL_CHART !== "1", "Requires explicit isolated conflicting-HTTP-response fixture.");
+  await createProfile(page, "10:10");
+  await page.getByRole("button", { name: "Verify complete profile systems", exact: true }).click();
+  await expect(page.getByTestId("verified-natal-chart")).toBeVisible();
+  await page.request.post("/__test/owner-access");
+  await page.request.post("/__test/circle-roster-reduced");
+
+  await page.goto("/circle", { waitUntil: "domcontentloaded" });
+  const orbit = page.getByTestId("circle-orbit");
+  await expect(orbit).toBeVisible();
+  await orbit.getByTestId("circle-orbit-select-qa-circle-first").click();
+  await expect(orbit.getByTestId("circle-orbit-preview")).toContainText("Shared results could not be loaded.");
+  await expect(orbit.getByTestId("circle-orbit-insights")).toHaveCount(0);
+
+  await page.goto("/circle/qa-circle-first", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("alert").filter({ hasText: "Sharing changed while this connection was loading" })).toBeVisible();
+  await expect(page.getByTestId("circle-compare")).toHaveCount(0);
+  await expect(page.getByTestId("circle-theirs")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Refresh shared results", exact: true })).toBeVisible();
+});
+
+test("local generation receipt persists through reload and quarantines changed inputs across Identity and Reading", async ({ page }, testInfo) => {
+  test.skip(process.env.SOUL_CODEX_TEST_PARTIAL_CHART !== "1", "Requires isolated Plus entitlement fixture.");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const profilePath = await createProfile(page, "11:11");
+  const id = profilePath.split("/").pop();
+  const readingPath = profilePath.replace("/profile/", "/reading/");
+  await page.request.post("/__test/owner-access");
+  await page.goto(profilePath, { waitUntil: "domcontentloaded" });
+  await expect(page.getByTestId("identity-current-depth")).toContainText("receipt matches the saved inputs and narrative");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.getByTestId("identity-current-depth")).toContainText("receipt matches the saved inputs and narrative");
+
+  await page.goto(readingPath, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Deep dive", exact: true }).click();
+  const summary = page.getByTestId("diamond-saved-depth-summary");
+  await expect(summary.getByTestId("diamond-summary-input-binding")).toContainText("saved inputs and narrative match");
+  await testInfo.attach("local-receipt-matched-mobile", { body: await summary.screenshot(), contentType: "image/png" });
+
+  // Modify only the isolated browser fixture's persisted inputs. Leave timestamps
+  // and old narrative intact to prove the digest, not chronology, detects the change.
+  const prior = await page.evaluate(async (profileId) => {
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open("soulcodex-offline", 1);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction("profiles", "readwrite");
+        const store = tx.objectStore("profiles");
+        let original;
+        tx.oncomplete = () => resolve(original);
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error("Fixture update aborted"));
+        const request = store.get(profileId);
+        request.onsuccess = () => {
+          const profile = request.result;
+          if (!profile?.depthInterpretation?.generationReceipt?.digest) {
+            tx.abort();
+            return;
+          }
+          original = {
+            summary: profile.depthInterpretation.claritySummary.summary,
+            digest: profile.depthInterpretation.generationReceipt.digest,
+          };
+          store.put({
+            ...profile,
+            birthTime: "11:12",
+            dailyGuidance: "STALE SAVED GUIDANCE FIXTURE",
+            archetypeData: { ...profile.archetypeData, strengths: ["STALE CACHED STRENGTH FIXTURE"] },
+          });
+        };
+      });
+    } finally {
+      db.close();
+    }
+  }, id);
+  expect(prior.digest).toMatch(/^[a-f0-9]{64}$/);
+  expect(prior.summary.length).toBeGreaterThan(0);
+
+  await page.goto(profilePath, { waitUntil: "domcontentloaded" });
+  await expect(page.getByTestId("identity-historical-depth")).toBeVisible();
+  await expect(page.getByTestId("identity-current-depth")).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText(/STALE SAVED GUIDANCE FIXTURE|STALE CACHED STRENGTH FIXTURE/);
+  await page.getByRole("link", { name: "Review the saved reading", exact: true }).click();
+  await page.getByRole("button", { name: "Deep dive", exact: true }).click();
+  await expect(summary.getByRole("heading", { name: "Historical reading · review required", exact: true })).toBeVisible();
+  await expect(summary).toContainText(prior.summary);
+  await expect(summary.getByTestId("diamond-summary-input-binding")).toContainText("excluded from current reading chapters");
+  await expect(page.locator("body")).not.toContainText(prior.digest);
+  await testInfo.attach("local-receipt-historical-mobile", { body: await summary.screenshot(), contentType: "image/png" });
+  expect(errors).toEqual([]);
+});
+
+test("Diamond overview reflects admitted inputs and opens real reading destinations", async ({ page }, testInfo) => {
+  test.skip(process.env.SOUL_CODEX_TEST_PARTIAL_CHART !== "1", "Requires the explicit isolated chart verification fixture.");
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const profile = await createProfile(page, "10:10");
+  const biography = page.getByTestId("free-offline-diamond-clarity");
+  await expect(biography.getByRole("heading",{name:"Your Biography",exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Your Biography",exact:true})).toHaveCount(1);
+  await expect(biography).toContainText("Life Path 9");
+  await expect(page.getByTestId("soul-signature")).toBeVisible();
+  expect(await biography.evaluate(node=>Boolean(node.compareDocumentPosition(document.querySelector('[data-testid="soul-signature"]')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await page.setViewportSize({width:390,height:844});
+  await testInfo.attach("diamond-biography-phone.png",{body:await biography.screenshot(),contentType:"image/png"});
+  const reading = profile.replace("/profile/", "/reading/");
+  await page.goto(reading, { waitUntil: "domcontentloaded" });
+  const overview = page.getByTestId("diamond-results-overview");
+  await expect(overview.getByRole("heading", { name: "Your Diamond Results", exact: true })).toBeVisible();
+  await expect(overview.locator("#core-synthesis-title")).toContainText("Life Path 9");
+  await expect(overview.getByText("The Diamond Truth", { exact: true })).toHaveCount(0);
+  const hierarchy = await overview.evaluate(root => {
+    const pageTitle = root.querySelector("#clarity-reading-title");
+    const core = root.querySelector("#core-synthesis-title");
+    const action = root.querySelector(".scd-results-action");
+    const facets = root.querySelector(".scd-results-facets");
+    const nav = root.querySelector(".scd-results-nav");
+    return {
+      titleSize: parseFloat(getComputedStyle(pageTitle).fontSize),
+      coreSize: parseFloat(getComputedStyle(core).fontSize),
+      actionBeforeFacets: Boolean(action.compareDocumentPosition(facets) & Node.DOCUMENT_POSITION_FOLLOWING),
+      actionBeforeNav: Boolean(action.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING),
+      sealOpacity: parseFloat(getComputedStyle(root.querySelector(".scd-results-seal .scd-crystal-preview")).opacity),
+    };
+  });
+  expect(hierarchy.coreSize).toBeGreaterThan(hierarchy.titleSize);
+  expect(hierarchy.actionBeforeFacets).toBe(true);
+  expect(hierarchy.actionBeforeNav).toBe(true);
+  expect(hierarchy.sealOpacity).toBeLessThanOrEqual(0.3);
+  await expect(overview.getByTestId("diamond-core-life-path")).toContainText("9");
+  await expect(overview.getByTestId("diamond-core-life-path")).toHaveAttribute("data-evidence", "calculated");
+  await expect(overview.getByTestId("diamond-core-rising")).toContainText("Not available");
+  await expect(overview.getByTestId("diamond-core-rising")).toHaveAttribute("data-evidence", "unresolved");
+
+  const inspector = page.getByTestId("reading-systems-inspector");
+  await expect(inspector.getByTestId("system-result-life-path")).toBeHidden();
+  await overview.getByRole("button", { name: "Charts & systems", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  const inspectorToggle = inspector.getByRole("button", { name: "Explore your systems and charts", exact: true });
+  await expect(inspectorToggle).toBeFocused();
+  await expect(inspectorToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(inspector.getByTestId("system-result-life-path").locator("dd").first()).toHaveText("9");
+  await expect(inspector.getByTestId("system-result-expression")).toContainText("Not available in this reading");
+  await inspectorToggle.click();
+  await expect(inspector.getByTestId("system-result-life-path")).toBeHidden();
+
+  await overview.getByRole("button", { name: "Explore your reading", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Reading depth", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Deep dive · Plus", exact: true })).toBeDisabled();
+  const journey = page.getByRole("region", { name: "Diamond Way chapter navigation", exact: true });
+  await expect(journey.getByRole("button", { name: "Guided journey", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(journey.locator("article")).toHaveCount(1);
+  const chapterChoices = journey.getByRole("navigation", { name: "Choose reading chapter", exact: true }).getByRole("button");
+  await expect(chapterChoices.first()).toHaveAttribute("aria-current", "step");
+  await journey.getByRole("button", { name: "Next chapter", exact: true }).click();
+  await expect(chapterChoices.nth(1)).toHaveAttribute("aria-current", "step");
+  await expect(chapterChoices.first()).not.toHaveAttribute("aria-current", "step");
+  await expect(journey.locator("article")).toHaveCount(1);
+  await journey.getByRole("button", { name: "Full reading", exact: true }).click();
+  expect(await journey.locator("article").count()).toBeGreaterThan(1);
+  await journey.getByRole("button", { name: "Guided journey", exact: true }).click();
+  await expect(journey.locator("article")).toHaveCount(1);
+
+  await overview.getByRole("button", { name: "Evidence trace", exact: true }).click();
+  const evidence = page.getByRole("region", { name: "Evidence Trace", exact: true });
+  await expect(evidence.locator("summary")).toBeFocused();
+  await expect(evidence.getByRole("list", { name: "Reading evidence signals", exact: true })).toBeVisible();
+  await expect(evidence.getByRole("list", { name: "Reading evidence signals", exact: true })).toContainText("Life Path:");
+  await evidence.locator("summary").click();
+
+  await page.goto(profile, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Verify complete profile systems", exact: true }).click();
+  await expect(page.getByTestId("verified-natal-chart")).toBeVisible();
+  await page.goto(reading, { waitUntil: "domcontentloaded" });
+  await expect(overview.getByTestId("diamond-core-sun")).toContainText("Virgo");
+  await expect(overview.getByTestId("diamond-core-sun")).toHaveAttribute("data-evidence", "verified-source");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const width of [320, 390, 768, 1365]) {
+    await page.setViewportSize({ width, height: 844 });
+    const geometry = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
+    expect(geometry.scroll, `Diamond results overflow at ${width}px`).toBeLessThanOrEqual(geometry.viewport + 1);
+    await expect(overview.getByRole("button", { name: "Explore your reading", exact: true })).toBeVisible();
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await testInfo.attach("diamond-overview-phone.png", { body: await overview.screenshot(), contentType: "image/png" });
+  await overview.getByRole("button", { name: "Explore your reading", exact: true }).click();
+  await testInfo.attach("diamond-guided-chapter-phone.png", { body: await journey.screenshot(), contentType: "image/png" });
   expect(errors).toEqual([]);
 });

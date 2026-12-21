@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { buildNatalReportPdf } from "../server/natalReportPdf.ts";
+import { bindStoredEvidence } from "../server/lib/profile-birth-evidence-integrity.ts";
 import {
   buildNatalReportInput,
   natalReportFilename,
@@ -30,8 +31,23 @@ const verifiedSun = {
   internalCandidate: { longitude: 174.25 },
 };
 
-function verifiedProfile() {
+/** Test fixtures must carry a genuine, matching normalized input binding.
+ * This supplies fixture lineage, not independent ephemeris verification. */
+function withBoundChart<T extends {
+  birthDate: Date; birthTime?: string | null;
+  astrologyData?: Record<string, unknown>;
+  humanDesignData?: Record<string, unknown>;
+}>(profile: T) {
+  const input = { ...profile, timezone: "America/New_York", latitude: "40.8448", longitude: "-73.8648" };
   return {
+    ...input,
+    ...(profile.astrologyData ? { astrologyData: bindStoredEvidence(profile.astrologyData, input) } : {}),
+    ...(profile.humanDesignData ? { humanDesignData: bindStoredEvidence(profile.humanDesignData, input) } : {}),
+  };
+}
+
+function verifiedProfile() {
+  return withBoundChart({
     name: "Verified HD Test",
     birthDate: new Date("1990-09-17T00:00:00.000Z"),
     birthTime: "11:11",
@@ -47,11 +63,11 @@ function verifiedProfile() {
         profile: "2/5",
       },
     } as Record<string, unknown>,
-  } as Record<string, any>;
+  });
 }
 
 function evidenceProfile() {
-  return {
+  return withBoundChart({
     name: "Evidence Test",
     birthDate: new Date("1990-09-17T00:00:00.000Z"),
     birthTime: "",
@@ -85,7 +101,7 @@ function evidenceProfile() {
       status: "calculated_unverified",
       candidate: { type: "Reflector", strategy: "Wait a lunar cycle" },
     },
-  };
+  });
 }
 
 test("natal PDF promotes only verified astronomy and drops legacy precision", () => {
@@ -112,7 +128,7 @@ test("truth-safe premium payload renders real PDF bytes", async () => {
 });
 
 test("verified Human Design exposes only verified core fields", () => {
-  const report = buildNatalReportInput({
+  const report = buildNatalReportInput(withBoundChart({
     name: "HD Test",
     birthDate: new Date("1990-09-17T00:00:00.000Z"),
     birthTime: "11:11",
@@ -133,7 +149,7 @@ test("verified Human Design exposes only verified core fields", () => {
         incarnationCross: "must-not-pass-through",
       },
     },
-  });
+  }));
 
   assert.deepEqual(report.humanDesign, {
     type: "Reflector",
@@ -145,7 +161,7 @@ test("verified Human Design exposes only verified core fields", () => {
 });
 
 test("natal PDF rejects label-only verified astrology and Human Design", () => {
-  const report = buildNatalReportInput({
+  const report = buildNatalReportInput(withBoundChart({
     name: "Trust Boundary",
     birthDate: new Date("1990-09-17T00:00:00.000Z"),
     astrologyData: {
@@ -160,7 +176,7 @@ test("natal PDF rejects label-only verified astrology and Human Design", () => {
         profile: "2/5",
       },
     },
-  });
+  }));
 
   assert.equal((report.astrology as any).sunSign, null);
   assert.deepEqual(report.humanDesign, {});
@@ -229,4 +245,38 @@ test("legacy profile premium flag cannot authorize report premium mode", () => {
 
   assert.equal(freeReport.isPremium, false);
   assert.equal(plusReport.isPremium, true);
+});
+
+test("private natal exports reject stale saved astronomy, Human Design, and prose", () => {
+  const valid = { ...verifiedProfile(), biography: "OLD NARRATIVE FIXTURE", dailyGuidance: "OLD GUIDANCE FIXTURE" };
+  const matched = buildNatalReportInput(valid, { premiumAccess: true });
+  assert.equal(matched.astrology.sunSign, "Virgo");
+  assert.equal(matched.humanDesign.type, "Reflector");
+  assert.match(matched.aiText.overview, /OLD NARRATIVE FIXTURE/);
+  const changed = { ...valid, birthTime: "11:12" };
+  const report = buildNatalReportInput(changed, { premiumAccess: true });
+  assert.equal(report.astrology.sunSign, null);
+  assert.deepEqual(report.astrology.planets, {});
+  assert.deepEqual(report.humanDesign, {});
+  assert.doesNotMatch(JSON.stringify(report), /OLD NARRATIVE FIXTURE|OLD GUIDANCE FIXTURE|Reflector/);
+  assert.match(report.aiText.overview, /needs re-verification/);
+  assert.equal(valid.astrologyData.sun, verifiedSun, "projection must not mutate saved data");
+});
+
+test("natal export recomputes Life Path and excludes private receipt envelopes", () => {
+  const original = evidenceProfile();
+  const receipt = { version: 1, policy: "foundation-local-numerology-v1", salt: "aa".repeat(16), digest: "bb".repeat(32) };
+  const contaminated = {
+    ...original,
+    numerologyData: { lifePath: 77, lifePathNumber: 88 },
+    astrologyData: { ...original.astrologyData, verification: { generationReceipt: receipt } },
+    depthInterpretation: { generationReceipt: receipt },
+    synthesis: { generationReceipt: receipt },
+  };
+  const report = buildNatalReportInput(contaminated, { premiumAccess: true });
+  assert.equal(report.astrology.numerology.lifePathNumber, 9);
+  assert.match(report.aiText.whatStandsOut.join(" "), /Life Path 9 is a deterministic numerology calculation/);
+  const serialized = JSON.stringify(report);
+  for (const value of ["generationReceipt", receipt.policy, receipt.digest, receipt.salt]) assert.equal(serialized.includes(value), false);
+  assert.doesNotMatch(serialized, /Life Path 77|Life Path 88/);
 });
