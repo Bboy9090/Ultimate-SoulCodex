@@ -309,8 +309,8 @@ export function circleRelationshipStory(matches: readonly ChartPlacementMatch[],
     const c=selectedContexts[m.key as keyof typeof contexts];
     return {context:c,yours:styles[m.yours.sign],theirs:styles[m.theirs.sign]};
   };
-  const anchor=shared??first, a=pair(anchor), friction=contrast??anchor, b=pair(friction);
   const differentSign=admitted.find(m=>m.yours.sign!==m.theirs.sign);
+  const anchor=shared??first, a=pair(anchor), friction=contrast??differentSign??anchor, b=pair(friction);
   const difference=differentSign ? pair(differentSign) : null;
   const relationship=mode==="romantic"?"relationship":mode==="family"?"family connection":"friendship";
   return {
@@ -324,7 +324,7 @@ export function circleRelationshipStory(matches: readonly ChartPlacementMatch[],
       ? `Different symbolic styles ${difference.context.topic}: you may ${difference.yours}; they may ${difference.theirs}.`
       : "The compared signs are the same. Any differences in lived experience still need to be discussed, not inferred.",
     differenceKey:differentSign?.key??null,
-    friction:contrast
+    friction:friction.yours.sign!==friction.theirs.sign
       ? `Possible friction ${b.context.topic}: you might ${b.yours}; they might ${b.theirs}. Clarify what each needs.`
       : `Familiarity ${b.context.topic} can turn into assumption. Ask what they need rather than guessing.`,
     action:b.context.question,

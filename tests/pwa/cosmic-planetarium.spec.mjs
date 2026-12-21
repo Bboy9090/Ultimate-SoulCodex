@@ -21,6 +21,7 @@ test("planetarium preserves the evidence reticle and touch geometry across motio
   const sky = system.getByRole("group", { name: "Interactive zodiac planetary map", exact: true });
   const focus = system.getByTestId("planetary-system-selection");
   const starLayer = stage.locator(".sco-planetarium-far-stars");
+  await expect.poll(() => starLayer.evaluate(e => e.namespaceURI)).toBe("http://www.w3.org/1999/xhtml");
   const beacon = stage.locator(".sco-planetarium-beacon");
   const [sun, moon, mercury] = ["sun", "moon", "mercury"].map(key => system.getByTestId(`verified-planet-hit-target-${key}`));
   await mercury.waitFor({state:"visible"});
@@ -41,12 +42,14 @@ test("planetarium preserves the evidence reticle and touch geometry across motio
   await setMotion("full");
   await expect(stage).toHaveAttribute("data-motion-state", "full");
   await expect.poll(() => starLayer.evaluate(e => getComputedStyle(e).animationName)).toBe("sco-planetarium-spin");
-  const moving = await starLayer.evaluate(async e => {
-    const first = getComputedStyle(e).transform;
-    await new Promise(resolve => setTimeout(resolve, 220));
-    return [first, getComputedStyle(e).transform];
-  });
-  expect(moving[0]).not.toBe(moving[1]);
+  await expect.poll(async () => {
+    return await starLayer.evaluate(async e => {
+      const first = getComputedStyle(e).transform;
+      await new Promise(resolve => setTimeout(resolve, 350));
+      const second = getComputedStyle(e).transform;
+      return first !== "none" && second !== "none" && first !== second;
+    });
+  }, { message: "actual HTML compositor matrices must change" }).toBe(true);
   expect(await centers()).toEqual(coordinates);
 
   await setMotion("ambient");
@@ -99,4 +102,63 @@ test("planetarium preserves the evidence reticle and touch geometry across motio
     await testInfo.attach(`planetarium-${width}.png`, {path:screenshot, contentType:"image/png"});
   }
   expect(errors).toEqual([]);
+});
+
+test.describe("cinematic backdrop responsive delivery", () => {
+  test.use({ hasTouch: false, viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, serviceWorkers: "block" });
+  test("phone-sized display decodes the compact art and never requests the optional 8K asset", async ({ page }, testInfo) => {
+    const ultraRequests=[];
+    page.on("request",request=>{ if(request.url().includes("cosmic-vista-8k-")) ultraRequests.push(request.url()); });
+    await page.goto("/settings",{waitUntil:"domcontentloaded"});
+    const base=page.getByTestId("cinematic-vista-image");
+    await expect.poll(()=>base.evaluate(async image=>{try{await image.decode();return [image.naturalWidth,image.naturalHeight];}catch{return null;}})).toEqual([1920,1080]);
+    await expect(page.getByTestId("cosmic-vista")).toHaveAttribute("data-quality","cinematic");
+    await expect(page.getByTestId("cinematic-ultra-image")).toHaveCount(0);
+    expect(ultraRequests).toEqual([]);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+    await testInfo.attach("Cosmic_Vista_Phone.png",{body:await page.screenshot(),contentType:"image/png"});
+  });
+
+  test("large display decodes native 8K and retains compact art when high asset is unavailable", async ({page},testInfo)=>{
+    // Actual optional large-image decode on a desktop-sized viewport. The
+    // screenshot is a software viewport capture, not proof of physical 8K.
+    await page.setViewportSize({width:3200,height:1600});
+    await page.goto("/settings",{waitUntil:"domcontentloaded"});
+    const ultra=page.getByTestId("cinematic-ultra-image");
+    await expect.poll(()=>ultra.evaluate(async image=>{
+      try{await image.decode();return [image.naturalWidth,image.naturalHeight];}catch{return null;}
+    })).toEqual([7680,4320]);
+    await expect(page.getByTestId("cosmic-vista")).toHaveAttribute("data-quality","ultra");
+    await expect(page.getByTestId("cinematic-vista-image")).toHaveAttribute("data-ready","true");
+    await testInfo.attach("Cosmic_Optional8K_Wide.png",{body:await page.screenshot(),contentType:"image/png"});
+    await page.setViewportSize({width:390,height:844});
+    await expect(ultra).toHaveCount(0);
+    await expect(page.getByTestId("cosmic-vista")).toHaveAttribute("data-quality","cinematic");
+
+    await page.route("**/assets/cosmic-vista-8k-*.webp", route=>route.abort());
+    await page.setViewportSize({width:3200,height:1600});
+    await page.reload({waitUntil:"domcontentloaded"});
+    await expect.poll(()=>page.getByTestId("cinematic-ultra-image").evaluate(image=>image.complete&&image.naturalWidth===0)).toBe(true);
+    await expect(page.getByTestId("cosmic-vista")).toHaveAttribute("data-quality","cinematic");
+    await expect(page.getByTestId("cinematic-vista-image")).toHaveAttribute("data-ready","true");
+    await expect(page.getByRole("radiogroup",{name:"Celestial motion intensity"})).toBeVisible();
+  });
+
+  test("reduced-data preference suppresses optional high art even at wide display size", async({page})=>{
+    // Network Information is unavailable in some browsers. This explicit
+    // test fixture sets a read-only simulated OS/browser saver flag; it does
+    // not intercept any chart data or production request.
+    await page.addInitScript(()=>{
+      Object.defineProperty(navigator,"connection",{configurable:true,value:{
+        saveData:true, addEventListener(){},removeEventListener(){}
+      }});
+    });
+    const requests=[];
+    page.on("request",r=>{if(r.url().includes("cosmic-vista-8k-"))requests.push(r.url());});
+    await page.setViewportSize({width:3200,height:1600});
+    await page.goto("/settings",{waitUntil:"domcontentloaded"});
+    await expect(page.getByTestId("cosmic-vista")).toHaveAttribute("data-quality","cinematic");
+    await expect(page.getByTestId("cinematic-ultra-image")).toHaveCount(0);
+    expect(requests).toEqual([]);
+  });
 });

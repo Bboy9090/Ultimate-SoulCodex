@@ -109,9 +109,11 @@ jobs:
             tests/equal-house-evidence.test.ts \
             tests/personal-chart-geometry-parity.test.ts \
             tests/clarity-reading-model-evidence.test.ts \
+            tests/essential-reading-integrity.test.ts \
             tests/compact-chart-reading.test.ts \
             tests/concise-placement-results.test.ts \
             tests/planetarium-motion-policy.test.ts \
+            tests/cosmic-cinematic-assets.test.ts \
             tests/profile-correction.test.ts \
             tests/codex-tools-production-contract.test.ts \
             tests/planetary-marker-layout.test.ts \
@@ -145,6 +147,7 @@ jobs:
             tests/astrology-sign-boundary-verification.test.ts \
             tests/legacy-synthesis-evidence-boundary.test.ts \
             tests/strict-civil-time.test.ts \
+            tests/civil-time-host-invariance.test.ts \
             tests/timeline-cycle-reduction.test.ts \
             tests/compatibility-evidence-authority.test.ts \
             tests/deterministic-fallback-evidence-contract.test.ts \

@@ -16,7 +16,7 @@ const spring = {
   ambiguousLocalMinutes: 0, invalidLocalMinutes: 0,
 };
 const fall = {
-  ...base, rangeStartLocal: "2023-11-05T00:00",
+  ...base, timezone: "America/New_York", rangeStartLocal: "2023-11-05T00:00",
   rangeEndLocal: "2023-11-05T23:59",
   expectedValues: 1500, testedValues: 1500,
   validLocalMinutes: 1440, nonexistentLocalMinutes: 0,
@@ -41,6 +41,13 @@ test("full 23-hour, 25-hour, and legacy 24-hour evidence remains eligible", () =
 test("incomplete or forged range evidence cannot enter synthesis", () => {
   for (const range of [
     { ...spring, testedValues: 1379 },
+    { ...spring, rangeStartLocal: "nonsense" },
+    { ...spring, rangeEndLocal: "2023-03-13T23:59" },
+    { ...spring, timezone: "Not/AZone" },
+    { ...spring, timezone: undefined },
+    { ...spring, timezone: "UTC" },
+    { ...spring, rangeStartLocal: "2023-02-30T00:00", rangeEndLocal: "2023-02-30T23:59" },
+    { ...spring, rangeStartLocal: "2023-02-15T00:00", rangeEndLocal: "2023-02-15T23:59" },
     { ...spring, expectedValues: 1440 },
     { ...spring, invalidLocalMinutes: 1 },
     { ...spring, nonexistentLocalMinutes: 59 },

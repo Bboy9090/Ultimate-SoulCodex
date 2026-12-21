@@ -180,38 +180,27 @@ function signFromLongitude(longitude: number): string {
 }
 
 function buildUtcBirthTimestamp(birthData: BirthData, requiresTime: boolean): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthData.birthDate)) return null;
+  const date = birthData.birthDate;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
 
   const birthTime = birthData.birthTime?.trim();
+  const timezone = birthData.timezone?.trim();
   if (requiresTime && !birthTime) return null;
 
-  const time = birthTime && /^\d{2}:\d{2}$/.test(birthTime) ? birthTime : "12:00";
-  const localTimestamp = `${birthData.birthDate}T${time}:00`;
-
-  if (birthData.timezone) {
-    if (birthTime) {
-      const resolution = resolveCivilTimeStrict(
-        birthData.birthDate,
-        time,
-        birthData.timezone,
-      );
-      return resolution.status === "valid" ? resolution.utc : null;
-    }
-
-    // Date-only Sun candidate: use local noon as a non-promoted candidate.
-    const noonResolution = resolveCivilTimeStrict(
-      birthData.birthDate,
-      time,
-      birthData.timezone,
-    );
-    return noonResolution.status === "valid" ? noonResolution.utc : null;
+  if (birthTime) {
+    // An entered birth clock is evidence, never a cue to substitute noon.
+    // Let strict resolution validate and preserve its exact seconds, reject
+    // malformed input and distinguish an unresolved civil timestamp.
+    if (!timezone) return null;
+    const resolution = resolveCivilTimeStrict(date, birthTime, timezone);
+    return resolution.status === "valid" ? resolution.utc : null;
   }
 
-  // Date-only Sun candidates remain useful for evidence collection, but the
-  // production verifier will not promote them without an explicit time zone.
-  if (requiresTime) return null;
-  const utc = new Date(`${localTimestamp}Z`);
-  return Number.isNaN(utc.getTime()) ? null : utc;
+  // Genuine date-only Sun evidence stays an internal noon candidate; it is
+  // never promoted to a timed verified placement. Even without a timezone,
+  // use strict Gregorian calendar validation rather than Date normalization.
+  const noonResolution = resolveCivilTimeStrict(date, "12:00", timezone || "UTC");
+  return noonResolution.status === "valid" ? noonResolution.utc : null;
 }
 
 function calculateCandidate(body: Body, timestamp: Date): InternalCandidate {
@@ -250,7 +239,7 @@ function getSunPlacement(birthData: BirthData): PlacementVerification {
     return {
       sign: null,
       verificationStatus: "pending_ephemeris",
-      reason: "A valid birth date is required for ephemeris calculation",
+      reason: "Birth date, time, or timezone could not be converted safely",
     };
   }
 
@@ -610,7 +599,7 @@ export async function calculateVerifiedAstrology(
 
   // A date-only noon candidate is useful internally, but it cannot become a
   // production fact without the user's explicit birth time and timezone.
-  const canVerifyTimedPlacements = Boolean(birthData.birthTime && birthData.timezone);
+  const canVerifyTimedPlacements = Boolean(birthData.birthTime?.trim() && birthData.timezone?.trim());
   if (!canVerifyTimedPlacements) {
     return {
       ...candidateData,

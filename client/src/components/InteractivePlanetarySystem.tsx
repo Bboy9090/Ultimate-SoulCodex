@@ -92,6 +92,10 @@ export default function InteractivePlanetarySystem({
         <div className="min-w-0">
         <div ref={planetariumMotion.ref} className="sco-planetarium-stage relative mx-auto aspect-square w-full max-w-[520px]" data-motion-state={planetariumMotion.state} data-testid="planetarium-stage">
           <div aria-hidden="true" className="sco-planetarium-halo" />
+          {/* These two decorative HTML layers rotate on the compositor. The
+              SVG instrument below never depends on WebKit SVG transforms. */}
+          <div aria-hidden="true" className="sco-planetarium-far-stars" />
+          <div aria-hidden="true" className="sco-planetarium-orbital-light" />
           <svg viewBox="0 0 360 360" className="h-full w-full overflow-visible" role="group" aria-label="Interactive zodiac planetary map">
             <defs>
               <radialGradient id={coreGradientId} cx="50%" cy="50%" r="50%">
@@ -107,7 +111,7 @@ export default function InteractivePlanetarySystem({
               </linearGradient>
             </defs>
 
-            <g aria-hidden="true" pointerEvents="none" className="sco-planetarium-far-stars">
+            <g aria-hidden="true" pointerEvents="none" className="sco-planetarium-star-map">
               {Array.from({length: 36}, (_, i) => { const star = pointFor(i * 137.508, 35 + (i * 31 % 125)); return <circle key={i} cx={star.x} cy={star.y} r={i % 3 === 0 ? 1.3 : 0.7} fill={i % 2 ? "#c4b5fd" : "#99f6e4"} opacity={0.25 + (i % 4) * 0.12} />; })}
             </g>
             <g aria-hidden="true" pointerEvents="none">
@@ -144,11 +148,6 @@ export default function InteractivePlanetarySystem({
               );
             })}
 
-            <g className="sco-planetarium-orbital-light" aria-hidden="true" pointerEvents="none">
-              <circle cx="180" cy="48" r="2" fill="#72d8c5" />
-              <circle cx="312" cy="180" r="1.5" fill="#d9b66f" />
-              <circle cx="180" cy="312" r="2" fill="#9a74dc" />
-            </g>
             <circle className="sco-planetarium-beacon" pointerEvents="none" aria-hidden="true" cx="180" cy="180" r="28" fill="#d9b66f" fillOpacity=".08" stroke="#d9b66f" strokeOpacity=".42"/>
             <circle cx="180" cy="180" r="21" fill="#111523" fillOpacity=".8" stroke="#eacb94" strokeOpacity=".5" pointerEvents="none" aria-hidden="true" />
             <text x="180" y="181" textAnchor="middle" dominantBaseline="middle" fill="#efd08d" fontSize="18" pointerEvents="none" aria-hidden="true">✦</text>

@@ -2,7 +2,7 @@ import { apiFetch } from "./queryClient";
 import { ATLAS_SIGNS, type AtlasSign } from "./astrologyAtlas";
 import type { SharedChartPlacement } from "./friendChartCompatibility";
 import { personalAtlasOverview } from "./personalAstrologyAtlas";
-import { CONNECTION_PLACEMENT_KEYS, type ConnectionPlacementKey } from "./connectionRepository";
+import { CONNECTION_PLACEMENT_KEYS, placementLabel, type ConnectionPlacementKey } from "./connectionRepository";
 
 /**
  * Client for Soul Circle (server: server/routes/soul-circle.ts, docs/SOUL_CIRCLE.md).
@@ -86,40 +86,116 @@ export class SoulCircleError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+const CIRCLE_FIELD_SET = new Set<string>(["displayName", "sunSign", "moonSign", "risingSign", "lifePath", "archetypeTitle", "comparisonChart"]);
+const SIGN_SET = new Set<string>(ATLAS_SIGNS);
+const PLACEMENT_SET = new Set<string>(CONNECTION_PLACEMENT_KEYS);
+const RECORD = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+const nonblank = (value: unknown): value is string => typeof value === "string" && Boolean(value.trim());
+const validDate = (value: unknown): value is string => typeof value === "string" && Number.isFinite(Date.parse(value));
+const uniqueFields = (value: unknown): value is SoulCircleField[] =>
+  Array.isArray(value) && value.length > 0 && value.every(field => CIRCLE_FIELD_SET.has(field)) && new Set(value).size === value.length;
+
+/** The actual server projection promises an independently verified sign and exact
+ * house for every comparison-chart row. A malformed response is not a partial
+ * reading: withhold it rather than promoting malformed data as consented truth. */
+export function validCircleChartProjection(value: unknown): value is SoulCircleChart {
+  if (!RECORD(value) || !Object.keys(value).length || !Object.keys(value).every(key => CIRCLE_FIELD_SET.has(key))) return false;
+  for (const [key, field] of Object.entries(value)) {
+    if (key === "displayName") { if (!nonblank(field) || field.length > 80) return false; }
+    else if (key === "archetypeTitle") { if (!nonblank(field)) return false; }
+    else if (key === "lifePath") { if (typeof field !== "number" || !Number.isInteger(field) || ![1,2,3,4,5,6,7,8,9,11,22,33].includes(field)) return false; }
+    else if (key === "comparisonChart") {
+      if (!Array.isArray(field) || !field.length) return false;
+      const keys = new Set<string>();
+      for (const row of field) {
+        if (!RECORD(row) || Object.keys(row).length !== 3 || typeof row.key !== "string" || !PLACEMENT_SET.has(row.key) || keys.has(row.key) || typeof row.sign !== "string" || !SIGN_SET.has(row.sign) || typeof row.house !== "number" || !Number.isInteger(row.house) || row.house < 1 || row.house > 12) return false;
+        keys.add(row.key);
+      }
+    } else if (typeof field !== "string" || !SIGN_SET.has(field)) return false;
+  }
+  // Two representations of the same planet must not contradict one another.
+  const chart = value as SoulCircleChart;
+  return !chart.comparisonChart?.some(row =>
+    (row.key === "sun" && chart.sunSign && chart.sunSign !== row.sign) ||
+    (row.key === "moon" && chart.moonSign && chart.moonSign !== row.sign));
+}
+export function validCircleFriendProjection(value: unknown, detail = false): value is SoulCircleFriend {
+  if (!RECORD(value) || !nonblank(value.id) || !nonblank(value.displayName) || !validDate(value.since)) return false;
+  if (value.iShare !== null && (!RECORD(value.iShare) || !uniqueFields(value.iShare.fields) || !validDate(value.iShare.expiresAt))) return false;
+  if (value.theirChartStatus === "shared") {
+    if (!validCircleChartProjection(value.theirChart)) return false;
+    if (value.theirChart.displayName !== undefined && value.theirChart.displayName !== value.displayName) return false;
+  } else if ((value.theirChartStatus !== "not_shared" && value.theirChartStatus !== "unavailable") || value.theirChart !== null) return false;
+  // The independently loaded outgoing preview must fit the same confirmed grant.
+  if (detail && value.iShare !== null && !Object.hasOwn(value, "myPreview")) return false;
+  if (value.myPreview !== undefined && value.myPreview !== null) {
+    if (!validCircleChartProjection(value.myPreview) || !RECORD(value.iShare) || !Array.isArray(value.iShare.fields) ||
+        !Object.keys(value.myPreview).every(key => (value.iShare as { fields: string[] }).fields.includes(key))) return false;
+  }
+  return true;
+}
+export function validCircleRoster(value: unknown): value is SoulCircleFriend[] {
+  return Array.isArray(value) && value.every(row => validCircleFriendProjection(row)) && new Set(value.map(row => row.id)).size === value.length;
+}
+function validInviteRow(value: unknown): value is SoulCircleInviteRow {
+  return RECORD(value) && nonblank(value.id) && validDate(value.createdAt) && validDate(value.expiresAt) &&
+    ["open", "accepted", "expired", "cancelled"].includes(String(value.status));
+}
+function validNotifications(value: unknown): value is SoulCircleNotifications {
+  if (!RECORD(value) || !Array.isArray(value.items)) return false;
+  const rows = value.items;
+  return rows.every(item => RECORD(item) && nonblank(item.id) && nonblank(item.kind) && nonblank(item.linkId) && validDate(item.createdAt) && typeof item.read === "boolean" && nonblank(item.friendName))
+    && new Set(rows.map(item => item.id)).size === rows.length
+    && value.unread === rows.filter(item => !item.read).length;
+}
+/** An update's name and link must still agree with the separately loaded roster.
+ * Neither a revoked name nor an inaccessible link is retained from a racing read. */
+export function currentCircleUpdates(notifications: SoulCircleNotifications, friends: SoulCircleFriend[]): SoulCircleNotifications {
+  const names = new Map(friends.map(friend => [friend.id, friend.displayName]));
+  const items = notifications.items.filter(item => names.get(item.linkId) === item.friendName);
+  return { items, unread: items.filter(item => !item.read).length };
+}
+
+function invalidResponse(): SoulCircleError {
+  return new SoulCircleError(502, "invalid_response", "Soul Circle did not return a usable response. Refresh to check current sharing.");
+}
+
+async function request<T>(method: string, path: string, body?: unknown, validate?: (value: unknown) => boolean, expectedStatus = 200): Promise<T> {
   const response = await apiFetch(`/api/soul-circle${path}`, {
     method,
     cache: "no-store",
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (response.status === 204) return undefined as T;
+  if (response.status === 204 && expectedStatus === 204) return undefined as T;
   let payload: any = null;
   try { payload = await response.json(); } catch { payload = null; }
   if (!response.ok) {
     throw new SoulCircleError(response.status, String(payload?.code ?? "request_failed"), explainSoulCircleError(response.status, payload?.code, payload?.message));
   }
-  if (payload === null) throw new SoulCircleError(502, "invalid_response", "Soul Circle did not return a usable response. Try again.");
+  if (response.status !== expectedStatus || payload === null || (validate && !validate(payload))) throw invalidResponse();
   return payload as T;
 }
+const nonEmptyId = (value: unknown) => RECORD(value) && nonblank(value.id);
 
 export const soulCircleApi = {
-  listFriends: () => request<SoulCircleFriend[]>("GET", "/friends"),
-  getFriend: (id: string) => request<SoulCircleFriend>("GET", `/friends/${encodeURIComponent(id)}`),
-  listInvites: () => request<SoulCircleInviteRow[]>("GET", "/invites"),
+  listFriends: () => request<SoulCircleFriend[]>("GET", "/friends", undefined, validCircleRoster),
+  getFriend: (id: string) => request<SoulCircleFriend>("GET", `/friends/${encodeURIComponent(id)}`, undefined, value => validCircleFriendProjection(value, true) && value.id === id),
+  listInvites: () => request<SoulCircleInviteRow[]>("GET", "/invites", undefined, value => Array.isArray(value) && value.every(validInviteRow) && new Set(value.map(row => row.id)).size === value.length),
   createInvite: (displayName?: string) =>
-    request<{ id: string; token: string; path: string; expiresAt: string }>("POST", "/invites", displayName?.trim() ? { displayName: displayName.trim() } : {}),
-  cancelInvite: (id: string) => request<void>("DELETE", `/invites/${encodeURIComponent(id)}`),
-  previewInvite: (token: string) => request<{ inviterName: string; expiresAt: string }>("GET", `/invites/${encodeURIComponent(token)}/preview`),
-  acceptInvite: (token: string) => request<{ id: string }>("POST", "/invites/accept", { token }),
+    request<{ id: string; token: string; path: string; expiresAt: string }>("POST", "/invites", displayName?.trim() ? { displayName: displayName.trim() } : {}, value => RECORD(value) && nonblank(value.id) && validCircleInviteToken(value.token) && value.path === `/circle/join/${value.token}` && validDate(value.expiresAt), 201),
+  cancelInvite: (id: string) => request<void>("DELETE", `/invites/${encodeURIComponent(id)}`, undefined, undefined, 204),
+  previewInvite: (token: string) => request<{ inviterName: string; expiresAt: string }>("GET", `/invites/${encodeURIComponent(token)}/preview`, undefined, value => RECORD(value) && nonblank(value.inviterName) && validDate(value.expiresAt)),
+  acceptInvite: (token: string) => request<{ id: string }>("POST", "/invites/accept", { token }, nonEmptyId),
   setShare: (id: string, selection: ShareSelection) =>
-    request<{ fields: SoulCircleField[]; expiresAt: string; preview: SoulCircleChart }>("PUT", `/friends/${encodeURIComponent(id)}/share`, selection),
-  stopSharing: (id: string) => request<void>("DELETE", `/friends/${encodeURIComponent(id)}/share`),
-  removeFriend: (id: string) => request<void>("DELETE", `/friends/${encodeURIComponent(id)}`),
-  blockFriend: (id: string) => request<void>("POST", `/friends/${encodeURIComponent(id)}/block`),
-  listNotifications: () => request<SoulCircleNotifications>("GET", "/notifications"),
+    request<{ fields: SoulCircleField[]; expiresAt: string; preview: SoulCircleChart }>("PUT", `/friends/${encodeURIComponent(id)}/share`, selection, value =>
+      RECORD(value) && uniqueFields(value.fields) && validDate(value.expiresAt) && validCircleChartProjection(value.preview) && value.fields.length === selection.fields.length && selection.fields.every(field => (value.fields as string[]).includes(field)) && Object.keys(value.preview).every(key => (value.fields as string[]).includes(key))),
+  stopSharing: (id: string) => request<void>("DELETE", `/friends/${encodeURIComponent(id)}/share`, undefined, undefined, 204),
+  removeFriend: (id: string) => request<void>("DELETE", `/friends/${encodeURIComponent(id)}`, undefined, undefined, 204),
+  blockFriend: (id: string) => request<void>("POST", `/friends/${encodeURIComponent(id)}/block`, undefined, undefined, 204),
+  listNotifications: () => request<SoulCircleNotifications>("GET", "/notifications", undefined, validNotifications),
   markNotificationsRead: (ids: string[] | "all") =>
-    request<{ marked: number }>("POST", "/notifications/read", ids === "all" ? { all: true } : { ids }),
+    request<{ marked: number }>("POST", "/notifications/read", ids === "all" ? { all: true } : { ids }, value => RECORD(value) && typeof value.marked === "number" && Number.isInteger(value.marked) && value.marked >= 0),
 };
 
 export const PENDING_CIRCLE_INVITE_KEY = "soulcodex.pendingCircleInvite";
@@ -172,6 +248,7 @@ export type ShareSelectionResult =
 /** Builds the request body, refusing combinations the server would reject. */
 export function buildShareSelection(fields: SoulCircleField[], displayName: string): ShareSelectionResult {
   const unique = [...new Set(fields)];
+  if (unique.some(field => !CIRCLE_FIELD_SET.has(field))) return { ok: false, message: "Choose only the sharing options shown here." };
   if (unique.length === 0) return { ok: false, message: "Choose at least one thing to share, or stop sharing." };
   const name = displayName.trim();
   if (unique.includes("displayName")) {
@@ -210,8 +287,6 @@ export function disclosedChips(chart: SoulCircleChart | null | undefined): Chart
   return chips;
 }
 
-const SIGN_SET = new Set<string>(ATLAS_SIGNS);
-
 /** Placements a friend shared, shaped for compareFriendCharts. Unknown signs are dropped, not guessed. */
 export function comparablePlacements(chart: SoulCircleChart | null | undefined): SharedChartPlacement[] {
   const rows = Array.isArray(chart?.comparisonChart) ? chart.comparisonChart : [];
@@ -222,6 +297,38 @@ export function comparablePlacements(chart: SoulCircleChart | null | undefined):
     const house = Number.isInteger(row.house) && row.house >= 1 && row.house <= 12 ? row.house : undefined;
     return [{key: key as ConnectionPlacementKey, sign: row.sign as AtlasSign, ...(house === undefined ? {} : {house})}];
   });
+}
+
+/** Render the exact consented chart, not only a count or a comparison score. */
+export function disclosedPlacementRows(chart: SoulCircleChart | null | undefined) {
+  return comparablePlacements(chart).filter(row => row.house !== undefined).map(row => ({
+    key: row.key,
+    label: placementLabel(row.key as ConnectionPlacementKey),
+    sign: row.sign,
+    house: row.house!,
+  }));
+}
+
+/** Verify the refreshed grant rather than claiming that a mutation response
+ * proves what the other person currently sees. Unverified selected fields may
+ * be absent from preview, but selected name and grant must match. */
+export function circleShareMatchesSelection(friend: SoulCircleFriend, selection: ShareSelection | null): boolean {
+  if (!selection) return friend.iShare === null && friend.myPreview == null;
+  return Boolean(friend.iShare && friend.iShare.fields.length === selection.fields.length
+    && selection.fields.every(field => friend.iShare!.fields.includes(field))
+    && (!selection.fields.includes("displayName") || friend.myPreview?.displayName === selection.displayName));
+}
+
+/** The packaged app's WebView origin is not a shareable link. Store builds
+ * provide the canonical public app/API origin. Fail closed when it is absent
+ * or local; do not issue an invite that another device cannot open. */
+export function circleInviteOriginForRuntime(webOrigin: string, native: boolean, configuredApiBase?: string): string | null {
+  try {
+    const base = new URL(native ? configuredApiBase?.trim() ?? "" : webOrigin);
+    if (!/^https?:$/.test(base.protocol) || base.username || base.password || base.search || base.hash || base.pathname !== "/") return null;
+    if (native && (base.protocol !== "https:" || !base.hostname.includes(".") || /^(localhost|127\.|0\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2[0-9]|3[01])\.)/i.test(base.hostname) || /\.(localhost|local|test|invalid)$/i.test(base.hostname))) return null;
+    return base.origin;
+  } catch { return null; }
 }
 
 export function inviteUrl(origin: string, path: string): string {

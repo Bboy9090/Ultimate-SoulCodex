@@ -11,6 +11,13 @@ import {
   comparablePlacements,
   circleSharedPlacements,
   circleViewerPlacements,
+  circleInviteOriginForRuntime,
+  circleShareMatchesSelection,
+  currentCircleUpdates,
+  validCircleChartProjection,
+  validCircleFriendProjection,
+  validCircleRoster,
+  disclosedPlacementRows,
   disclosedChips,
   friendProjectionsAgree,
   explainSoulCircleError,
@@ -315,4 +322,78 @@ test("friend roster and detail projections reject stale or expanded disclosure",
   ), false);
   const changedMyGrant = { ...roster, iShare: { fields: ["sunSign" as const], expiresAt: "2026-12-09T12:00:00Z" } };
   assert.equal(friendProjectionsAgree(changedMyGrant, roster), false, "old outgoing grant must not be displayed alongside a new roster");
+});
+
+test("actual shared-chart HTTP projections are strict, including malformed rows, contradictory aliases and stale permission preview", () => {
+  const chart = { comparisonChart: [{ key: "moon", sign: "Virgo", house: 4 }, { key: "mercury", sign: "Libra", house: 6 }] };
+  const row = {
+    id: "friend-1", displayName: "Soul Circle friend", since: "2026-01-01T00:00:00Z",
+    theirChartStatus: "shared" as const, theirChart: chart, iShare: null,
+  };
+  assert.equal(validCircleChartProjection(chart), true);
+  assert.equal(validCircleFriendProjection(row, true), true, "an absent optional outgoing preview is valid with no grant");
+  assert.equal(validCircleRoster([row]), true);
+  assert.equal(validCircleRoster([row, row]), false);
+  assert.equal(validCircleRoster([{ ...row, theirChartStatus: "not_shared" }]), false);
+  for (const invalid of [
+    {}, { sunSign: "Unverified" }, { lifePath: 0 }, { birthTime: "12:00" },
+    { moonSign: "Leo", ...chart }, { comparisonChart: [{ key: "moon", sign: "Virgo", house: 0 }] },
+    { comparisonChart: [{ key: "moon", sign: "Virgo" }] },
+    { comparisonChart: [...chart.comparisonChart, chart.comparisonChart[0]] },
+  ]) assert.equal(validCircleChartProjection(invalid), false, JSON.stringify(invalid));
+  const grant = { fields: ["sunSign" as const], expiresAt: "2027-01-01T00:00:00Z" };
+  assert.equal(validCircleFriendProjection({ ...row, iShare: grant, myPreview: { sunSign: "Virgo" } }, true), true);
+  assert.equal(validCircleFriendProjection({ ...row, iShare: grant, myPreview: { moonSign: "Virgo" } }, true), false);
+  assert.equal(validCircleFriendProjection({ ...row, iShare: null, myPreview: { sunSign: "Virgo" } }, true), false);
+  assert.deepEqual(disclosedPlacementRows(chart), [
+    { key: "moon", label: "Moon", sign: "Virgo", house: 4 },
+    { key: "mercury", label: "Mercury", sign: "Libra", house: 6 },
+  ]);
+  assert.deepEqual(disclosedPlacementRows({comparisonChart:[{key:"moon",sign:"Virgo",house:0}]}),[]);
+});
+
+test("refreshed grant must match the explicitly saved field selection and name before success", () => {
+  const row = {
+    id: "friend-1", displayName: "Soul Circle friend", since: "2026-01-01T00:00:00Z",
+    theirChartStatus: "not_shared" as const, theirChart: null, iShare: null,
+  };
+  assert.equal(circleShareMatchesSelection(row, null), true);
+  assert.equal(circleShareMatchesSelection(row, { fields: ["moonSign"] }), false);
+  const active = { ...row, iShare: { fields: ["moonSign" as const, "displayName" as const], expiresAt: "2027-01-01T00:00:00Z" }, myPreview: { displayName: "A friend" } };
+  assert.equal(circleShareMatchesSelection(active, { fields: ["displayName", "moonSign"], displayName: "A friend" }), true, "a selected but unavailable Moon is not artificially added");
+  assert.equal(circleShareMatchesSelection(active, { fields: ["displayName", "moonSign"], displayName: "Different name" }), false);
+  assert.equal(circleShareMatchesSelection(active, { fields: ["moonSign"] }), false);
+  assert.equal(circleShareMatchesSelection(active, null), false);
+});
+
+test("updates with a revoked name or friendship do not survive matching against the fresh roster", () => {
+  const row = {
+    id: "friend-1", displayName: "Soul Circle friend", since: "2026-01-01T00:00:00Z",
+    theirChartStatus: "not_shared" as const, theirChart: null, iShare: null,
+  };
+  const entry = { id: "valid-notice", kind: "friend_joined", linkId: row.id, createdAt: row.since, read: false, friendName: row.displayName };
+  const items = [entry, { ...entry, id: "revoked-name", friendName: "Old private name" }, { ...entry, id: "removed-link", linkId: "removed-friend" }];
+  assert.deepEqual(currentCircleUpdates({ items, unread: 3 }, [row]), { items: [entry], unread: 1 });
+  assert.deepEqual(currentCircleUpdates({ items, unread: 3 }, []), { items: [], unread: 0 });
+});
+
+test("same-element different signs retain the actual possible friction and contrasting styles", () => {
+  const matches = compareFriendCharts([{key:"moon",sign:"Taurus"}], [{key:"moon",sign:"Virgo"}]).friendshipMatches;
+  const story = circleRelationshipStory(matches);
+  assert.ok(story);
+  assert.match(story.friction, /take time and look for stability/);
+  assert.match(story.friction, /notice details and find a practical solution/);
+  assert.equal(story.frictionKey,"moon");
+  assert.equal(story.differenceKey,"moon");
+  assert.deepEqual(story.basis.map(row=>[row.yours,row.theirs]),[["Taurus","Virgo"]]);
+});
+
+test("native invitations use configured public HTTPS origin, not WebView localhost or an invented default", () => {
+  const origin = "https://soulcodex.up.railway.app";
+  assert.equal(circleInviteOriginForRuntime("capacitor://localhost", true, origin + "/"), origin);
+  assert.equal(circleInviteOriginForRuntime("https://localhost", true, origin), origin);
+  assert.equal(circleInviteOriginForRuntime("http://127.0.0.1:4173", false, undefined), "http://127.0.0.1:4173");
+  for (const invalid of [undefined, "https://localhost","http://example.com","https://192.168.0.5","https://127.0.0.1","https://example.com/api","https://name:pwd@example.com","https://example.com?secret=1"]) {
+    assert.equal(circleInviteOriginForRuntime("capacitor://localhost", true, invalid), null, String(invalid));
+  }
 });

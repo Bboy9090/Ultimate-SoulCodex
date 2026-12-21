@@ -87,3 +87,61 @@ test("real generated service worker preserves good navigation and asset response
     assert.equal(request("cors", "", "api/private"), undefined, "private API traffic must bypass the shell cache");
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test("8K cinematic art is packaged, version-bound and fetched only on demand, never in the offline shell install", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "sc-worker-cinema-"));
+  try {
+    const output = join(dir, "dist", "public");
+    const assets = join(output, "assets");
+    await mkdir(assets, { recursive: true });
+    for (const file of ["index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"]) {
+      await writeFile(join(output, file), "isolated shell fixture");
+    }
+    const optional = "cosmic-vista-8k-abc_123.webp";
+    const fallback = "cosmic-vista-abc_123.webp";
+    await writeFile(join(assets, optional), "isolated optional image fixture v1");
+    await writeFile(join(assets, fallback), "isolated fallback image fixture");
+    await writeFile(join(assets, "arbitrary-large-8k-abc.webp"), "unrelated fixture");
+    const generate = () => execFileSync(process.execPath, [fileURLToPath(generatorUrl)], { cwd: dir });
+    generate();
+    const source = await readFile(join(output, "sw.js"), "utf8");
+    const events = new Map<string, (event: any) => void>();
+    const installed: string[] = [];
+    const fetches: string[] = [];
+    const stored: string[] = [];
+    const scope = "https://example.invalid/";
+    vm.runInContext(source, vm.createContext({
+      self: { registration: { scope }, location: { origin: new URL(scope).origin },
+        addEventListener: (name: string, fn: (event: any) => void) => events.set(name, fn) },
+      caches: {
+        match: async () => undefined,
+        open: async () => ({ addAll: async (urls: string[]) => installed.push(...urls),
+          put: async (request: { url: string }) => stored.push(request.url) }),
+      },
+      fetch: async (request: { url: string }) => { fetches.push(request.url); return new Response("actual fixture image bytes"); },
+      console, Response, URL, setTimeout, clearTimeout,
+    }));
+    let install: Promise<unknown> | undefined;
+    events.get("install")!({ waitUntil: (promise: Promise<unknown>) => { install = promise; } });
+    await install;
+    assert.ok(installed.includes(`${scope}assets/${fallback}`), "offline fallback must remain available");
+    assert.ok(installed.includes(`${scope}assets/arbitrary-large-8k-abc.webp`), "unrelated assets must not be silently excluded");
+    assert.ok(!installed.includes(`${scope}assets/${optional}`), "8K bytes must not be prefetched");
+    assert.deepEqual(fetches, []);
+    const url = `${scope}assets/${optional}`;
+    let response: Promise<Response> | undefined;
+    events.get("fetch")!({ request: { method: "GET", mode: "cors", destination: "image", url },
+      respondWith: (promise: Promise<Response>) => { response = promise; } });
+    assert.ok(response, "explicit high-resolution image requests must still work");
+    assert.equal(await (await response).text(), "actual fixture image bytes");
+    assert.deepEqual(fetches, [url]);
+    assert.deepEqual(stored, [url]);
+    // Optional asset changes still alter the full payload version; they do not
+    // silently reuse a version established with different packaged bytes.
+    await writeFile(join(assets, optional), "isolated optional image fixture v2");
+    generate();
+    const successor = await readFile(join(output, "sw.js"), "utf8");
+    assert.notEqual(successor.match(/const CACHE_NAME = CACHE_PREFIX \+ (.*);/)?.[1],
+      source.match(/const CACHE_NAME = CACHE_PREFIX \+ (.*);/)?.[1]);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

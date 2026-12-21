@@ -747,7 +747,16 @@ test("Diamond overview reflects admitted inputs and opens real reading destinati
   await expect(planets.getByTestId("diamond-planet-sun")).toContainText("Sun · Virgo");
   await expect(planets.getByTestId("diamond-planet-sun")).toContainText("House ");
   await planets.locator("summary").click();
-  await expect(overview.getByTestId("diamond-theme-support")).toContainText("Life Path: 9");
+  const themes = overview.getByTestId("diamond-theme-highlights");
+  const supportingTheme = themes.getByTestId("diamond-theme-support");
+  await expect(supportingTheme).toBeHidden();
+  await themes.locator(":scope > summary").click();
+  await expect(supportingTheme).toBeVisible();
+  await supportingTheme.locator("summary").click();
+  await expect(supportingTheme).toContainText("Life Path: 9");
+  await expect(supportingTheme.getByText(/Life Path: 9/)).toBeVisible();
+  await themes.locator(":scope > summary").click();
+  await expect(supportingTheme).toBeHidden();
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const width of [320, 390, 768, 1365]) {
     await page.setViewportSize({ width, height: 844 });
