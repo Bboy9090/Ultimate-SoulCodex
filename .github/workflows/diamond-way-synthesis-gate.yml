@@ -134,6 +134,11 @@ jobs:
             tests/system-registry-contract.test.ts \
             tests/aspect-interpretation-fallback-contract.test.ts \
             tests/soul-profile-behavioral-evidence-contract.test.ts \
+            tests/astrology-independent-verification.test.ts \
+            tests/astrology-sign-boundary-verification.test.ts \
+            tests/legacy-synthesis-evidence-boundary.test.ts \
+            tests/strict-civil-time.test.ts \
+            tests/timeline-cycle-reduction.test.ts \
             tests/compatibility-evidence-authority.test.ts \
             tests/deterministic-fallback-evidence-contract.test.ts \
             tests/prompt-sanitization-evidence-contract.test.ts \
