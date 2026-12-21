@@ -1,4 +1,4 @@
-import {personalChartCusps,personalPlanetHouse} from "./personalChartGeometry";
+import {personalChartCusps,personalPlanetHouse,governedSupportingPointGeometry} from "./personalChartGeometry";
 import { chartPlacementReading, type ChartPlacementReading } from "./chartPlacementReading";
 import { ATLAS_SIGNS, ATLAS_HOUSES, atlasSignMeaning, type AtlasSign } from "./astrologyAtlas";
 import { calcExpression, calcLifePath, calcSoulUrge, hasCompleteMinuteRangeEvidence } from "@soulcodex/core";
@@ -30,6 +30,8 @@ export interface ClaritySignal {
 
 export interface ClarityReadingModel {
   title: string;
+  /** The current admitted core, independent of saved editorial titles. */
+  coreTitle?: string;
   summary: string;
   /** Evidence lineage of the selected saved narrative; never a personality-verification claim. */
   summaryProvenance?: { status: "references-linked" | "not-established"; linkedReferences: number; generatedAt?: string; profileUpdateRelation?: "updated-after-generation" | "no-later-update-recorded"; inputBinding?: LocalNarrativeBinding };
@@ -533,8 +535,8 @@ export function buildClarityReadingModel(
   addSignal(signals, "expression", "Expression", expression, "deterministic", "name calculation");
   addSignal(signals, "soul-urge", "Soul Urge", soulUrge, "deterministic", "name-vowel calculation");
   const equalHousesVerified = admittedCusps.length === 12;
-  const midheaven = verifiedPlacement(verified.midheaven);
-  if (equalHousesVerified && midheaven?.policyId === "ASTRO-EQUAL-HOUSE-v1") {
+  const midheaven = governedSupportingPointGeometry(verified,"midheaven",admittedCusps);
+  if (midheaven && midheaven.longitude !== null) {
     addSignal(signals, "midheaven", "Midheaven", midheaven.sign, "verified", "verified Equal House geometry");
   }
   if (equalHousesVerified) {
@@ -547,17 +549,13 @@ export function buildClarityReadingModel(
       addSignal(signals, `placement-${body}`, body.charAt(0).toUpperCase() + body.slice(1), `${placement.sign} · House ${house}`, "verified", "verified natal placement and house assignment");
     }
   }
-  const northNode = verifiedPlacement(verified.northNode);
-  if (northNode?.mode === "mean" && northNode.policyId === "ASTRO-MEAN-NODE-v1" && validHouse(northNode.house)) {
-    addSignal(signals, "north-node", "Mean North Node", `${verified.northNode.sign}${verified.northNode.house ? ` · House ${verified.northNode.house}` : ""}`, "verified", "verified mean-node contract");
-  }
-  const southNode = verifiedPlacement(verified.southNode);
-  if (southNode?.mode === "mean" && southNode.policyId === "ASTRO-MEAN-NODE-v1" && validHouse(southNode.house)) {
-    addSignal(signals, "south-node", "Mean South Node", `${verified.southNode.sign}${verified.southNode.house ? ` · House ${verified.southNode.house}` : ""}`, "verified", "verified mean-node contract");
-  }
-  const chiron = verifiedPlacement(verified.chiron);
-  if (chiron?.policyId === "ASTRO-CHIRON-v1" && chiron?.qualificationMethod === "live-jpl-qualified-against-swiss" && validHouse(chiron.house)) {
-    addSignal(signals, "chiron", "Chiron", `${verified.chiron.sign}${verified.chiron.house ? ` · House ${verified.chiron.house}` : ""}`, "verified", "live JPL qualified against Swiss Ephemeris");
+  for (const [key,id,label,source] of [
+    ["northNode","north-node","Mean North Node","verified mean-node contract"],
+    ["southNode","south-node","Mean South Node","verified mean-node contract"],
+    ["chiron","chiron","Chiron","live JPL qualified against Swiss Ephemeris"],
+  ] as const) {
+    const point=governedSupportingPointGeometry(verified,key,admittedCusps);
+    if(point && point.house!==null) addSignal(signals,id,label,`${point.sign} · House ${point.house}`,"verified",source);
   }
   if (access.humanDesignCore && verifiedHumanDesignCore(humanDesign)) {
     addSignal(signals, "hd-type", "Human Design type", humanDesign.type, "verified", "HUMAN-DESIGN-CORE-v1");
@@ -730,6 +728,7 @@ export function buildClarityReadingModel(
   const diamondBrief = briefParts.length ? briefParts.join(" ") + " Treat this as symbolic reflection, not a measured personality verdict or a reason to delay urgent action." : "There is not enough admitted chart or date evidence for a personal symbolic synthesis yet.";
   return {
     title,
+    coreTitle: freeTitle,
     summary,
     ...(summaryProvenance ? { summaryProvenance } : {}),
     ...(historical && savedSummary ? { historicalSummary: savedSummary } : {}),

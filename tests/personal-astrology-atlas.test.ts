@@ -27,10 +27,10 @@ function chart() {
     planets,
     planetaryHouses,
     rising: { sign: "Scorpio", verificationStatus: "verified", evidence: placementEvidence, longitude: 215 },
-    midheaven: { sign: "Leo", verificationStatus: "verified", policyId: "ASTRO-EQUAL-HOUSE-v1", evidenceArtifactId: "equal-house-atlas-test" },
-    northNode: { sign: "Aquarius", house: 4, mode: "mean", verificationStatus: "verified", policyId: "ASTRO-MEAN-NODE-v1", evidenceArtifactId: "mean-node-atlas-test" },
-    southNode: { sign: "Leo", house: 10, mode: "mean", verificationStatus: "verified", policyId: "ASTRO-MEAN-NODE-v1", evidenceArtifactId: "mean-node-atlas-test" },
-    chiron: { sign: "Cancer", house: 9, verificationStatus: "verified", policyId: "ASTRO-CHIRON-v1", evidenceArtifactId: "chiron-atlas-test", qualificationMethod: "live-jpl-qualified-against-swiss" },
+    midheaven: { sign: "Leo", longitude: 130, verificationStatus: "verified", policyId: "ASTRO-EQUAL-HOUSE-v1", evidenceArtifactId: "equal-house-atlas-test" },
+    northNode: { sign: "Aquarius", longitude: 310, house: 4, mode: "mean", verificationStatus: "verified", policyId: "ASTRO-MEAN-NODE-v1", evidenceArtifactId: "mean-node-atlas-test" },
+    southNode: { sign: "Leo", longitude: 130, house: 10, mode: "mean", verificationStatus: "verified", policyId: "ASTRO-MEAN-NODE-v1", evidenceArtifactId: "mean-node-atlas-test" },
+    chiron: { sign: "Cancer", longitude: 105, house: 9, verificationStatus: "verified", policyId: "ASTRO-CHIRON-v1", evidenceArtifactId: "chiron-atlas-test", qualificationMethod: "live-jpl-qualified-against-swiss" },
   };
 }
 

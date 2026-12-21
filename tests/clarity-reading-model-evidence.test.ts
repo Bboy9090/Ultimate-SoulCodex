@@ -46,12 +46,14 @@ function verifiedChart() {
     planetaryHouses: { sun: 11 },
     midheaven: {
       sign: "Leo",
+      longitude: 130,
       evidenceArtifactId: "equal-house-test-artifact",
       verificationStatus: "verified",
       policyId: "ASTRO-EQUAL-HOUSE-v1",
     },
     northNode: {
       sign: "Aquarius",
+      longitude: 304,
       house: 3,
       mode: "mean",
       policyId: "ASTRO-MEAN-NODE-v1",
@@ -60,6 +62,7 @@ function verifiedChart() {
     },
     southNode: {
       sign: "Leo",
+      longitude: 124,
       house: 9,
       mode: "mean",
       policyId: "ASTRO-MEAN-NODE-v1",
@@ -68,6 +71,7 @@ function verifiedChart() {
     },
     chiron: {
       sign: "Cancer",
+      longitude: 105,
       house: 9,
       policyId: "ASTRO-CHIRON-v1",
       qualificationMethod: "live-jpl-qualified-against-swiss",

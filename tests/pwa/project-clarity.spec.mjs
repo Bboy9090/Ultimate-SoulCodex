@@ -572,6 +572,26 @@ test("Diamond overview reflects admitted inputs and opens real reading destinati
   await page.goto(reading, { waitUntil: "domcontentloaded" });
   const overview = page.getByTestId("diamond-results-overview");
   await expect(overview.getByRole("heading", { name: "Your Diamond Results", exact: true })).toBeVisible();
+  await expect(overview.locator("#core-synthesis-title")).toContainText("Life Path 9");
+  await expect(overview.getByText("The Diamond Truth", { exact: true })).toHaveCount(0);
+  const hierarchy = await overview.evaluate(root => {
+    const pageTitle = root.querySelector("#clarity-reading-title");
+    const core = root.querySelector("#core-synthesis-title");
+    const action = root.querySelector(".scd-results-action");
+    const facets = root.querySelector(".scd-results-facets");
+    const nav = root.querySelector(".scd-results-nav");
+    return {
+      titleSize: parseFloat(getComputedStyle(pageTitle).fontSize),
+      coreSize: parseFloat(getComputedStyle(core).fontSize),
+      actionBeforeFacets: Boolean(action.compareDocumentPosition(facets) & Node.DOCUMENT_POSITION_FOLLOWING),
+      actionBeforeNav: Boolean(action.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING),
+      sealOpacity: parseFloat(getComputedStyle(root.querySelector(".scd-results-seal .scd-crystal-preview")).opacity),
+    };
+  });
+  expect(hierarchy.coreSize).toBeGreaterThan(hierarchy.titleSize);
+  expect(hierarchy.actionBeforeFacets).toBe(true);
+  expect(hierarchy.actionBeforeNav).toBe(true);
+  expect(hierarchy.sealOpacity).toBeLessThanOrEqual(0.3);
   await expect(overview.getByTestId("diamond-core-life-path")).toContainText("9");
   await expect(overview.getByTestId("diamond-core-life-path")).toHaveAttribute("data-evidence", "calculated");
   await expect(overview.getByTestId("diamond-core-rising")).toContainText("Not available");

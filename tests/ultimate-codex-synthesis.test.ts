@@ -48,7 +48,7 @@ function profile(moonSign = "Virgo") {
       midheaven: { verificationStatus: "verified", sign: "Leo", longitude: 130, degree: 10, policyId: "ASTRO-EQUAL-HOUSE-v1", evidenceArtifactId: "equal-house-test-artifact" },
       northNode: { verificationStatus: "verified", sign: "Taurus", longitude: 48, degree: 18, house: 7, mode: "mean", policyId: "ASTRO-MEAN-NODE-v1", evidenceArtifactId: "mean-node-test-artifact" },
       southNode: { verificationStatus: "verified", sign: "Scorpio", longitude: 228, degree: 18, house: 1, mode: "mean", policyId: "ASTRO-MEAN-NODE-v1", evidenceArtifactId: "mean-node-test-artifact" },
-      chiron: { verificationStatus: "verified", sign: "Cancer", longitude: 105, degree: 15, house: 4, policyId: "ASTRO-CHIRON-v1", evidenceArtifactId: "chiron-test-artifact", qualificationMethod: "live-jpl-qualified-against-swiss" },
+      chiron: { verificationStatus: "verified", sign: "Cancer", longitude: 105, degree: 15, house: 9, policyId: "ASTRO-CHIRON-v1", evidenceArtifactId: "chiron-test-artifact", qualificationMethod: "live-jpl-qualified-against-swiss" },
       houses: Array.from({ length: 12 }, (_, index) => ({
         verificationStatus: "verified",
         policyId: "ASTRO-EQUAL-HOUSE-v1",
@@ -300,8 +300,13 @@ test("verified supporting points alter the Codex fingerprint", () => {
   const first = profile();
   const second = profile();
   second.verifiedAstrologyData.northNode.sign = "Gemini";
-  second.verifiedAstrologyData.northNode.longitude = 72;
-  second.verifiedAstrologyData.northNode.degree = 12;
+  second.verifiedAstrologyData.northNode.longitude = 78;
+  second.verifiedAstrologyData.northNode.degree = 18;
+  second.verifiedAstrologyData.northNode.house = 8;
+  second.verifiedAstrologyData.southNode.sign = "Sagittarius";
+  second.verifiedAstrologyData.southNode.longitude = 258;
+  second.verifiedAstrologyData.southNode.degree = 18;
+  second.verifiedAstrologyData.southNode.house = 2;
   const a = buildUltimateCodexSynthesis(first);
   const b = buildUltimateCodexSynthesis(second);
   assert.notEqual(a.fingerprint, b.fingerprint);
@@ -477,4 +482,17 @@ test("supporting point sign contradictions and malformed angles withhold exact p
     }
     assert.ok(result.aspects.every(a => a.planet1 !== "chiron" && a.planet2 !== "chiron"));
   }
+});
+
+test("governed but contradictory supporting geometry cannot claim complete coverage", () => {
+  const input=profile();
+  input.verifiedAstrologyData.chiron.house=8;
+  const result=buildUltimateCodexSynthesis(input);
+  const point=result.supportingPoints.find(p=>p.key==="chiron");
+  assert.equal(point?.sign,"Cancer");
+  assert.equal(point?.longitude,105);
+  assert.equal(point?.house,null);
+  assert.notEqual(result.coverage,"complete");
+  assert.equal(result.systemSummary.find(row=>row.system==="Nodes / Chiron")?.status,"unresolved");
+  assert.ok(result.unresolved.some(message=>message.includes("Chiron")&&message.includes("geometry")));
 });
