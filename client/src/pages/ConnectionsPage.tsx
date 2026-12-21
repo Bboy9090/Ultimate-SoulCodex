@@ -146,7 +146,7 @@ export default function ConnectionsPage() {
   }
   return <div className="sc-app-shell"><Navigation /><main className="sc-page mx-auto max-w-4xl pb-24">
     <SoulReveal>
-    <header className="sca-stage mb-7 border border-[var(--sc-line-gold)] p-6 sm:p-9"><AstralSeal kind="connection"/><p className="sc-eyebrow">Connections</p><h1 className="sc-display mt-4 text-4xl sm:text-6xl">Your people, your circle.</h1><p className="sc-lede mt-4">Save people locally or invite them to join a consent-based Soul Circle. Compare only the chart details you actually have.</p></header>
+    <header className="sca-stage mb-7 border border-[var(--sc-line-gold)] p-6 sm:p-9"><AstralSeal kind="connection"/><p className="sc-eyebrow">Connections</p><h1 className="sc-display mt-4 text-4xl sm:text-6xl">Your people. Their consent.</h1><p className="sc-lede mt-4">Save people locally or invite them to join a consent-based Soul Circle. Compare only the chart details you actually have.</p></header>
     <SoulCircleEntryCard />
     </SoulReveal>
     <SoulReveal>

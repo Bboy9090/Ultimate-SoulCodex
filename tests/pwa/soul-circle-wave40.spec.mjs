@@ -76,3 +76,20 @@ test("a failed friend roster is not reported as empty, and retry verifies a genu
   await expect(page.getByTestId("circle-empty")).toBeVisible();
   await expect(page.getByTestId("circle-load-failed")).toHaveCount(0);
 });
+
+// Keep both visible navigation paths in lockstep with the existing hosted smoke
+// and verify actual destination content, not just the click or URL.
+test("desktop and mobile People navigation open the concise saved-people screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.getByTestId("link-people").click();
+  await expect(page).toHaveURL(/\/connections$/);
+  await expect(page.getByRole("heading", { name: "Your people. Their consent.", exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.getByTestId("button-menu").click();
+  await page.getByTestId("link-people-mobile").click();
+  await expect(page).toHaveURL(/\/connections$/);
+  await expect(page.getByRole("heading", { name: "Your people. Their consent.", exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Name or nickname" })).toBeVisible();
+});
