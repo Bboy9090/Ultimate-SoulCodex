@@ -91,15 +91,25 @@ const server = http.createServer(async (request, response) => {
       response.writeHead(200, { "Set-Cookie": "sc-test-circle-revoked=1; Path=/; SameSite=Lax", "Cache-Control": "no-store" });
       response.end(); return;
     }
+    if (method === "POST" && requestUrl.pathname === "/__test/circle-roster-reduced") {
+      request.resume();
+      response.writeHead(200, { "Set-Cookie": "sc-test-circle-roster-reduced=1; Path=/; SameSite=Lax", "Cache-Control": "no-store" });
+      response.end(); return;
+    }
     if (method === "GET" && requestUrl.pathname.startsWith("/api/soul-circle/")) {
       const owner = /(?:^|;\s*)sc-test-owner=1(?:;|$)/.test(cookies) && !freeAccount && !guest;
       const revoked = /(?:^|;\s*)sc-test-circle-revoked=1(?:;|$)/.test(cookies);
+      const reducedRoster = /(?:^|;\s*)sc-test-circle-roster-reduced=1(?:;|$)/.test(cookies);
       const row = (id, displayName, sunSign, moonSign) => ({ id, displayName, since: "2026-01-01T00:00:00Z", iShare: null, theirChart: { displayName, sunSign, moonSign }, theirChartStatus: "shared", myPreview: null });
       const rows = (owner ? [row("qa-circle-first", "Owner-only Cedar", "Virgo", "Virgo"), row("qa-circle-second", "Owner-only Maple", "Gemini", "Leo")] : freeAccount ? [row("qa-circle-free", "Free-only Ash", "Leo", "Taurus")] : []).filter(row => !revoked || row.id !== "qa-circle-first");
       let status = 200, body;
       const path = requestUrl.pathname;
       if (!owner && !freeAccount) { status = 401; body = { code: "sign_in_required" }; }
-      else if (path === "/api/soul-circle/friends") body = rows;
+      else if (path === "/api/soul-circle/friends") body = reducedRoster
+        ? rows.map(friend => friend.id === "qa-circle-first"
+          ? { ...friend, theirChart: { displayName: friend.displayName, sunSign: friend.theirChart?.sunSign } }
+          : friend)
+        : rows;
       else if (path === "/api/soul-circle/invites") body = [];
       else if (path === "/api/soul-circle/notifications") body = { unread: 0, items: [] };
       else if (path.startsWith("/api/soul-circle/friends/")) {
@@ -156,7 +166,13 @@ const server = http.createServer(async (request, response) => {
       return;
     }
     response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-    response.end(await readFile(new URL("./fixtures/partial-chart.json", import.meta.url), "utf8"));
+    const fixture = JSON.parse(await readFile(new URL("./fixtures/partial-chart.json", import.meta.url), "utf8"));
+    // Deliberately contradictory legacy record in this isolated test context.
+    if (/(?:^|;\s*)sc-test-contradictory-placement=1(?:;|$)/.test(request.headers.cookie || "")) {
+      fixture.astrologyData.sun.evidenceState = "conditional";
+      fixture.astrologyData.planets.sun.evidenceState = "conditional";
+    }
+    response.end(JSON.stringify(fixture));
     return;
   }
 

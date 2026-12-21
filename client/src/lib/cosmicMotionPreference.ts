@@ -28,3 +28,18 @@ export function writeCosmicMotion(value: CosmicMotion): void {
   applyCosmicMotion(safe);
   window.dispatchEvent(new CustomEvent(COSMIC_MOTION_EVENT, { detail: safe }));
 }
+
+/** Synchronize same-document writes and other tabs without reading storage per frame. */
+export function subscribeCosmicMotion(listener: (value: CosmicMotion) => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const update = () => listener(readCosmicMotion());
+  const storageChanged = (event: StorageEvent) => {
+    if (event.key === COSMIC_MOTION_KEY || event.key === null) update();
+  };
+  window.addEventListener(COSMIC_MOTION_EVENT, update);
+  window.addEventListener("storage", storageChanged);
+  return () => {
+    window.removeEventListener(COSMIC_MOTION_EVENT, update);
+    window.removeEventListener("storage", storageChanged);
+  };
+}

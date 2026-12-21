@@ -107,6 +107,36 @@ test("public projection structurally excludes private profile material", () => {
   }
 });
 
+test("public sharing excludes private generation receipts even with every allowed field selected", () => {
+  // Deliberate private metadata fixture. Public sharing must project fields,
+  // not spread any nested depth/synthesis payload.
+  const receipt = {
+    version: 1, policy: "foundation-local-numerology-v1",
+    salt: "aa".repeat(16), digest: "bb".repeat(32), includeNameNumerology: true,
+  };
+  const contaminated = {
+    ...profile,
+    depthInterpretation: { generationReceipt: receipt, summary: "PRIVATE NARRATIVE FIXTURE" },
+    synthesis: { generationReceipt: receipt },
+    astrologyData: { ...profile.astrologyData, generationReceipt: receipt },
+  };
+  for (const tier of ["free", "plus"] as const) {
+    const result = buildPublicProfileProjection(contaminated, {
+      fields: ["displayName", "sunSign", "moonSign", "risingSign", "lifePath", "archetypeTitle", "comparisonChart"],
+      displayName: "Share Fixture",
+    }, tier);
+    const baseline = buildPublicProfileProjection(profile, {
+      fields: ["displayName", "sunSign", "moonSign", "risingSign", "lifePath", "archetypeTitle", "comparisonChart"],
+      displayName: "Share Fixture",
+    }, tier);
+    assert.deepEqual(result, baseline);
+    const text = JSON.stringify(result);
+    for (const privateValue of ["generationReceipt", "includeNameNumerology", receipt.policy, receipt.salt, receipt.digest, "PRIVATE NARRATIVE FIXTURE"]) {
+      assert.equal(text.includes(privateValue), false);
+    }
+  }
+});
+
 test("unverified astrology never enters a public projection", () => {
   const unsafe = {
     ...profile,
@@ -124,34 +154,45 @@ test("unverified astrology never enters a public projection", () => {
   );
 });
 
-test("comparison chart shares only verified sign-and-house rows selected by the owner", () => {
-  const comparisonProfile = {
+function comparisonProfileFixture() {
+  const zodiac=["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
+  return {
     ...profile,
     astrologyData: {
       ...profile.astrologyData,
+      houseSystem: "equal",
+      rising: { ...verified("Scorpio"), longitude: 222 },
+      houses: Array.from({length:12},(_,index)=>({
+        house:index+1, sign:zodiac[(index+7)%12], longitude:(222+index*30)%360, degree:12,
+        verificationStatus:"verified", policyId:"ASTRO-EQUAL-HOUSE-v1", evidenceArtifactId:"comparison-geometry-test",
+      })),
       planets: {
-        sun: verified("Virgo"),
-        moon: verified("Virgo"),
-        mars: verified("Scorpio"),
+        sun: {...verified("Virgo"),longitude:155},
+        moon: {...verified("Virgo"),longitude:155},
+        mars: {...verified("Scorpio"),longitude:228},
         venus: { sign: "Libra", verificationStatus: "calculated" },
       },
       planetaryHouses: { sun: 10, moon: 10, mars: 1, venus: 11 },
       northNode: {
-        sign: "Taurus", house: 7, verificationStatus: "verified", mode: "mean",
+        sign: "Taurus", longitude:48, house: 7, verificationStatus: "verified", mode: "mean",
         policyId: "ASTRO-MEAN-NODE-v1", evidenceArtifactId: "node-receipt",
       },
       southNode: {
-        sign: "Scorpio", house: 1, verificationStatus: "verified", mode: "mean",
+        sign: "Scorpio", longitude:228, house: 1, verificationStatus: "verified", mode: "mean",
         policyId: "ASTRO-MEAN-NODE-v1", evidenceArtifactId: "node-receipt",
       },
       chiron: {
-        sign: "Cancer", house: 4, verificationStatus: "verified",
+        sign: "Cancer", longitude:105, house: 9, verificationStatus: "verified",
         policyId: "ASTRO-CHIRON-v1", evidenceArtifactId: "chiron-receipt",
         qualificationMethod: "live-jpl-qualified-against-swiss",
       },
     },
   } satisfies Profile;
 
+}
+
+test("comparison chart shares only verified sign-and-house rows selected by the owner", () => {
+  const comparisonProfile=comparisonProfileFixture();
   const projection = buildPublicProfileProjection(comparisonProfile, { fields: ["comparisonChart"] });
   assert.deepEqual(projection.fields.comparisonChart, [
     { key: "sun", sign: "Virgo", house: 10 },
@@ -159,11 +200,31 @@ test("comparison chart shares only verified sign-and-house rows selected by the 
     { key: "mars", sign: "Scorpio", house: 1 },
     { key: "northNode", sign: "Taurus", house: 7 },
     { key: "southNode", sign: "Scorpio", house: 1 },
-    { key: "chiron", sign: "Cancer", house: 4 },
+    { key: "chiron", sign: "Cancer", house: 9 },
   ]);
   const serialized = JSON.stringify(projection);
   assert.doesNotMatch(serialized, /birthDate|birthTime|longitude|degree|evidenceArtifactId|rawEvidence/);
   assert.doesNotMatch(serialized, /venus/i);
+});
+
+test("public comparison rejects contradictory geometry without widening the disclosed fields",()=>{
+  const selection={fields:["comparisonChart"] as const};
+  const corrupted=comparisonProfileFixture();
+  corrupted.astrologyData.planetaryHouses.sun=9;
+  corrupted.astrologyData.chiron.house=8;
+  const rows=buildPublicProfileProjection(corrupted,{fields:[...selection.fields]}).fields.comparisonChart;
+  assert.ok(rows);
+  assert.equal(rows.some(row=>row.key==="sun"||row.key==="chiron"),false);
+  assert.equal(rows.some(row=>row.key==="moon"&&row.house===10),true);
+  const noCusps=comparisonProfileFixture();
+  noCusps.astrologyData.houses.pop();
+  assert.deepEqual(buildPublicProfileProjection(noCusps,{fields:["comparisonChart"]}).fields,{});
+  const aliases=comparisonProfileFixture();
+  aliases.astrologyData.sun=verified("Leo");
+  const result=buildPublicProfileProjection(aliases,{fields:["sunSign","comparisonChart"]});
+  assert.equal(result.fields.sunSign,undefined);
+  assert.equal(result.fields.comparisonChart?.some(row=>row.key==="sun"),false);
+  assert.doesNotMatch(JSON.stringify(result),/longitude|degree|evidenceArtifactId|birthEvidenceInput/);
 });
 
 
@@ -219,4 +280,15 @@ test("public and Circle Life Path recomputes current birth date, never trusts st
 test("public sign rejects invalid vocabulary even when a stored placement claims verification",()=>{
   const invalid={...profile,astrologyData:{...profile.astrologyData,sun:verified("NotASign")}};
   assert.equal(buildPublicProfileProjection(invalid,{fields:["sunSign"]}).fields.sunSign,undefined);
+});
+
+test("consented sharing refuses conditional or range-stable legacy verified aliases", () => {
+  const rangeEvidence = { resolutionMinutes: 1, rangeStartLocal: "1990-09-17T00:00", rangeEndLocal: "1990-09-17T23:59", timezone: "America/New_York", testedValues: 1440 };
+  const snapshot = { ...profile, astrologyData: { ...profile.astrologyData,
+    sun: { ...verified("Virgo"), evidenceState: "conditional" },
+    moon: { ...verified("Virgo"), evidenceState: "stable_across_range", rangeEvidence },
+    rising: { ...verified("Scorpio"), evidenceState: "unavailable" },
+  } };
+  const projection = buildPublicProfileProjection(snapshot, { fields: ["sunSign", "moonSign", "risingSign", "lifePath"] }, "plus");
+  assert.deepEqual(projection.fields, { lifePath: 9 });
 });

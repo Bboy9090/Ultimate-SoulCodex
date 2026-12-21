@@ -1,8 +1,10 @@
+import {personalChartCusps,personalPlanetHouse,governedSupportingPointGeometry} from "./personalChartGeometry";
 import { chartPlacementReading, type ChartPlacementReading } from "./chartPlacementReading";
 import { ATLAS_SIGNS, ATLAS_HOUSES, atlasSignMeaning, type AtlasSign } from "./astrologyAtlas";
 import { calcExpression, calcLifePath, calcSoulUrge, hasCompleteMinuteRangeEvidence } from "@soulcodex/core";
 import { hasVerifiedHumanDesignTrust } from "./humanDesignTrust";
-import { getSynthesisPlacement } from "./placementVerification";
+import { getSynthesisPlacement,reconciledPlacementRecord } from "./placementVerification";
+import { inspectLocalNarrativeBinding, type LocalNarrativeBinding } from "./localNarrativeReceipt";
 export type ClarityConfidence =
   | "verified"
   | "deterministic"
@@ -28,7 +30,12 @@ export interface ClaritySignal {
 
 export interface ClarityReadingModel {
   title: string;
+  /** The current admitted core, independent of saved editorial titles. */
+  coreTitle?: string;
   summary: string;
+  /** Evidence lineage of the selected saved narrative; never a personality-verification claim. */
+  summaryProvenance?: { status: "references-linked" | "not-established"; linkedReferences: number; generatedAt?: string; profileUpdateRelation?: "updated-after-generation" | "no-later-update-recorded"; inputBinding?: LocalNarrativeBinding };
+  historicalSummary?: string;
   coreContradiction?: string;
   visiblePattern: string;
   protectiveFunction: string;
@@ -41,7 +48,7 @@ export interface ClarityReadingModel {
   limitations: string[];
   planetaryReadings?: ChartPlacementReading[];
   diamondBrief?: string;
-  diamondConnections?: { kind: "shared theme" | "competing priorities" | "decision reflection"; signalIds: string[]; reflection: string }[];
+  diamondConnections?: { kind: "shared theme" | "competing priorities" | "decision reflection"; signalIds: string[]; reflection: string; action?: string; counterexample?: string }[];
   concentrations?: { label: string; explanation: string }[];
   streetTranslation?: string;
   connectionPrompt?: string;
@@ -238,6 +245,28 @@ function evidenceText(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+/** Offset-aware timestamp only. Date.parse by itself silently normalizes invalid
+ * dates (for example February 30), so validate the civil fields first. */
+function comparableEvidenceInstant(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-](\d{2}):(\d{2}))$/.exec(value);
+  if (!parts) return undefined;
+  const year = Number(parts[1]);
+  const month = Number(parts[2]);
+  const day = Number(parts[3]);
+  const hour = Number(parts[4]);
+  const minute = Number(parts[5]);
+  const second = Number(parts[6]);
+  const offsetHour = parts[7] === undefined ? 0 : Number(parts[7]);
+  const offsetMinute = parts[8] === undefined ? 0 : Number(parts[8]);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const monthDays = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (year < 1 || month < 1 || month > 12 || day < 1 || day > monthDays[month - 1]
+    || hour > 23 || minute > 59 || second > 59 || offsetHour > 23 || offsetMinute > 59) return undefined;
+  const instant = Date.parse(value);
+  return Number.isFinite(instant) ? new Date(instant).toISOString() : undefined;
+}
+
 function evidenceTimestamp(value: unknown): value is string {
   return evidenceText(value) && !Number.isNaN(Date.parse(value));
 }
@@ -256,6 +285,7 @@ function verifiedPlacement(value: unknown): AnyRecord | undefined {
     evidenceText(placement.evidenceArtifactId)
   );
   return placement.verificationStatus === "verified" &&
+    (placement.evidenceState == null || placement.evidenceState === "verified") &&
     typeof placement.sign === "string" &&
     ZODIAC_SIGNS.has(placement.sign) &&
     (directEvidence || governedDerivedEvidence)
@@ -267,21 +297,7 @@ function validHouse(value: unknown): value is number {
   return Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 12;
 }
 
-function verifiedEqualHouses(astrology: AnyRecord): boolean {
-  return astrology.houseSystem === "equal" &&
-    typeof astrology.verification?.policyId === "string" &&
-    astrology.verification.policyId.includes("ASTRO-EQUAL-HOUSE-v1") &&
-    Array.isArray(astrology.houses) &&
-    astrology.houses.length === 12 &&
-    astrology.houses.every((row: AnyRecord, index: number) =>
-      row?.verificationStatus === "verified" &&
-      row?.policyId === "ASTRO-EQUAL-HOUSE-v1" &&
-      row?.house === index + 1 &&
-      ZODIAC_SIGNS.has(row?.sign) &&
-      Number.isFinite(row?.longitude) &&
-      Number.isFinite(row?.degree),
-    );
-}
+
 
 function verifiedHumanDesignCore(value: AnyRecord): boolean {
   return hasVerifiedHumanDesignTrust(value);
@@ -308,35 +324,36 @@ export function buildClarityReadingModel(
   const verified = (profile.verifiedAstrologyData ?? profile.astrologyData ?? {}) as AnyRecord;
   const numerology = (profile.numerologyData ?? {}) as AnyRecord;
   const humanDesign = (profile.humanDesignData ?? {}) as AnyRecord;
-  const personality = (profile.personalityData ?? {}) as AnyRecord;
   const interpretationDepth = access.interpretationDepth !== false;
-  const archetype = interpretationDepth ? (profile.archetypeData ?? {}) as AnyRecord : {};
-  const depth = interpretationDepth ? (profile.depthInterpretation ?? {}) as AnyRecord : {};
+  const savedDepth = interpretationDepth ? (profile.depthInterpretation ?? {}) as AnyRecord : {};
+  const inputBinding = interpretationDepth ? inspectLocalNarrativeBinding(profile, savedDepth) : "unbound";
+  // A changed or unrecognized receipt cannot authorize historical prose as a current result.
+  const historical = inputBinding === "mismatch" || inputBinding === "unsupported";
+  const useSavedDepth = interpretationDepth && !historical;
+  const archetype = useSavedDepth ? (profile.archetypeData ?? {}) as AnyRecord : {};
+  const depth = useSavedDepth ? savedDepth : {};
   const birthDate = typeof profile.birthDate === "string" ? profile.birthDate.slice(0, 10) : null;
   const fullBirthName = access.fullNameNumerology &&
     typeof profile.fullBirthName === "string" &&
     profile.fullBirthName.trim()
     ? profile.fullBirthName.trim()
     : null;
-  let lifePath: number | undefined;
-  let expression: number | undefined;
-  let soulUrge: number | undefined;
-  try {
-    lifePath = birthDate ? validatedCoreNumber(calcLifePath(birthDate)) : undefined;
-    expression = fullBirthName ? validatedCoreNumber(calcExpression(fullBirthName)) : undefined;
-    soulUrge = fullBirthName ? validatedCoreNumber(calcSoulUrge(fullBirthName)) : undefined;
-  } catch {
-    lifePath = undefined;
-    expression = undefined;
-    soulUrge = undefined;
-  }
+  // Each result has its own source boundary. An unsupported name must never
+  // erase a valid birth-date calculation (and vice versa).
+  const supportedNumber = (calculate: () => number): number | undefined => {
+    try { return validatedCoreNumber(calculate()); }
+    catch { return undefined; }
+  };
+  const lifePath = birthDate ? supportedNumber(() => calcLifePath(birthDate)) : undefined;
+  const expression = fullBirthName ? supportedNumber(() => calcExpression(fullBirthName)) : undefined;
+  const soulUrge = fullBirthName ? supportedNumber(() => calcSoulUrge(fullBirthName)) : undefined;
   const expressionTheme = expression ? EXPRESSION_THEMES[expression] : undefined;
   const soulTheme = soulUrge ? SOUL_URGE_THEMES[soulUrge] : undefined;
 
   const freeIdentityParts = [
-    getSynthesisPlacement(verified.planets?.sun ?? verified.sun)?.sign ? `${getSynthesisPlacement(verified.planets?.sun ?? verified.sun)?.sign} Sun` : null,
-    getSynthesisPlacement(verified.planets?.moon ?? verified.moon)?.sign ? `${getSynthesisPlacement(verified.planets?.moon ?? verified.moon)?.sign} Moon` : null,
-    getSynthesisPlacement(verified.rising)?.sign ? `${getSynthesisPlacement(verified.rising)?.sign} Rising` : null,
+    getSynthesisPlacement(reconciledPlacementRecord(verified,"sun"))?.sign ? `${getSynthesisPlacement(reconciledPlacementRecord(verified,"sun"))?.sign} Sun` : null,
+    getSynthesisPlacement(reconciledPlacementRecord(verified,"moon"))?.sign ? `${getSynthesisPlacement(reconciledPlacementRecord(verified,"moon"))?.sign} Moon` : null,
+    getSynthesisPlacement(reconciledPlacementRecord(verified,"rising"))?.sign ? `${getSynthesisPlacement(reconciledPlacementRecord(verified,"rising"))?.sign} Rising` : null,
     lifePath ? `Life Path ${lifePath}` : null,
   ].filter((value): value is string => Boolean(value));
 
@@ -347,7 +364,7 @@ export function buildClarityReadingModel(
     ? `Your Free clarity draws on ${freeIdentityParts.join(", ")}. ${lifePath && EXPRESSION_THEMES[lifePath] ? `In numerology, Life Path ${lifePath} symbolizes ${EXPRESSION_THEMES[lifePath].drive}; this is a reflection theme, not a measured personality trait.` : "These are symbolic reflection anchors, not a fixed personality verdict."}`
     : "Start with the pattern you can actually recognize in your life. Keep what fits; discard what does not.";
 
-  const title = interpretationDepth
+  const title = useSavedDepth
     ? firstSupportedText(
         depth.title,
         depth.claritySummary?.title,
@@ -356,13 +373,51 @@ export function buildClarityReadingModel(
       ) ?? freeTitle
     : freeTitle;
 
-  let summary = interpretationDepth
-    ? firstSupportedText(
-        depth.summary,
-        sectionText(depth.claritySummary),
-        profile.biography,
-        archetype.description,
-      ) ?? freeSummary
+  // An admitted chart must not silently replace the deeper editorial summary
+  // the current entitlement is allowed to show. Free never reads cached Plus prose.
+  const directSavedSummary = interpretationDepth ? firstSupportedText(savedDepth.summary) : undefined;
+  const structuredSavedSummary = interpretationDepth ? sectionText(savedDepth.claritySummary) : undefined;
+  const savedSummary = directSavedSummary ?? structuredSavedSummary;
+  const authoredDepthSummary = historical ? undefined : savedSummary;
+  // Only the structured layer can attest its own evidence IDs. An unrelated
+  // evidence array cannot validate a legacy plain-text summary. A reference
+  // means traceability, not scientific proof of the interpretation.
+  const structuredLayer = !directSavedSummary && structuredSavedSummary && savedDepth.claritySummary && typeof savedDepth.claritySummary === "object"
+    ? savedDepth.claritySummary as AnyRecord : null;
+  const referencedIds = Array.isArray(structuredLayer?.evidenceIds)
+    ? [...new Set(structuredLayer.evidenceIds.filter((id: unknown): id is string => typeof id === "string" && id.trim().length > 0))]
+    : [];
+  const evidenceIdCounts = new Map<string, number>();
+  for (const entry of Array.isArray(savedDepth.evidence) ? savedDepth.evidence : []) {
+    if (!entry || typeof entry.id !== "string" || !entry.id.trim()) continue;
+    evidenceIdCounts.set(entry.id, (evidenceIdCounts.get(entry.id) ?? 0) + 1);
+  }
+  // A duplicated receipt ID is ambiguous; set membership alone must not
+  // promote it to an unambiguous source trail.
+  const provenanceLinked = Boolean(
+    structuredLayer && ["observed", "derived", "inferred"].includes(structuredLayer.claimKind) &&
+    referencedIds.length > 0 && referencedIds.every(id => evidenceIdCounts.get(id) === 1)
+  );
+  const summaryGeneratedAt = savedSummary ? comparableEvidenceInstant(savedDepth.generatedAt) : undefined;
+  const profileUpdatedAt = comparableEvidenceInstant(profile.updatedAt);
+  // An edit after generation warrants review, not a claim the interpretation
+  // is wrong. The absence of a later edit cannot certify source currency.
+  const profileUpdateRelation = summaryGeneratedAt && profileUpdatedAt
+    ? Date.parse(profileUpdatedAt) > Date.parse(summaryGeneratedAt)
+      ? "updated-after-generation" as const
+      : "no-later-update-recorded" as const
+    : undefined;
+  const summaryProvenance: ClarityReadingModel["summaryProvenance"] = savedSummary
+    ? {
+        status: provenanceLinked ? "references-linked" : "not-established",
+        linkedReferences: provenanceLinked ? referencedIds.length : 0,
+        ...(summaryGeneratedAt ? { generatedAt: summaryGeneratedAt } : {}),
+        ...(profileUpdateRelation ? { profileUpdateRelation } : {}),
+        ...(inputBinding !== "unbound" ? { inputBinding } : {}),
+      }
+    : undefined;
+  let summary = useSavedDepth
+    ? authoredDepthSummary ?? firstSupportedText(profile.biography, archetype.description) ?? freeSummary
     : freeSummary;
 
   const depthEvidence = Array.isArray(depth.evidence) ? depth.evidence as AnyRecord[] : [];
@@ -383,11 +438,11 @@ export function buildClarityReadingModel(
     ["observed", "inferred", "derived"].includes(depth.protectiveFunction?.claimKind) &&
     protectiveEvidenceIds.some((id: string) => behavioralEvidenceIds.has(id));
 
+  const admittedCusps = personalChartCusps(verified);
   const planetaryReadings = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto"].flatMap((body) => {
-    const placement = getSynthesisPlacement(verified.planets?.[body] ?? verified[body]);
+    const placement = getSynthesisPlacement(reconciledPlacementRecord(verified,body));
     if (!placement) return [];
-    const house = placement.evidenceState === "verified" && verifiedEqualHouses(verified) && validHouse(verified.planetaryHouses?.[body])
-      ? verified.planetaryHouses[body] : null;
+    const house = personalPlanetHouse(verified,body,admittedCusps);
     const reading = chartPlacementReading(body, placement.sign, house,
       placement.evidenceState === "verified" ? "Verified placement · symbolic interpretation" : "Stable across full birth-time range · symbolic interpretation", interpretationDepth);
     return reading ? [reading] : [];
@@ -396,7 +451,7 @@ export function buildClarityReadingModel(
   const emotionalReading = planetaryReadings.find((row) => row.key === "moon");
   const connectionReading = planetaryReadings.find((row) => row.key === "venus") ?? planetaryReadings.find((row) => row.key === "mercury");
 
-  if (identityReading) {
+  if (identityReading && !authoredDepthSummary) {
     summary = `Your reading follows ${identityReading.title}${emotionalReading && emotionalReading.key !== identityReading.key ? ` alongside ${emotionalReading.title}` : ""}. Each placement below connects its planetary function, zodiac style, and supported life area to a practice you can test. These symbolic themes describe possibilities, not facts about your behavior.`;
   }
 
@@ -426,7 +481,6 @@ export function buildClarityReadingModel(
   const baseRelationship = firstSupportedText(
     sectionText(depth.relationshipImpact),
     sectionText(depth.relationships),
-    sectionText(personality.relationshipStyle),
     sectionText(archetype.relationshipImpact),
   ) ?? connectionReading?.meaning ?? (lifePathTheme ? `In relationships, consider whether the Life Path ${lifePath} theme of ${lifePathTheme.drive} leaves room for each person\u0027s separate needs and limits. Ask rather than assume.` : FALLBACKS.relationshipImpact);
 
@@ -462,7 +516,7 @@ export function buildClarityReadingModel(
 
   const signals: ClaritySignal[] = [];
   const addAstrologySignal = (key: "sun" | "moon" | "rising", label: string) => {
-    const placement = getSynthesisPlacement(verified.planets?.[key] ?? verified[key]);
+    const placement = getSynthesisPlacement(reconciledPlacementRecord(verified,key));
     if (!placement) return;
     addSignal(
       signals,
@@ -481,33 +535,28 @@ export function buildClarityReadingModel(
   addSignal(signals, "life-path", "Life Path", lifePath, "deterministic", "birth-date calculation");
   addSignal(signals, "expression", "Expression", expression, "deterministic", "name calculation");
   addSignal(signals, "soul-urge", "Soul Urge", soulUrge, "deterministic", "name-vowel calculation");
-  const equalHousesVerified = verifiedEqualHouses(verified);
-  const midheaven = verifiedPlacement(verified.midheaven);
-  if (equalHousesVerified && midheaven?.policyId === "ASTRO-EQUAL-HOUSE-v1") {
+  const equalHousesVerified = admittedCusps.length === 12;
+  const midheaven = governedSupportingPointGeometry(verified,"midheaven",admittedCusps);
+  if (midheaven && midheaven.longitude !== null) {
     addSignal(signals, "midheaven", "Midheaven", midheaven.sign, "verified", "verified Equal House geometry");
   }
   if (equalHousesVerified) {
     addSignal(signals, "houses", "House system", "12 verified Equal House cusps", "verified", "ASTRO-EQUAL-HOUSE-v1");
   }
-  const planetaryHouses = (verified.planetaryHouses ?? {}) as AnyRecord;
   for (const body of ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto"]) {
-    const placement = verifiedPlacement(verified.planets?.[body] ?? verified[body]);
-    const house = planetaryHouses[body];
+    const placement = verifiedPlacement(reconciledPlacementRecord(verified,body));
+    const house = personalPlanetHouse(verified,body,admittedCusps);
     if (equalHousesVerified && placement && validHouse(house)) {
       addSignal(signals, `placement-${body}`, body.charAt(0).toUpperCase() + body.slice(1), `${placement.sign} · House ${house}`, "verified", "verified natal placement and house assignment");
     }
   }
-  const northNode = verifiedPlacement(verified.northNode);
-  if (northNode?.mode === "mean" && northNode.policyId === "ASTRO-MEAN-NODE-v1" && validHouse(northNode.house)) {
-    addSignal(signals, "north-node", "Mean North Node", `${verified.northNode.sign}${verified.northNode.house ? ` · House ${verified.northNode.house}` : ""}`, "verified", "verified mean-node contract");
-  }
-  const southNode = verifiedPlacement(verified.southNode);
-  if (southNode?.mode === "mean" && southNode.policyId === "ASTRO-MEAN-NODE-v1" && validHouse(southNode.house)) {
-    addSignal(signals, "south-node", "Mean South Node", `${verified.southNode.sign}${verified.southNode.house ? ` · House ${verified.southNode.house}` : ""}`, "verified", "verified mean-node contract");
-  }
-  const chiron = verifiedPlacement(verified.chiron);
-  if (chiron?.policyId === "ASTRO-CHIRON-v1" && chiron?.qualificationMethod === "live-jpl-qualified-against-swiss" && validHouse(chiron.house)) {
-    addSignal(signals, "chiron", "Chiron", `${verified.chiron.sign}${verified.chiron.house ? ` · House ${verified.chiron.house}` : ""}`, "verified", "live JPL qualified against Swiss Ephemeris");
+  for (const [key,id,label,source] of [
+    ["northNode","north-node","Mean North Node","verified mean-node contract"],
+    ["southNode","south-node","Mean South Node","verified mean-node contract"],
+    ["chiron","chiron","Chiron","live JPL qualified against Swiss Ephemeris"],
+  ] as const) {
+    const point=governedSupportingPointGeometry(verified,key,admittedCusps);
+    if(point && point.house!==null) addSignal(signals,id,label,`${point.sign} · House ${point.house}`,"verified",source);
   }
   if (access.humanDesignCore && verifiedHumanDesignCore(humanDesign)) {
     addSignal(signals, "hd-type", "Human Design type", humanDesign.type, "verified", "HUMAN-DESIGN-CORE-v1");
@@ -533,8 +582,7 @@ export function buildClarityReadingModel(
     addStableHd("authority", "hd-authority", "Authority");
     addStableHd("profile", "hd-profile", "Profile");
   }
-  addSignal(signals, "enneagram", "Enneagram", personality.enneagram?.type, "supported", "user assessment");
-  addSignal(signals, "mbti", "MBTI", personality.mbti?.type, "supported", "user assessment");
+  // Assessment-only fields are not inputs to the birth-derived reading.
 
   const limitations = [
     "Symbolic overlap is supporting context, not independent proof.",
@@ -600,29 +648,47 @@ export function buildClarityReadingModel(
   const profilePrompt = lines.length === 2 ? `${profilePrompts[lines[0]]} alongside ${profilePrompts[lines[1]]}` : undefined;
   // Explicit editorial bridges between distinct admitted systems. Agreement here
   // describes the meanings assigned by traditions, never independent validation.
-  const bridgeRules: { signs: AtlasSign[]; numbers: number[]; reflection: string; action: string }[] = [
+  const bridgeRules: { signs: AtlasSign[]; numbers: number[]; reflection: string; action: string; kind?: "competing priorities" }[] = [
     { signs: ["Virgo", "Capricorn"], numbers: [4, 22], reflection: "Making a useful result dependable can be a strength. The tradeoff is maintaining a system after its purpose has changed.", action: "Choose one deliverable, define a useful stopping point, and review whether further refinement changes the outcome." },
     { signs: ["Virgo", "Cancer", "Pisces"], numbers: [6, 9, 33], reflection: "Your potential gift is making help useful rather than limitless. Notice when someone else's unfinished needs start determining your workload.", action: "Choose one act of help, ask whether it is wanted, agree on its limit, and stop when that agreement is fulfilled." },
     { signs: ["Aries", "Leo"], numbers: [1, 8], reflection: "Initiative and personal agency meet in taking responsibility for a visible result. The tradeoff is letting recognition or control replace the purpose of the work.", action: "Choose one decision you own, ask who else is affected, and measure the result rather than the recognition." },
     { signs: ["Gemini", "Sagittarius", "Aquarius"], numbers: [3, 5], reflection: "Exploration and expressive freedom meet in discovering alternatives worth communicating. The tradeoff is opening more possibilities than you can test or finish.", action: "Select one promising idea, test it on a small scale, and decide what to finish before opening another." },
-    { signs: ["Taurus", "Capricorn"], numbers: [5], reflection: "Stability and freedom suggest competing priorities: keeping what works while leaving room to change. Neither theme establishes which one you actually prefer.", action: "Protect one existing commitment and make one reversible change within it; review what the experiment improves." },
-    { signs: ["Libra", "Cancer"], numbers: [1], reflection: "Connection and self-direction suggest a practical tension between making your own choice and accounting for someone else's needs.", action: "State your own preference and ask for the other person's preference before negotiating a clear agreement." },
+    { kind: "competing priorities", signs: ["Taurus", "Capricorn"], numbers: [5], reflection: "Stability and freedom suggest competing priorities: keeping what works while leaving room to change. Neither theme establishes which one you actually prefer.", action: "Protect one existing commitment and make one reversible change within it; review what the experiment improves." },
+    { kind: "competing priorities", signs: ["Libra", "Cancer"], numbers: [1], reflection: "Connection and self-direction suggest a practical tension between making your own choice and accounting for someone else's needs.", action: "State your own preference and ask for the other person's preference before negotiating a clear agreement." },
   ];
   const admittedAstrology = [sunSignal, moonSignal, risingSignal].filter((row): row is ClaritySignal => Boolean(row));
-  const bridge = lifePathTheme && bridgeRules.flatMap(rule => {
+  const bridges = lifePathTheme ? bridgeRules.flatMap(rule => {
     const matched = admittedAstrology.find(row => rule.signs.includes(row.value as AtlasSign));
     return matched && lifePath && rule.numbers.includes(lifePath) ? [{ ...rule, matched }] : [];
-  })[0];
+  }) : [];
+  const bridge = bridges[0];
   if (bridge) {
     briefParts.push(bridge.reflection);
-    diamondConnections.push({
-      kind: bridge.numbers.includes(5) && (bridge.signs.includes("Taurus") || bridge.signs.includes("Capricorn")) || bridge.signs.includes("Libra") ? "competing priorities" : "shared theme",
-      signalIds: [bridge.matched.id, "life-path"],
-      reflection: bridge.reflection,
+    for (const item of bridges) diamondConnections.push({
+      kind: item.kind ?? "shared theme",
+      signalIds: [item.matched.id, "life-path"],
+      reflection: item.reflection,
+      action: item.action,
+      counterexample: item.kind === "competing priorities" ? "If both priorities already work together in a recent decision, do not treat them as a conflict." : "If a recent example does not show this shared theme, keep the underlying calculations and discard the interpretation.",
     });
   } else {
     if (lifePathTheme) briefParts.push(`Consider how to put ${lifePathTheme.drive} to work without ${lifePathTheme.risk}.`);
     if (primaryStyle) briefParts.push(`A possible strength is ${primaryStyle.gift}; the tradeoff is that ${primaryStyle.tension}.`);
+  }
+  // Name-derived bridges are opt-in by the existing access contract and
+  // require both separately calculated number results plus a matching sign.
+  // Do not turn a numerical difference alone into a psychological conflict.
+  const nameBridges: { signs: AtlasSign[]; expressions: number[]; urges: number[]; reflection: string; action: string; counterexample: string }[] = [
+    { signs: ["Aries","Leo"], expressions: [1,8], urges: [2,6], reflection: "Leadership and reciprocity are different jobs: taking responsibility for a decision does not require taking responsibility for everyone else's response.", action: "For one shared decision, name the part you own, invite the other person's preference, and agree on who will do what.", counterexample: "If initiative and mutual care already coexist in the situation, do not manufacture a conflict." },
+    { signs: ["Taurus","Capricorn"], expressions: [3,5], urges: [1,5], reflection: "Dependability, creative movement and autonomy can coexist when a commitment has a clear boundary and room for a reversible experiment.", action: "Keep one promised outcome fixed while testing a different method; review whether it actually helps.", counterexample: "If the existing method is reliable and you do not want a change, there is no need to force novelty." },
+    { signs: ["Virgo","Cancer"], expressions: [6,9,33], urges: [2,6], reflection: "Practical care and reciprocity suggest a useful question: is the help actually requested, and are both people able to state their limits?", action: "Ask what support is wanted, state what you can provide, and let the other person decide whether that meets their need.", counterexample: "A recent example of requested, sustainable help is evidence against assuming that care has become overextension." },
+  ];
+  if(expression&&soulUrge){
+    for(const rule of nameBridges){
+      const matched=admittedAstrology.find(row=>rule.signs.includes(row.value as AtlasSign));
+      if(!matched||!rule.expressions.includes(expression)||!rule.urges.includes(soulUrge))continue;
+      diamondConnections.push({kind:"decision reflection",signalIds:[matched.id,"expression","soul-urge"],reflection:rule.reflection,action:rule.action,counterexample:rule.counterexample});
+    }
   }
   // The authority signal has already passed the existing admission gate.
   // Combine its decision theme with a specific admitted context, not a type guess.
@@ -641,7 +707,7 @@ export function buildClarityReadingModel(
   })[0] : undefined;
   if (decisionBridge) {
     briefParts.push(decisionBridge.reflection);
-    diamondConnections.push({ kind: "decision reflection", signalIds: decisionBridge.signalIds, reflection: decisionBridge.reflection });
+    diamondConnections.push({ kind: "decision reflection", signalIds: decisionBridge.signalIds, reflection: decisionBridge.reflection, action: decisionBridge.action, counterexample: "If this optional timing practice adds delay without improving a low-stakes decision, use your ordinary decision process instead." });
   } else if (authorityPrompt || hdPrompt) {
     briefParts.push(`For decisions, ${authorityPrompt ?? hdPrompt}.`);
   }
@@ -663,7 +729,10 @@ export function buildClarityReadingModel(
   const diamondBrief = briefParts.length ? briefParts.join(" ") + " Treat this as symbolic reflection, not a measured personality verdict or a reason to delay urgent action." : "There is not enough admitted chart or date evidence for a personal symbolic synthesis yet.";
   return {
     title,
+    coreTitle: freeTitle,
     summary,
+    ...(summaryProvenance ? { summaryProvenance } : {}),
+    ...(historical && savedSummary ? { historicalSummary: savedSummary } : {}),
     diamondBrief,
     diamondConnections,
     concentrations,
@@ -672,10 +741,11 @@ export function buildClarityReadingModel(
     coreContradiction: firstSupportedText(
       sectionText(depth.coreContradiction),
       numerologyTension(expression, soulUrge),
+      bridges.find(item => item.kind === "competing priorities")?.reflection,
     ),
     ...progressive,
     protectiveFunctionAvailable: protectiveBehavioralSupport && progressive.protectiveFunction !== FALLBACKS.protectiveFunction,
-    groundedAction: interpretationDepth
+    groundedAction: useSavedDepth
       ? firstSupportedText(
           sectionText(depth.groundedAction),
           sectionText(depth.action),
