@@ -1,10 +1,11 @@
+import { CoreChartResults, CompactPlanetResults } from "@/components/CompactChartResults";
 import HumanDesignCoreReflection from "@/components/HumanDesignCoreReflection";
 import {AstralSeal,SoulSignature} from "@/components/SoulAtlasInstruments";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "wouter";
 import type { OfflineCodexProfile } from "@soulcodex/core";
-import { ArrowLeft, ArrowRight, BookOpen, Check, CloudOff, Compass, Crown, Infinity, Loader2, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Check, CloudOff, Compass, Infinity, Loader2, ShieldCheck } from "lucide-react";
 import DepthSoulGuide from "@/components/DepthSoulGuide";
 import Navigation from "@/components/navigation";
 import { loadActiveProfile, saveActiveProfile } from "@/lib/ActiveProfileRepository";
@@ -213,7 +214,7 @@ export default function OfflineProfilePage() {
             aria-hidden="true"
             style={{ background: "radial-gradient(circle at 92% 5%, rgba(154,116,220,.16), transparent 31%), radial-gradient(circle at 14% 100%, rgba(217,182,111,.06), transparent 25%)" }}
           />
-          <div className="relative grid gap-8 lg:grid-cols-[1fr_290px] lg:items-center">
+          <div className="relative">
             <div>
               <div className="mb-4 flex flex-wrap gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--sc-line)] bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-[var(--sc-stone)]"><CloudOff className="h-3.5 w-3.5" /> stored locally</span>
@@ -224,6 +225,7 @@ export default function OfflineProfilePage() {
               <p className="sc-eyebrow mb-3">Identity · Soul Codex</p>
               <h1 className="sc-display sc-display-gradient text-4xl sm:text-6xl">{profile.name}</h1>
               <p className="mt-3 max-w-2xl text-base leading-7 text-[var(--sc-stone)]">{ultimateCodex.identitySignature}</p>
+              {identityTitle !== ultimateCodex.identitySignature && ultimateCodex.coverage !== "insufficient" && <p className="mt-2 text-sm text-[var(--sc-gold-bright)]">{identityTitle}</p>}
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link href={readingHref} className="sc-button-primary">Open depth reading <ArrowRight className="ml-2 h-4 w-4" /></Link>
                 <Link href="/compatibility" className="sc-button-secondary">Explore compatibility</Link>
@@ -249,8 +251,12 @@ export default function OfflineProfilePage() {
                 <p className="mt-3 max-w-2xl text-xs leading-5 text-[var(--sc-stone)]">Optional. Choosing Verify online sends only the birth date, optional birth time, birthplace timezone, and coordinates needed for exact verification or a full-day unknown-time range analysis. It does not send your name or birthplace label. It does not create a server profile or invoke AI generation. Merely opening this local profile does not upload it. Local unresolved astronomy remains excluded until you explicitly request independent astronomical verification and it succeeds.</p>
               )}
             </div>
-            <div className="relative mx-auto flex aspect-square w-full max-w-[260px] items-center justify-center rounded-full border border-[var(--sc-line-gold)] bg-black/20 shadow-[inset_0_0_60px_rgba(123,97,255,.08)]"><div className="absolute inset-4 rounded-full border border-dashed border-[rgba(154,116,220,.25)]" /><Crown className="h-12 w-12 text-[var(--sc-gold-bright)]" /><div className="absolute bottom-8 text-center"><p className="sc-eyebrow justify-center">governed identity</p><p className="mt-1 max-w-[210px] text-sm font-semibold text-[var(--sc-ivory)]">{identityTitle}</p></div></div>
           </div>
+        </section>
+
+        <section className="mb-6 grid gap-3" aria-label="Your essential chart">
+          <CoreChartResults model={currentReading} prefix="identity" />
+          <CompactPlanetResults model={currentReading} prefix="identity" />
         </section>
 
         {canSeeInterpretationDepth || canSeeFullNumerology ? (
@@ -377,8 +383,7 @@ export default function OfflineProfilePage() {
           </section>
         )}
 
-        <section className="mb-6 grid gap-4 lg:grid-cols-3">
-          <div className="sc-panel p-5"><div className="mb-5 flex items-center justify-between"><div className="flex items-center gap-3"><div className="sc-icon-well"><Sparkles className="h-5 w-5" /></div><div><p className="font-semibold text-[var(--sc-ivory)]">Astrology core</p><p className="text-xs text-[var(--sc-stone)]">verified where available</p></div></div></div><div className="space-y-3">{[["Sun", synthesisSun || "Unresolved", Boolean(verifiedSun)], ["Moon", synthesisMoon || "Unresolved", Boolean(verifiedMoon)], ["Rising", synthesisRising || "Unresolved", Boolean(verifiedRising)]].map(([label, value, verified]) => <div key={String(label)} className="flex items-center justify-between border-b border-[var(--sc-line)] pb-3 last:border-0 last:pb-0"><span className="text-sm text-[var(--sc-stone)]">{String(label)}</span><span className="flex items-center gap-2 text-sm font-semibold text-[var(--sc-ivory)]">{String(value)} {verified && <Check className="h-3.5 w-3.5 text-[var(--sc-teal)]" />}</span></div>)}</div></div>
+        <section className="mb-6 grid gap-4 lg:grid-cols-2">
           <div className="sc-panel p-5"><div className="mb-5 flex items-center gap-3"><div className="sc-icon-well"><Infinity className="h-5 w-5" /></div><div><p className="font-semibold text-[var(--sc-ivory)]">Core numbers</p><p className="text-xs text-[var(--sc-stone)]">numerology layer</p></div></div><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{[["Life Path", numerology.lifePath], ["Birthday", numerology.birthday], ["Expression", canSeeFullNumerology ? numerology.expression : "Soul Codex+"], ["Soul Urge", canSeeFullNumerology ? numerology.soulUrge : "Soul Codex+"], ["Personality", canSeeFullNumerology ? numerology.personality : "Soul Codex+"], ["Maturity", canSeeFullNumerology ? numerology.maturity : "Soul Codex+"], ["Personal Year", numerology.personalYear]].map(([label, value]) => <div key={String(label)} className="rounded-xl border border-[var(--sc-line)] bg-white/[0.025] p-3"><p className="text-[11px] uppercase tracking-[.12em] text-[var(--sc-stone)]">{String(label)}</p><p className="mt-1 font-serif text-2xl font-medium text-[var(--sc-gold-bright)]">{value === undefined || value === null ? "Unresolved" : String(value)}</p>{label === "Personal Year" && <p className="mt-1 text-[10px] leading-4 text-[var(--sc-stone)]">current cycle · not part of stable Codex ID</p>}</div>)}</div></div>
           <div className="sc-panel p-5" data-testid="daily-guidance-card">
             <div className="mb-4 flex items-center gap-3">

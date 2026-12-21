@@ -1,0 +1,7 @@
+# Omniverse: content-first cinematic environment
+
+The original decorative `client/src/assets/omniverse-vista.webp` is generated artwork created for this visual pass, not astronomy or the user's chart. Its source is 1672 × 941 pixels; the production WebP is 97,108 bytes. No artificial upscaling or claim of native 8K image detail. The UI and existing vector instruments are resolution-independent; actual 8K rendering quality and physical-device performance are not established by browser viewport tests.
+
+The canonical global atmosphere bundles the art locally, uses compositor transforms on fine-pointer Full mode, a brief route arrival in Ambient/Full, and no sensor permissions. Still, reduced motion, high contrast, hidden tabs and data-saver constraints preserve accessibility and reading interaction; switching mode or hiding the page resets pointer offsets. Asset delivery stays within the app and its existing offline cache.
+
+Identity and Diamond share a compact Sun/Moon/Rising presentation from existing admitted signals. Optional planet/house rows reuse only the current reading's geometry-qualified placements. Range-stable rows do not claim exact houses. System highlights use the existing complete, distinct source receipt selector; symbolic reinforcement or tension is not scientific proof. Soul Circle shows signs behind each consent-filtered comparison and opens the illustrated relationship lens on demand. No new calculation authority, changes to tier/consent, or compatibility score UI.

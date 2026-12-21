@@ -357,7 +357,12 @@ test("Soul Circle hides previous friend and account results, including revocatio
   await expect(story).toContainText("Where you may clash");
   await expect(story).toContainText("Try this together");
   const cedarStory = await story.innerText();
+  await expect(story.getByTestId("circle-strength-basis")).toContainText("You: Virgo · Them: Virgo");
+  await expect(story.getByTestId("circle-friction-basis")).toContainText("Them: Virgo");
   const lens = page.getByTestId("circle-relationship-lens");
+  const interactive = page.getByTestId("circle-interactive-comparison");
+  await expect(lens).toBeHidden();
+  await interactive.getByText("Explore your interactive comparison",{exact:true}).click();
   await expect(lens).toBeVisible();
   await expect(lens.getByRole("button",{name:"Emotional rhythm"})).toHaveAttribute("aria-pressed","true");
   // The active friend comparison must expose the selected theme and both perspectives to assistive technology.
@@ -372,12 +377,15 @@ test("Soul Circle hides previous friend and account results, including revocatio
   });
   await expect(lens).toHaveCount(0);
   await expect(page.getByTestId("circle-theirs")).toHaveCount(0);
+  await expect(story).toHaveCount(0);
+  await expect(page.getByTestId("circle-strength-basis")).toHaveCount(0);
   await expect(page.getByTestId("circle-friend-name")).toHaveText("Shared view expired");
   await page.evaluate(() => {
     delete document.visibilityState;
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await expect(page.getByTestId("circle-friend-name")).toHaveText("Owner-only Cedar");
+  await interactive.getByText("Explore your interactive comparison",{exact:true}).click();
   await expect(lens).toBeVisible();
   const daily = page.getByTestId("circle-daily-reflection");
   await expect(daily).toBeVisible();
@@ -395,11 +403,13 @@ test("Soul Circle hides previous friend and account results, including revocatio
   await expect(story).toHaveText(cedarStory, { useInnerText: true });
   const switcher = page.getByTestId("circle-friend-switcher");
   await expect(switcher.getByTestId("circle-switch-friend-qa-circle-first")).toHaveAttribute("aria-current","page");
+  await switcher.locator("summary").click();
   await switcher.getByTestId("circle-switch-friend-qa-circle-second").click();
   await expect(page.getByTestId("circle-friend-name")).not.toHaveText("Owner-only Cedar");
   await expect(page.getByTestId("circle-friend-name")).toHaveText("Owner-only Maple");
   await expect(page.getByTestId("circle-theirs")).toContainText("Gemini");
   await expect(story).toContainText("feel acknowledged");
+  await expect(story.getByTestId("circle-strength-basis")).toContainText("Them: Leo");
   await expect(daily).toBeVisible();
   expect(await daily.innerText()).not.toBe(cedarDaily);
   await daily.getByText("Why this theme?",{exact:true}).click();
@@ -417,6 +427,7 @@ test("Soul Circle hides previous friend and account results, including revocatio
   await expect(page.getByTestId("circle-friend-missing")).toBeVisible();
   await expect(daily).toHaveCount(0);
   await expect(lens).toHaveCount(0);
+  await expect(page.getByTestId("circle-strength-basis")).toHaveCount(0);
   await expect(page.getByText("Owner-only Cedar", { exact: true })).toHaveCount(0);
   await navigateWithinApp(page, "/settings");
   await page.getByTestId("button-logout").click();
@@ -591,19 +602,24 @@ test("Diamond overview reflects admitted inputs and opens real reading destinati
     return {
       titleSize: parseFloat(getComputedStyle(pageTitle).fontSize),
       coreSize: parseFloat(getComputedStyle(core).fontSize),
-      actionBeforeFacets: Boolean(action.compareDocumentPosition(facets) & Node.DOCUMENT_POSITION_FOLLOWING),
+      facetsBeforeAction: Boolean(facets.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING),
       actionBeforeNav: Boolean(action.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING),
       sealOpacity: parseFloat(getComputedStyle(root.querySelector(".scd-results-seal .scd-crystal-preview")).opacity),
     };
   });
   expect(hierarchy.coreSize).toBeGreaterThan(hierarchy.titleSize);
-  expect(hierarchy.actionBeforeFacets).toBe(true);
+  expect(hierarchy.facetsBeforeAction).toBe(true);
   expect(hierarchy.actionBeforeNav).toBe(true);
   expect(hierarchy.sealOpacity).toBeLessThanOrEqual(0.3);
   await expect(overview.getByTestId("diamond-core-life-path")).toContainText("9");
   await expect(overview.getByTestId("diamond-core-life-path")).toHaveAttribute("data-evidence", "calculated");
   await expect(overview.getByTestId("diamond-core-rising")).toContainText("Not available");
   await expect(overview.getByTestId("diamond-core-rising")).toHaveAttribute("data-evidence", "unresolved");
+  await expect(overview.getByTestId("diamond-core-rising").locator(".scd-core-copy")).toHaveCount(0);
+  await expect(overview.getByTestId("diamond-brief")).toBeHidden();
+  await overview.getByText("Read your combined interpretation", {exact:true}).click();
+  await expect(overview.getByTestId("diamond-brief")).toBeVisible();
+  await overview.getByText("Read your combined interpretation", {exact:true}).click();
 
   const inspector = page.getByTestId("reading-systems-inspector");
   await expect(inspector.getByTestId("system-result-life-path")).toBeHidden();
@@ -647,6 +663,16 @@ test("Diamond overview reflects admitted inputs and opens real reading destinati
   await page.goto(reading, { waitUntil: "domcontentloaded" });
   await expect(overview.getByTestId("diamond-core-sun")).toContainText("Virgo");
   await expect(overview.getByTestId("diamond-core-sun")).toHaveAttribute("data-evidence", "verified-source");
+  await expect(overview.getByTestId("diamond-core-sun")).toContainText("Identity & direction");
+  await expect(overview.getByTestId("diamond-core-sun")).toContainText("discernment, practical service");
+  await expect(overview.getByTestId("diamond-core-moon")).toContainText("Emotional needs");
+  const planets = overview.getByTestId("diamond-planet-brief");
+  await expect(planets.getByTestId("diamond-planet-sun")).toBeHidden();
+  await planets.locator("summary").click();
+  await expect(planets.getByTestId("diamond-planet-sun")).toContainText("Sun · Virgo");
+  await expect(planets.getByTestId("diamond-planet-sun")).toContainText("House ");
+  await planets.locator("summary").click();
+  await expect(overview.getByTestId("diamond-theme-support")).toContainText("Life Path: 9");
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const width of [320, 390, 768, 1365]) {
     await page.setViewportSize({ width, height: 844 });

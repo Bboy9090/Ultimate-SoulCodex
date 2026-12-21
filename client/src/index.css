@@ -778,3 +778,26 @@ html[data-cosmic-motion="still"] .sc-cosmic-root :is(.sc-card-link, .feature-car
 @media(prefers-reduced-motion:reduce){.sc-cosmic-horizon{animation:none!important}.sco-realm-portal{transition:none!important}}
 html[data-cosmic-motion="still"] .sc-cosmic-horizon{animation:none!important}
 html[data-cosmic-motion="still"] .sco-realm-portal{transition:none!important}
+
+/* Original Omniverse art, locally bundled. Atmospheric depth is never a chart. */
+.sc-cosmic-vista {
+  position: absolute; inset: -4%; pointer-events: none;
+  background: linear-gradient(90deg, #03061155 0%, #05071327 52%, #05040e22 100%),
+    url('./assets/omniverse-vista.webp') center / cover no-repeat;
+  opacity: .83;
+  transform: translate3d(var(--cosmic-vista-x, 0px),var(--cosmic-vista-y, 0px),0);
+}
+.sc-cosmic-root .sc-app-shell { background: linear-gradient(180deg, #05061127, #07060ddb); }
+.sc-cosmic-atmosphere[data-realm] .sc-cosmic-nebula--far { opacity: .24; }
+.sc-cosmic-atmosphere[data-realm] .sc-cosmic-nebula--near { opacity: .16; }
+html:not([data-cosmic-motion="full"]) :is(.sc-cosmic-vista,.sc-cosmic-nebula,.sc-cosmic-stars) { transform: none !important; }
+@media (max-width: 767px) {
+  .sc-cosmic-vista { background-position: 69% center; opacity: .70; }
+  .sc-cosmic-root .sc-app-shell { background: linear-gradient(180deg, #05061160, #07060dec); }
+}
+@media (prefers-contrast: more) { .sc-cosmic-vista { opacity: .12; } }
+@media (prefers-reduced-motion: reduce), (hover: none), (pointer: coarse) { .sc-cosmic-vista { transform: none !important; } }
+@media (prefers-reduced-motion: no-preference) and (prefers-contrast: no-preference) {
+  html:not([data-cosmic-motion="still"]) .sc-cosmic-vista { animation: sc-vista-arrival .85s ease-out; }
+  @keyframes sc-vista-arrival { from { opacity: .25; } }
+}

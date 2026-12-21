@@ -1,9 +1,10 @@
+import { CoreChartResults, CompactPlanetResults } from "@/components/CompactChartResults";
 import {AstralSeal,SoulSignature} from "@/components/SoulAtlasInstruments";
 import {buildClarityReadingModel} from "@/lib/clarityReadingModel";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Crown, Share2, Shield, Sparkles } from "lucide-react";
+import { ArrowLeft, Crown, Share2, Shield } from "lucide-react";
 import Navigation from "@/components/navigation";
 import AureonAvatar, { type AureonState } from "@/components/AureonAvatar";
 import { SoulInteractive, SoulReveal, SoulStagger, SoulStaggerItem } from "@/components/SoulMotion";
@@ -146,7 +147,8 @@ export default function ProfilePage() {
   const canSeeHumanDesignCore = tierAllowsCapability(tier, "human_design_core");
   const canSeeHumanDesignDepth = tierAllowsCapability(tier, "human_design_depth");
   const canUsePremiumExports = tierAllowsCapability(tier, "premium_exports");
-  const signatureSignals=buildClarityReadingModel(profile,{fullNameNumerology:false,humanDesignCore:false,interpretationDepth:false}).signals;
+  const signatureModel=buildClarityReadingModel(profile,{fullNameNumerology:false,humanDesignCore:false,interpretationDepth:false});
+  const signatureSignals=signatureModel.signals;
   const aureonIdentityState: AureonState = activeIdentityLayer === "human-design" && !humanDesignVerified
     ? "warning"
     : activeIdentityLayer
@@ -172,14 +174,7 @@ export default function ProfilePage() {
             <div>
             <div className="sc-eyebrow mb-4"><Crown className="h-3.5 w-3.5" />Unified Soul Codex</div>
             <h1 className="sc-display sc-display-gradient">{profile.name}</h1>
-            <p className="mt-4 max-w-3xl text-base leading-8 text-[var(--sc-stone)] sm:text-lg">This page now explains the profile as one connected human story. Labels remain visible, but none of them are allowed to stand alone and pretend they explained you.</p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              {sun && <span className="rounded-full border border-[var(--sc-line-gold)] bg-[rgba(217,182,111,.07)] px-3 py-1.5 text-[11px] font-medium text-[#ead9b9]">{sun} Sun</span>}
-              {moon && <span className="rounded-full border border-[var(--sc-line-gold)] bg-[rgba(217,182,111,.07)] px-3 py-1.5 text-[11px] font-medium text-[#ead9b9]">{moon} Moon</span>}
-              {rising && <span className="rounded-full border border-[var(--sc-line-gold)] bg-[rgba(217,182,111,.07)] px-3 py-1.5 text-[11px] font-medium text-[#ead9b9]">{rising} Rising</span>}
-              {numerology.lifePath && <span className="rounded-full border border-[var(--sc-line-gold)] bg-[rgba(217,182,111,.07)] px-3 py-1.5 text-[11px] font-medium text-[#ead9b9]">Life Path {numerology.lifePath}</span>}
-              {archetype.title && <span className="rounded-full border border-[var(--sc-line-gold)] bg-[rgba(217,182,111,.07)] px-3 py-1.5 text-[11px] font-medium text-[#ead9b9]">{archetype.title}</span>}
-            </div>
+            <p className="mt-2 max-w-3xl text-base text-[var(--sc-stone)]">{signatureModel.coreTitle ?? "Your supported core pattern"}</p>
             </div>
             <div className="justify-self-start sm:justify-self-end">
               <AureonAvatar state={aureonIdentityState} compact />
@@ -194,26 +189,23 @@ export default function ProfilePage() {
           </div>
         </header>
         </SoulReveal>
-        <SoulSignature key={String(profile.id)} signals={signatureSignals}/>
-
-        <SoulReveal className="mb-7" delay={0.04}>
-        <div className="rounded-[1.35rem] border border-white/[0.065] bg-white/[0.018] p-5 sm:p-6">
-          <div className="flex items-start gap-3">
-            <span className="sc-icon-well shrink-0"><Sparkles className="h-[18px] w-[18px]" /></span>
-            <div>
-              <h2 className="font-serif text-xl font-semibold text-[var(--sc-ivory)]">One profile, one explanation standard</h2>
-              <p className="mt-1 leading-7 text-[var(--sc-stone)]">Astrology, numerology, archetype, biography, and guidance are integrated below. Evidence labels stay separate from interpretation, and your feedback corrects the explanation rather than rewriting calculated data.</p>
-            </div>
-          </div>
-        </div>
-        </SoulReveal>
+        <section className="mb-6 grid gap-3" aria-label="Your essential chart">
+          <h2 className="font-serif text-2xl text-[var(--sc-ivory)]">Your Big 3</h2>
+          <CoreChartResults model={signatureModel} prefix="identity" />
+          <CompactPlanetResults model={signatureModel} prefix="identity" />
+        </section>
+        <section className="sc-panel mb-6 p-5" aria-label="Current profile reading">
+          <h2 className="font-serif text-2xl text-[var(--sc-ivory)]">Your Biography</h2>
+          <p className="mt-2 text-base leading-7 text-[var(--sc-ivory-soft)]">{signatureModel.diamondBrief ?? signatureModel.summary}</p>
+          <Link href={`/reading/${id}`} className="sc-button-primary mt-4 inline-flex">Open your reading</Link>
+        </section>
 
         <SoulStagger className="mb-8 grid gap-3 lg:grid-cols-3" aria-label="Core profile">
           <SoulStaggerItem>
             <SoulInteractive>
           <details className="sc-panel p-5" onToggle={(event) => setActiveIdentityLayer(event.currentTarget.open ? "big-three" : null)}>
             <summary className="cursor-pointer list-none">
-              <p className="sc-eyebrow">Your Big 3</p>
+              <p className="sc-eyebrow">Chart explanation</p>
               <h2 className="mt-2 font-serif text-xl font-semibold text-[var(--sc-ivory)]">Identity · emotions · first impression</h2>
               <p className="mt-3 text-sm leading-6 text-[var(--sc-stone)]">
                 {sun ? `${sun} Sun` : "Sun unresolved"} · {moon ? `${moon} Moon` : "Moon unresolved"} · {rising ? `${rising} Rising` : "Rising unresolved"}
@@ -279,6 +271,7 @@ export default function ProfilePage() {
           </SoulStaggerItem>
         </SoulStagger>
 
+        <SoulSignature key={String(profile.id)} signals={signatureSignals}/>
         <BirthMomentPanel profileId={String(id)} />
 
         <SoulReveal>

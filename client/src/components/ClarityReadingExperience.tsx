@@ -225,7 +225,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
         {offline ? "Local profile and evidence" : "Full profile and evidence"}
       </Link>
 
-      <DiamondResultsOverview profileName={profileName} offline={offline} model={model} coreFacets={coreFacets} seal={<SoulSignaturePreview facets={coreFacets}/> }
+      <DiamondResultsOverview profileName={profileName} offline={offline} model={model} seal={<SoulSignaturePreview facets={coreFacets}/> }
         onOpenChapters={() => focusDestination(readingRef.current)}
         onOpenSystems={() => { setSystemsOpen(true); focusDestination(systemsButtonRef.current); }}
         onOpenEvidence={() => {

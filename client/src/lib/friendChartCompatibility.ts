@@ -314,11 +314,13 @@ export function circleRelationshipStory(matches: readonly ChartPlacementMatch[],
   return {
     mode,anchorKey:anchor.key,frictionKey:friction.key,
     connection:shared
-      ? `One possible point of recognition is ${a.context.topic}. You may both value a similar approach: you might ${a.yours}, while they might ${a.theirs}.`
-      : `You may bring different resources to the ${relationship} ${a.context.topic}: your tendency might be to ${a.yours}, while theirs might be to ${a.theirs}. That contrast can create room for learning.`,
+      ? a.yours === a.theirs
+        ? `You may both ${a.yours} ${a.context.topic}.`
+        : `You may recognize a shared approach ${a.context.topic}: you might ${a.yours}; they might ${a.theirs}.`
+      : `Different strengths may complement the ${relationship} ${a.context.topic}: you might ${a.yours}; they might ${a.theirs}.`,
     friction:contrast
-      ? `Differences may matter ${b.context.topic}. If one person's usual response is to ${b.yours} and the other's is to ${b.theirs}, neither has to be wrong for the interaction to need clarification.`
-      : `Familiarity ${b.context.topic} can become assumption. Similar symbolic patterns do not mean either person knows what the other needs.`,
+      ? `Possible friction ${b.context.topic}: you might ${b.yours}; they might ${b.theirs}. Clarify what each needs.`
+      : `Familiarity ${b.context.topic} can turn into assumption. Ask what they need rather than guessing.`,
     action:b.context.question,
     basis:admitted.map(m=>({key:m.key,label:FRIENDSHIP_LABELS[m.key as typeof FRIENDSHIP_KEYS[number]],yours:m.yours.sign,theirs:m.theirs.sign})),
   };

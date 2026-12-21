@@ -15,6 +15,7 @@ on:
       - "client/src/pages/ConnectionsPage.tsx"
       - "client/src/pages/CompatibilityPersonPage.tsx"
       - "client/src/components/CosmicAtmosphere.tsx"
+      - "client/src/assets/omniverse-vista.webp"
       - "client/src/components/CosmicComparisonOrbit.tsx"
       - "client/src/lib/cosmicMotionPreference.ts"
       - "client/src/pages/SettingsPage.tsx"

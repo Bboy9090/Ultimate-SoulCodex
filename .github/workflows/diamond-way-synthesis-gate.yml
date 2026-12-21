@@ -108,6 +108,7 @@ jobs:
             tests/equal-house-evidence.test.ts \
             tests/personal-chart-geometry-parity.test.ts \
             tests/clarity-reading-model-evidence.test.ts \
+            tests/compact-chart-reading.test.ts \
             tests/ultimate-codex-ui-contract.test.ts \
             tests/ultimate-codex-entitlement-surface.test.ts \
             tests/diamond-experience-architecture.test.ts \

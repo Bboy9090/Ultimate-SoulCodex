@@ -233,6 +233,15 @@ test("Navigation and planetary browser acceptance: cosmic motion preference and 
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
     const atmosphere = page.getByTestId("cosmic-atmosphere");
     await expect(atmosphere).toHaveCount(1);
+    const vista = page.getByTestId("cosmic-vista");
+    // Decode the actual production CSS asset, not a screenshot or a placeholder.
+    await expect.poll(() => vista.evaluate(async node => {
+      const css = getComputedStyle(node).backgroundImage;
+      const url = css.match(/url\(["']?([^"')]+)["']?\)/)?.[1];
+      if (!url) return null;
+      const image = new Image(); image.src = url;
+      try { await image.decode(); return [image.naturalWidth, image.naturalHeight]; } catch { return null; }
+    })).toEqual([1672,941]);
     await expect(page.getByRole("radiogroup", { name: "Celestial motion intensity" })).toBeVisible();
     const initialMode = await page.evaluate(() => localStorage.getItem("soulcodex.cosmic-motion.v1"));
     if (initialMode === null) {
@@ -245,6 +254,15 @@ test("Navigation and planetary browser acceptance: cosmic motion preference and 
       await expect.poll(() => page.evaluate(() => localStorage.getItem("soulcodex.cosmic-motion.v1"))).toBe(mode);
       await assertNoOverflow(page, `cosmic motion ${mode} / ${viewport.width}`);
     }
+    if (viewport.width === 1365) {
+      await page.getByTestId("cosmic-motion-full").click();
+      await page.mouse.move(1300, 30);
+      await expect.poll(() => vista.evaluate(node => {const m = new DOMMatrix(getComputedStyle(node).transform); return Math.abs(m.m41)+Math.abs(m.m42);})).toBeGreaterThan(1);
+      await expect(vista).toHaveCSS("pointer-events", "none");
+      await page.getByTestId("cosmic-motion-ambient").click();
+      await expect(vista).toHaveCSS("transform", "none");
+      await expect.poll(() => atmosphere.evaluate(node => node.style.getPropertyValue("--cosmic-vista-x"))).toBe("");
+    }
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("cosmic-motion-ambient")).toHaveAttribute("aria-checked", "true");
     await page.getByTestId("cosmic-motion-still").click();
@@ -254,6 +272,8 @@ test("Navigation and planetary browser acceptance: cosmic motion preference and 
     })).toBe("none");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.getByTestId("cosmic-motion-full").click();
+    await expect(vista).toHaveCSS("transform", "none");
+    await expect(vista).toHaveCSS("animation-name", "none");
     await expect.poll(() => page.evaluate(() => {
       const route = document.querySelector(".sc-cosmic-route");
       return route ? getComputedStyle(route).animationName : "missing";
