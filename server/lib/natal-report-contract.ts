@@ -2,6 +2,8 @@ import type { NatalReportInput } from "../natalReportPdf";
 import { calcLifePath } from "@soulcodex/core";
 import { quarantineStoredProfileEvidence } from "./profile-birth-evidence-integrity";
 import { hasApprovedVerifiedHumanDesignTrust } from "../services/human-design-trust";
+import { admittedChartLongitude } from "../../shared/personalChartGeometry";
+import { reconciledPlacementRecord } from "../../shared/placementVerification";
 
 type PlacementLike = {
   sign?: unknown;
@@ -69,23 +71,12 @@ function placementReason(value: unknown, fallback: string): string {
   return typeof reason === "string" && reason.trim() ? reason.trim() : fallback;
 }
 
-function verifiedPlanet(value: unknown): Record<string, number | string> | undefined {
-  const placement = record(value) as PlacementLike;
-  const sign = verifiedSign(placement);
-  const rawLongitude = placement.internalCandidate?.longitude;
-  const longitude = typeof rawLongitude === "number" && Number.isFinite(rawLongitude)
-    ? ((rawLongitude % 360) + 360) % 360
-    : null;
-
-  // The PDF placement table prints a degree. Do not manufacture 0° when the
-  // verified evidence does not carry a usable longitude.
+function verifiedPlanet(chart: Record<string, any>, key: string): Record<string, number | string> | undefined {
+  const sign = verifiedSign(reconciledPlacementRecord(chart, key));
+  const longitude = admittedChartLongitude(chart, key);
+  // Use the same geometry authority as the current chart and public projection.
   if (!sign || longitude === null) return undefined;
-
-  return {
-    sign,
-    longitude,
-    degree: longitude % 30,
-  };
+  return { sign, longitude, degree: longitude % 30 };
 }
 
 function verifiedHumanDesign(value: unknown): Record<string, string> {
@@ -145,11 +136,16 @@ export function buildNatalReportInput(storedProfile: ProfileLike, options: { pre
   const humanDesignRecord = record(profile.humanDesignData);
   const archetype = record(profile.archetypeData);
 
-  const sunSign = verifiedSign(astrology.sun);
-  const moonSign = verifiedSign(astrology.moon);
-  const risingSign = verifiedSign(astrology.rising);
-  const sunPlanet = verifiedPlanet(astrology.sun);
-  const moonPlanet = verifiedPlanet(astrology.moon);
+  const placements = {
+    sun: reconciledPlacementRecord(astrology, "sun"),
+    moon: reconciledPlacementRecord(astrology, "moon"),
+    rising: reconciledPlacementRecord(astrology, "rising"),
+  };
+  const sunSign = verifiedSign(placements.sun);
+  const moonSign = verifiedSign(placements.moon);
+  const risingSign = verifiedSign(placements.rising);
+  const sunPlanet = verifiedPlanet(astrology, "sun");
+  const moonPlanet = verifiedPlanet(astrology, "moon");
   const lifePath = lifePathNumber(profile.birthDate);
   const humanDesign = verifiedHumanDesign(humanDesignRecord);
 
@@ -189,10 +185,10 @@ export function buildNatalReportInput(storedProfile: ProfileLike, options: { pre
     humanDesign,
     aiText: {
       overview: symbolicSummary,
-      bigThreeSun: describePlacement("Sun", astrology.sun, "Sun language explores conscious identity, vitality, and what a person may deliberately develop"),
-      bigThreeMoon: describePlacement("Moon", astrology.moon, "Moon language explores emotional processing, habit, and felt safety"),
-      bigThreeRising: describePlacement("Ascendant", astrology.rising, "Ascendant language explores first response, presentation, and how a person enters situations"),
-      whatStandsOut: reportHighlights(astrology, lifePath, humanDesignRecord),
+      bigThreeSun: describePlacement("Sun", placements.sun, "Sun language explores conscious identity, vitality, and what a person may deliberately develop"),
+      bigThreeMoon: describePlacement("Moon", placements.moon, "Moon language explores emotional processing, habit, and felt safety"),
+      bigThreeRising: describePlacement("Ascendant", placements.rising, "Ascendant language explores first response, presentation, and how a person enters situations"),
+      whatStandsOut: reportHighlights(placements, lifePath, humanDesignRecord),
       workingInterpretation: `${symbolicSummary} Keep any interpretation that improves recognition or decision-making, and reject wording that does not fit lived experience.`,
       elementEmphasis: "Full element emphasis is withheld in this release because Soul Codex does not yet promote the complete independently verified planetary set required for a defensible chart-wide element balance.",
       houseEmphasis: "House emphasis, Midheaven, nodes, Chiron, and planetary house placements are intentionally not claimed until those calculations have their own approved verification evidence.",

@@ -18,6 +18,7 @@ import { buildClarityReadingModel } from "@/lib/clarityReadingModel";
 import { inspectLocalNarrativeBinding } from "@/lib/localNarrativeReceipt";
 import { humanDesignAvailability } from "@/lib/humanDesignAvailability";
 import { useProductAccess } from "@/hooks/useProductAccess";
+import { useToast } from "@/hooks/use-toast";
 import { tierAllowsCapability } from "@shared/product-access";
 
 const VerifiedNatalChart = lazy(() => import("@/components/VerifiedNatalChart"));
@@ -43,6 +44,7 @@ export default function OfflineProfilePage() {
   const { id } = useParams();
   const { tier } = useProductAccess();
   const queryClient = useQueryClient();
+  const { dismiss } = useToast();
   const [verificationAttempt, setVerificationAttempt] = useState<VerificationAttempt>("idle");
   const [verificationFailure, setVerificationFailure] = useState<{ profileId: string; message: string } | null>(null);
   const { data: profile, isLoading, error } = useQuery<OfflineCodexProfile>({ queryKey: ["offline-profile", id], enabled: !!id, queryFn: async () => { if (!id) throw new Error("Profile id is missing"); const stored = await loadOfflineProfile(id); if (!stored) throw new Error("Offline profile not found on this device"); return stored; } });
@@ -63,6 +65,9 @@ export default function OfflineProfilePage() {
 
   const requestOnlineVerification = async () => {
     if (!reconciledProfile || verificationAttempt === "running") return;
+    // Verification owns the current inline status. Retire the earlier creation
+    // notification rather than letting its unresolved wording linger over the chart.
+    dismiss();
     if (!reconciledProfile.timezone?.trim()) {
       setVerificationAttempt("deferred");
       return;

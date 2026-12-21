@@ -75,3 +75,23 @@ test("generated premium PDF with changed inputs suppresses stale placements, whe
   assert.equal(text.includes(receipt.salt), false);
   assert.equal(text.includes(receipt.digest), false);
 });
+
+test("generated report rejects geometry that disagrees with the saved sign and removes unsupported font glyphs", async () => {
+  const candidate = {
+    ...profile,
+    astrologyData: bindStoredEvidence({
+      sun: { ...profile.astrologyData.sun, internalCandidate: { longitude: 24.25 } },
+    }, input),
+  };
+  const text = await renderedText(candidate, "inconsistent-geometry");
+  assert.match(text, /Planetary geometry unavailable/);
+  assert.doesNotMatch(text, /%È|%\^|24°15'/);
+});
+
+test("generated report uses readable labels rather than malformed astrology or diamond glyphs", async () => {
+  const text = await renderedText(profile, "readable-labels");
+  assert.match(text, /Sun Virgo 24°15'/);
+  assert.match(text, /Sun in Virgo/);
+  assert.match(text, /Sun verified: Virgo/);
+  assert.doesNotMatch(text, /%È|%\^/);
+});

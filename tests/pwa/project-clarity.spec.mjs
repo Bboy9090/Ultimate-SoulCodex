@@ -715,3 +715,64 @@ test("conditional legacy placement cannot appear verified on Identity or Diamond
   await expect(page.getByTestId("diamond-core-sun")).toHaveAttribute("data-evidence", "unresolved");
   await expect(page.getByTestId("diamond-core-moon")).toHaveAttribute("data-evidence", "verified-source");
 });
+
+test.describe("clustered verified planet touch controls", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  test("every clustered marker receives its own touch while retaining its admitted longitude", async ({ page }, testInfo) => {
+    test.skip(process.env.SOUL_CODEX_TEST_PARTIAL_CHART !== "1", "Requires the explicit test-only verification backend fixture.");
+    await createProfile(page, "10:10");
+    const creationToast = page.getByText("Soul Codex created on this device", { exact: true });
+    await expect(creationToast).toBeVisible();
+    const dismiss = page.getByRole("button", { name: "Dismiss notification", exact: true });
+    await expect(dismiss).toBeVisible();
+    const dismissBounds = await dismiss.boundingBox();
+    expect(dismissBounds.width).toBeGreaterThanOrEqual(44);
+    expect(dismissBounds.height).toBeGreaterThanOrEqual(44);
+    await page.getByRole("button", { name: "Verify complete profile systems", exact: true }).click();
+    await expect(creationToast).toBeHidden();
+    const system = page.getByTestId("interactive-planetary-system");
+    const selected = system.getByTestId("planetary-system-selection");
+    const svg = system.getByRole("group", { name: "Interactive zodiac planetary map", exact: true });
+    await expect(system.getByTestId("planetary-marker-legend")).toBeVisible();
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await svg.evaluate(e => e.scrollIntoView({ block: "center", behavior: "instant" }));
+      const hits = await svg.evaluate(e => [...e.querySelectorAll('[data-testid^="verified-planet-hit-target-"]')].map(node => {
+        const rect = node.getBoundingClientRect();
+        const id = node.getAttribute("data-testid");
+        const group = node.closest('[role="button"]');
+        const hit = (x, y) => document.elementFromPoint(x, y)?.closest('[role="button"]') === group;
+        const cx = rect.x + rect.width / 2, cy = rect.y + rect.height / 2;
+        const checks = [[0,0],[.3,0],[-.3,0],[0,.3],[0,-.3]].map(([dx,dy]) => hit(cx+rect.width*dx,cy+rect.height*dy));
+        return { id, width: rect.width, height: rect.height, x:cx, y:cy, checks, longitude: Number(group.getAttribute("data-longitude")), displaced: group.getAttribute("data-marker-displaced") === "true" };
+      }));
+      expect(hits.map(h => h.id).sort()).toEqual(["mercury", "moon", "sun"].map(k => `verified-planet-hit-target-${k}`));
+      expect(hits.some(h => h.displaced)).toBe(true);
+      for (const hit of hits) {
+        expect(hit.width).toBeGreaterThanOrEqual(44);
+        expect(hit.height).toBeGreaterThanOrEqual(44);
+        expect(hit.checks, `${width}px ${hit.id} intercepted`).toEqual([true,true,true,true,true]);
+        const expectedLongitude = {
+          "verified-planet-hit-target-sun": 174.429628413812,
+          "verified-planet-hit-target-moon": 157.07915897482337,
+          "verified-planet-hit-target-mercury": 159.59083599891835,
+        };
+        expect(hit.longitude).toBeCloseTo(expectedLongitude[hit.id], 8);
+        if (hit.displaced) {
+          const anchor = system.getByTestId(hit.id.replace("hit-target", "longitude-anchor"));
+          const angle = hit.longitude * Math.PI / 180;
+          expect(Number(await anchor.getAttribute("cx"))).toBeCloseTo(180 + 132 * Math.sin(angle), 6);
+          expect(Number(await anchor.getAttribute("cy"))).toBeCloseTo(180 - 132 * Math.cos(angle), 6);
+        }
+        await page.touchscreen.tap(hit.x, hit.y);
+        const key = hit.id.split("-").at(-1);
+        const label = key[0].toUpperCase() + key.slice(1);
+        await expect(selected.getByRole("heading", { name: `${label} in Virgo`, exact: true })).toBeVisible();
+        await expect(system.getByTestId(hit.id).locator("..")).toHaveAttribute("aria-pressed", "true");
+      }
+      const screenshot = testInfo.outputPath(`chart-touch-${width}.png`);
+      await page.screenshot({ path: screenshot });
+      await testInfo.attach(`chart-touch-${width}.png`, { path: screenshot, contentType: "image/png" });
+    }
+  });
+});

@@ -191,8 +191,8 @@ function drawNatalWheel(doc: PDFKit.PDFDocument, theme: Theme, x: number, y: num
   // Planets
   const planets = astrology?.planets ?? {};
   const GLYPHS: Record<string, string> = {
-    sun: "☉", moon: "☽", mercury: "☿", venus: "♀", mars: "♂",
-    jupiter: "♃", saturn: "♄", uranus: "♅", neptune: "♆", pluto: "♇"
+    sun: "Su", moon: "Mo", mercury: "Me", venus: "Ve", mars: "Ma",
+    jupiter: "Ju", saturn: "Sa", uranus: "Ur", neptune: "Ne", pluto: "Pl"
   };
 
   Object.entries(planets).forEach(([name, p]: [string, any]) => {
@@ -209,7 +209,7 @@ function drawNatalWheel(doc: PDFKit.PDFDocument, theme: Theme, x: number, y: num
 
     doc.circle(px, py, 2).fillColor(theme.GOLD).fill();
     doc.font("Times-Bold").fontSize(10).fillColor(theme.IVORY)
-       .text(glyph, px - 5, py - 12, { width: 10, align: "center" });
+       .text(glyph, px - 12, py - 14, { width: 24, align: "center" });
   });
 }
 
@@ -305,8 +305,7 @@ export function buildNatalReportPdf(input: NatalReportInput): Promise<Buffer> {
        .text("S O U L   C O D E X", 0, 60, { width: PAGE_W, align: "center", characterSpacing: 2 });
 
     // Decorative diamonds
-    doc.font("Times-Roman").fontSize(10).fillColor(theme.GOLD_DIM)
-       .text("✦", 0, 76, { width: PAGE_W, align: "center" });
+    doc.save().translate(PAGE_W / 2, 82).rotate(45).rect(-3, -3, 6, 6).fillColor(theme.GOLD_DIM).fill().restore();
 
     // Large center block
     const centerY = 260;
@@ -422,8 +421,8 @@ export function buildNatalReportPdf(input: NatalReportInput): Promise<Buffer> {
     doc.moveDown(0.7);
     const snapData = astro?.planets ?? {};
     const snapshotText = [
-      snapData.sun  ? `☉ ${snapData.sun.sign} ${deg(snapData.sun.degree ?? 0)}`  : null,
-      snapData.moon ? `☽ ${snapData.moon.sign} ${deg(snapData.moon.degree ?? 0)}` : null,
+      snapData.sun  ? `Sun ${snapData.sun.sign} ${Number.isFinite(snapData.sun.degree) ? deg(snapData.sun.degree) : ""}`  : null,
+      snapData.moon ? `Moon ${snapData.moon.sign} ${Number.isFinite(snapData.moon.degree) ? deg(snapData.moon.degree) : ""}` : null,
       rising !== "–" ? `ASC ${rising}` : null,
     ].filter(Boolean).join("    ·    ");
 
@@ -442,9 +441,9 @@ export function buildNatalReportPdf(input: NatalReportInput): Promise<Buffer> {
     ty = tableRow(doc, theme, ["Placement", "Interpretation"], bigCols, MARGIN_L, ty, { header: true });
 
     const btRows = [
-      [`☉ Sun in ${sunSign}`, ai.bigThreeSun],
-      [`☽ Moon in ${moonSign}`, ai.bigThreeMoon],
-      [`↑ ${rising} Rising`, ai.bigThreeRising],
+      [`Sun in ${sunSign}`, ai.bigThreeSun],
+      [`Moon in ${moonSign}`, ai.bigThreeMoon],
+      [`${rising} Rising`, ai.bigThreeRising],
     ];
     btRows.forEach(([label, interp], i) => {
       const MULTI_H = 42;
@@ -473,34 +472,34 @@ export function buildNatalReportPdf(input: NatalReportInput): Promise<Buffer> {
     ty = tableRow(doc, theme, ["Planet", "Sign + Degree", "House", "Notes"], placeCols, MARGIN_L, ty, { header: true });
 
     const PLANETS: [string, string, string][] = [
-      ["☉ Sun",     "sun",     "Core identity and vital force"],
-      ["☽ Moon",    "moon",    "Emotional body and inner world"],
-      ["☿ Mercury", "mercury", "Mind, communication, perception"],
-      ["♀ Venus",   "venus",   "Attraction, values, relationship style"],
-      ["♂ Mars",    "mars",    "Drive, assertion, will"],
-      ["♃ Jupiter", "jupiter", "Expansion, growth, philosophy"],
-      ["♄ Saturn",  "saturn",  "Structure, mastery, karma"],
-      ["♅ Uranus",  "uranus",  "Disruption, liberation, innovation"],
-      ["♆ Neptune", "neptune", "Dreams, dissolving, transcendence"],
-      ["♇ Pluto",   "pluto",   "Transformation, depth, power"],
+      ["Sun",     "sun",     "Core identity and vital force"],
+      ["Moon",    "moon",    "Emotional body and inner world"],
+      ["Mercury", "mercury", "Mind, communication, perception"],
+      ["Venus",   "venus",   "Attraction, values, relationship style"],
+      ["Mars",    "mars",    "Drive, assertion, will"],
+      ["Jupiter", "jupiter", "Expansion, growth, philosophy"],
+      ["Saturn",  "saturn",  "Structure, mastery, karma"],
+      ["Uranus",  "uranus",  "Disruption, liberation, innovation"],
+      ["Neptune", "neptune", "Dreams, dissolving, transcendence"],
+      ["Pluto",   "pluto",   "Transformation, depth, power"],
     ];
 
     PLANETS.forEach(([label, key, note], i) => {
       const p = astro?.planets?.[key];
       if (!p) return;
       const houseStr = p.house ? ordinal(p.house) : "—";
-      ty = tableRow(doc, theme, [label, `${p.sign ?? "—"} ${deg(p.degree ?? 0)}`, houseStr, note], placeCols, MARGIN_L, ty, { shade: i % 2 === 1 });
+      ty = tableRow(doc, theme, [label, `${p.sign ?? "—"} ${Number.isFinite(p.degree) ? deg(p.degree) : ""}`, houseStr, note], placeCols, MARGIN_L, ty, { shade: i % 2 === 1 });
     });
 
     // North Node + Chiron
     const extras: [string, any, string][] = [
-      ["☊ North Node", astro?.planets?.north_node ?? astro?.northNode, "Soul direction"],
-      ["⚷ Chiron",     astro?.planets?.chiron ?? astro?.chiron,        "Core wound + gift"],
+      ["North Node", astro?.planets?.north_node ?? astro?.northNode, "Soul direction"],
+      ["Chiron",     astro?.planets?.chiron ?? astro?.chiron,        "Core wound + gift"],
     ];
     extras.forEach(([label, p, note], ii) => {
       if (!p) return;
       const houseStr = p.house ? ordinal(p.house) : "—";
-      ty = tableRow(doc, theme, [label, `${p.sign ?? "—"} ${deg(p.degree ?? 0)}`, houseStr, note], placeCols, MARGIN_L, ty, { shade: (PLANETS.length + ii) % 2 === 1 });
+      ty = tableRow(doc, theme, [label, `${p.sign ?? "—"} ${Number.isFinite(p.degree) ? deg(p.degree) : ""}`, houseStr, note], placeCols, MARGIN_L, ty, { shade: (PLANETS.length + ii) % 2 === 1 });
     });
 
     // House cusps
@@ -550,9 +549,9 @@ export function buildNatalReportPdf(input: NatalReportInput): Promise<Buffer> {
       ty = tableRow(doc, theme, ["Planet", "Aspect", "Planet", "Orb", "Theme"], aspCols, MARGIN_L, ty, { header: true });
 
       const ASPECT_GLYPHS: Record<string, string> = {
-        conjunction: "☌ conjunction", opposition: "☍ opposition",
-        trine: "△ trine", square: "□ square", sextile: "⚹ sextile",
-        quincunx: "⚻ quincunx", semisquare: "∠ semisquare",
+        conjunction: "conjunction", opposition: "opposition",
+        trine: "trine", square: "square", sextile: "sextile",
+        quincunx: "quincunx", semisquare: "semisquare",
       };
       const ASPECT_THEMES: Record<string, string> = {
         conjunction: "Fusion — amplification of energies",
@@ -576,8 +575,11 @@ export function buildNatalReportPdf(input: NatalReportInput): Promise<Buffer> {
     // Themes
     sectionTitle(doc, theme, "What Stands Out");
     ai.whatStandsOut.forEach((bullet) => {
+      const bulletY = doc.y;
+      doc.save().translate(MARGIN_L + 5, bulletY + 5).rotate(45)
+         .rect(-2, -2, 4, 4).fillColor(theme.GOLD).fill().restore();
       doc.font("Times-Roman").fontSize(9.5).fillColor(theme.IVORY)
-         .text(`◈  ${bullet}`, MARGIN_L + 8, doc.y, { width: CONTENT_W - 8, lineGap: 2.5 });
+         .text(bullet, MARGIN_L + 14, bulletY, { width: CONTENT_W - 14, lineGap: 2.5 });
     });
 
     doc.moveDown(0.6);
@@ -678,8 +680,8 @@ export function buildNatalReportPdf(input: NatalReportInput): Promise<Buffer> {
     doc.moveTo(MARGIN_L + 80, closeY).lineTo(PAGE_W - MARGIN_R - 80, closeY)
        .strokeColor(theme.GOLD).strokeOpacity(0.3).lineWidth(0.5).stroke().strokeOpacity(1);
     doc.moveDown(0.7);
-    doc.font("Times-Bold").fontSize(11).fillColor(theme.GOLD)
-       .text("✦", 0, doc.y, { width: PAGE_W, align: "center" });
+    doc.save().translate(PAGE_W / 2, doc.y + 5).rotate(45).rect(-3, -3, 6, 6).fillColor(theme.GOLD).fill().restore();
+    doc.y += 12;
     doc.moveDown(0.4);
     doc.font("Times-Roman").fontSize(9).fillColor(theme.IVORY_DIM)
        .text("This reading is prepared for your inner journey.", 0, doc.y, { width: PAGE_W, align: "center" });
@@ -701,11 +703,11 @@ export function buildNatalReportPdf(input: NatalReportInput): Promise<Buffer> {
          );
       doc.moveDown(0.8);
 
-      const COMP_ITEMS: Array<{ key: keyof SoulComparables; label: string; glyph: string }> = [
-        { key: "animal",     label: "Spirit Animal",     glyph: "●" },
-        { key: "deity",      label: "Mythic Deity",      glyph: "◆" },
-        { key: "historical", label: "Historical Figure", glyph: "◉" },
-        { key: "icon",       label: "Cultural Icon",     glyph: "✦" },
+      const COMP_ITEMS: Array<{ key: keyof SoulComparables; label: string }> = [
+        { key: "animal",     label: "Spirit Animal" },
+        { key: "deity",      label: "Mythic Deity" },
+        { key: "historical", label: "Historical Figure" },
+        { key: "icon",       label: "Cultural Icon" },
       ];
 
       COMP_ITEMS.forEach((item, i) => {
@@ -721,7 +723,7 @@ export function buildNatalReportPdf(input: NatalReportInput): Promise<Buffer> {
            .strokeColor(theme.GOLD).strokeOpacity(0.5).lineWidth(2.5).stroke().strokeOpacity(1);
 
         doc.font("Times-Bold").fontSize(7.5).fillColor(theme.GOLD)
-           .text(`${item.glyph}  ${item.label.toUpperCase()}`, MARGIN_L + 14, cardY + 10,
+           .text(`${item.label.toUpperCase()}`, MARGIN_L + 14, cardY + 10,
              { width: CONTENT_W - 28, lineBreak: false, characterSpacing: 1 });
 
         doc.font("Times-Bold").fontSize(13).fillColor(theme.IVORY)

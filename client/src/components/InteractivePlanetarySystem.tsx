@@ -2,6 +2,7 @@ import { useProductAccess } from "@/hooks/useProductAccess";
 import { tierAllowsCapability } from "@shared/product-access";
 import PlanetaryDepthPanel from "./PlanetaryDepthPanel";
 import { chartPlacementReading } from "@/lib/chartPlacementReading";
+import { layoutPlanetaryMarkers, planetaryPoint as pointFor } from "@/lib/planetaryMarkerLayout";
 import { useId, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -22,19 +23,11 @@ const GLYPH: Record<string, string> = {
 
 // A 32-unit radius stays above 44 CSS px when the 360-unit SVG
 // scales to about 260 px on a narrow phone. The visible glyph remains small.
-// Overlapping longitude controls remain selectable in the button list.
+// Controls are spaced separately from true longitude anchors.
 const VERIFIED_PLANET_HIT_RADIUS = 32;
 
 const SIGN_GLYPH = ["♈","♉","♊","♋","♌","♍","♎","♏","♐","♑","♒","♓"];
 const SIGN_NAMES = ["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
-
-function pointFor(longitude: number, radius = 132) {
-  const radians = ((longitude - 90) * Math.PI) / 180;
-  return {
-    x: 180 + radius * Math.cos(radians),
-    y: 180 + radius * Math.sin(radians),
-  };
-}
 
 function placementSummary(placement: UltimateCodexPlacement) {
   const degree = placement.degree === null ? "" : ` · ${placement.degree.toFixed(2)}°`;
@@ -62,6 +55,8 @@ export default function InteractivePlanetarySystem({
     () => synthesis.placements.filter((placement) => placement.longitude !== null),
     [synthesis.placements],
   );
+  const markerLayout = useMemo(() => layoutPlanetaryMarkers(drawable), [drawable]);
+  const markers = useMemo(() => new Map(markerLayout.map(marker => [marker.key, marker])), [markerLayout]);
   const signOnly = useMemo(
     () => synthesis.placements.filter((placement) => placement.longitude === null),
     [synthesis.placements],
@@ -90,13 +85,13 @@ export default function InteractivePlanetarySystem({
         </span>
       </div>
 
-      {!prefersReducedMotion && <button type="button" className="sc-button-ghost mt-4 text-sm" aria-pressed={motionPaused} onClick={() => setMotionPaused(!motionPaused)}>{motionPaused ? "Resume cosmic motion" : "Pause cosmic motion"}</button>}
+      {!prefersReducedMotion && <button type="button" className="sc-button-ghost mt-4 min-h-11 text-sm" aria-pressed={motionPaused} onClick={() => setMotionPaused(!motionPaused)}>{motionPaused ? "Resume cosmic motion" : "Pause cosmic motion"}</button>}
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,520px)_1fr] lg:items-center">
         <div className="relative mx-auto aspect-square w-full max-w-[520px]">
           <motion.div aria-hidden="true" className="pointer-events-none absolute inset-[8%] rounded-full bg-[radial-gradient(ellipse_at_30%_35%,rgba(139,92,246,.28),transparent_55%),radial-gradient(ellipse_at_70%_65%,rgba(45,212,191,.16),transparent_55%)] blur-xl"
             animate={reducedMotion ? { opacity: 0.65, scale: 1 } : { opacity: [0.45, 0.85, 0.45], scale: [0.96, 1.06, 0.96] }}
             transition={reducedMotion ? { duration: 0 } : { duration: 12, repeat: Infinity, ease: "easeInOut" }} />
-          <svg viewBox="0 0 360 360" className="h-full w-full overflow-visible" role="img" aria-label="Interactive zodiac planetary map">
+          <svg viewBox="0 0 360 360" className="h-full w-full overflow-visible" role="group" aria-label="Interactive zodiac planetary map">
             <defs>
               <radialGradient id={coreGradientId} cx="50%" cy="50%" r="50%">
                 <stop offset="0%" stopColor="rgba(239,208,141,.30)" />
@@ -135,11 +130,35 @@ export default function InteractivePlanetarySystem({
               <circle cx="180" cy="312" r="2" fill="rgba(154,116,220,.65)" />
             </motion.g>
 
-            {drawable.map((placement, index) => {
-              const p = pointFor(placement.longitude!, 132);
+            <motion.circle
+              pointerEvents="none"
+              aria-hidden="true"
+              cx="180"
+              cy="180"
+              r="28"
+              fill="rgba(217,182,111,.08)"
+              stroke="rgba(217,182,111,.32)"
+              animate={reducedMotion ? { r: 28, opacity: 1 } : { r: [27, 30, 27], opacity: [0.7, 1, 0.7] }}
+              transition={reducedMotion ? { duration: 0 } : { duration: 3.8, repeat: Infinity, ease: "easeInOut" }}
+            />
+            <text x="180" y="181" textAnchor="middle" dominantBaseline="middle" fill="#efd08d" fontSize="18" pointerEvents="none" aria-hidden="true">✦</text>
+
+            {/* These stationary dots and connecting lines preserve the actual
+                admitted longitude even when the tap control needs more room. */}
+            <g aria-hidden="true" pointerEvents="none">
+              {markerLayout.map(({ key, anchor, marker, displaced }) => displaced && (
+                <g key={key}>
+                  <line x1={anchor.x} y1={anchor.y} x2={marker.x} y2={marker.y} stroke="rgba(239,208,141,.65)" strokeWidth="1.2" />
+                </g>
+              ))}
+            </g>
+            {drawable.map((placement) => {
+              const layout = markers.get(placement.key);
+              if (!layout) return null;
+              const p = layout.marker;
               const active = selected?.key === placement.key;
               return (
-                <motion.g
+                <g
                   key={placement.key}
                   role="button"
                   tabIndex={0}
@@ -152,9 +171,10 @@ export default function InteractivePlanetarySystem({
                       setSelectedKey(placement.key);
                     }
                   }}
-                  animate={reducedMotion ? { y: 0 } : { y: [0, index % 2 === 0 ? -2.5 : 2.5, 0] }}
-                  transition={reducedMotion ? { duration: 0 } : { duration: 2.6 + index * 0.13, repeat: Infinity, ease: "easeInOut" }}
                   className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                  style={{ scrollMarginBlock: "100px" }}
+                  data-longitude={placement.longitude!}
+                  data-marker-displaced={layout.displaced}
                 >
                   <circle
                     cx={p.x}
@@ -184,24 +204,43 @@ export default function InteractivePlanetarySystem({
                   >
                     {GLYPH[placement.key] ?? placement.label.slice(0, 1)}
                   </text>
-                </motion.g>
+                </g>
               );
             })}
 
-            <motion.circle
-              cx="180"
-              cy="180"
-              r="28"
-              fill="rgba(217,182,111,.08)"
-              stroke="rgba(217,182,111,.32)"
-              animate={reducedMotion ? { r: 28, opacity: 1 } : { r: [27, 30, 27], opacity: [0.7, 1, 0.7] }}
-              transition={reducedMotion ? { duration: 0 } : { duration: 3.8, repeat: Infinity, ease: "easeInOut" }}
-            />
-            <text x="180" y="181" textAnchor="middle" dominantBaseline="middle" fill="#efd08d" fontSize="18" aria-hidden="true">✦</text>
+            <g aria-hidden="true" pointerEvents="none">
+              {markerLayout.map(({ key, anchor, displaced }) => displaced && (
+                <circle key={key} cx={anchor.x} cy={anchor.y} r="2.5" fill="#efd08d" data-testid={`verified-planet-longitude-anchor-${key}`} />
+              ))}
+            </g>
           </svg>
         </div>
 
         <div className="space-y-4">
+          {markerLayout.some((marker) => marker.displaced) && (
+            <p className="text-xs leading-5 text-[var(--sc-stone)]" data-testid="planetary-marker-legend">
+              Nearby planet controls are spaced for touch. Gold dots and connecting lines show their exact longitude; the offset does not change your chart.
+            </p>
+          )}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {synthesis.placements.map((placement) => (
+              <button
+                type="button"
+                key={placement.key}
+                aria-pressed={selected?.key === placement.key}
+                onClick={() => setSelectedKey(placement.key)}
+                className="min-h-11 rounded-xl border border-[var(--sc-line)] bg-white/[0.025] px-3 py-3 text-left transition hover:-translate-y-0.5 hover:border-[var(--sc-gold)] focus-visible:outline focus-visible:outline-2"
+              >
+                <span className="block text-sm font-semibold text-[var(--sc-ivory)]">
+                  {GLYPH[placement.key]} {placement.label}
+                </span>
+                <span className="mt-1 block text-xs text-[var(--sc-stone)]">
+                  {placement.sign} · {placement.evidenceState === "verified" ? "verified" : "stable range"}
+                </span>
+              </button>
+            ))}
+          </div>
+
           {selected ? (
             <motion.article
               key={selected.key}
@@ -234,24 +273,7 @@ export default function InteractivePlanetarySystem({
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {synthesis.placements.map((placement) => (
-              <button
-                type="button"
-                key={placement.key}
-                aria-pressed={selected?.key === placement.key}
-                onClick={() => setSelectedKey(placement.key)}
-                className="rounded-xl border border-[var(--sc-line)] bg-white/[0.025] px-3 py-3 text-left transition hover:-translate-y-0.5 hover:border-[var(--sc-gold)] focus-visible:outline focus-visible:outline-2"
-              >
-                <span className="block text-sm font-semibold text-[var(--sc-ivory)]">
-                  {GLYPH[placement.key]} {placement.label}
-                </span>
-                <span className="mt-1 block text-xs text-[var(--sc-stone)]">
-                  {placement.sign} · {placement.evidenceState === "verified" ? "verified" : "stable range"}
-                </span>
-              </button>
-            ))}
-          </div>
+
 
           {signOnly.length > 0 ? (
             <p className="text-xs leading-5 text-[var(--sc-stone)]">
