@@ -164,3 +164,68 @@ export async function clearOfflineProfiles(): Promise<void> {
     };
   });
 }
+
+/** Replace a profile only if the persisted snapshot the user reviewed still
+ * exists. In particular a late verification response must not overwrite a
+ * newer birth correction. IDB replacement commits in one transaction; unlike
+ * ordinary creation, a failed IDB write must not create a second, divergent
+ * localStorage copy while an older IDB copy remains authoritative. */
+export async function replaceOfflineProfile(
+  expected: OfflineCodexProfile,
+  replacement: OfflineCodexProfile,
+): Promise<void> {
+  if (expected.id !== replacement.id) throw new Error("Profile identity cannot change during replacement.");
+  const matches = (stored: OfflineCodexProfile | null | undefined) =>
+    Boolean(stored && JSON.stringify(stored) === JSON.stringify(expected));
+  const conflict = () => new Error("This saved profile changed or was removed. Reopen it before retrying.");
+  if (!hasIndexedDb()) {
+    if (!matches(loadFallback(expected.id))) throw conflict();
+    saveFallback(replacement);
+    return;
+  }
+
+  const database = await openDatabase();
+  let wrote = false;
+  try {
+    wrote = await new Promise<boolean>((resolve, reject) => {
+      const transaction = database.transaction(PROFILE_STORE, "readwrite");
+      const store = transaction.objectStore(PROFILE_STORE);
+      let outcome = false;
+      let failure: Error | undefined;
+      const request = store.get(expected.id);
+      request.onsuccess = () => {
+        if (request.result === undefined) {
+          // An existing fallback-only profile can migrate into IDB, but not if
+          // that saved copy also changed. A missing record never recreates itself.
+          if (!matches(loadFallback(expected.id))) {
+            failure = conflict();
+            transaction.abort();
+            return;
+          }
+        } else if (!matches(request.result)) {
+          failure = conflict();
+          transaction.abort();
+          return;
+        }
+        try {
+          store.put(replacement);
+          outcome = true;
+        } catch (error) {
+          failure = error instanceof Error ? error : new Error("Unable to write corrected profile.");
+          transaction.abort();
+        }
+      };
+      transaction.oncomplete = () => resolve(outcome);
+      transaction.onabort = () => reject(failure ?? transaction.error ?? new Error("Profile replacement was aborted."));
+      transaction.onerror = () => reject(failure ?? transaction.error ?? new Error("Profile replacement failed."));
+    });
+  } finally {
+    database.close();
+  }
+  if (!wrote) throw conflict();
+  // IDB now holds the committed replacement. Remove a stale fallback if we can;
+  // it must not later resurrect the old chart when IDB becomes unavailable.
+  try { localStorage.removeItem(fallbackKey(expected.id)); } catch (error) {
+    console.warn("[offlineProfileStore] Could not remove fallback after committed replacement", error);
+  }
+}

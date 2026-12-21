@@ -95,6 +95,7 @@ jobs:
             tests/integration-config.test.ts \
             tests/soul-circle-routes.test.ts \
             tests/soul-circle-client.test.ts \
+            tests/soul-circle-wave40-integrity.test.ts \
             tests/soul-circle-aspects.test.ts \
             tests/soul-orbit-navigation.test.ts \
             tests/soul-circle-group-consent.test.ts \
@@ -109,6 +110,10 @@ jobs:
             tests/personal-chart-geometry-parity.test.ts \
             tests/clarity-reading-model-evidence.test.ts \
             tests/compact-chart-reading.test.ts \
+            tests/concise-placement-results.test.ts \
+            tests/planetarium-motion-policy.test.ts \
+            tests/profile-correction.test.ts \
+            tests/codex-tools-production-contract.test.ts \
             tests/planetary-marker-layout.test.ts \
             tests/ultimate-codex-ui-contract.test.ts \
             tests/ultimate-codex-entitlement-surface.test.ts \

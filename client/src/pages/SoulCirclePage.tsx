@@ -12,6 +12,7 @@ import {
   inviteMessage,
   inviteUrl,
   notificationText,
+  pendingCircleInvite,
   soulCircleApi,
   splitUpdates,
   type SoulCircleFriend,
@@ -21,15 +22,8 @@ import {
 
 type CurrentUser = { id: string } | null;
 
-const PENDING_INVITE_KEY = "soulcodex.pendingCircleInvite";
-
 function readPendingInvite(): string | null {
-  try {
-    const value = window.sessionStorage.getItem(PENDING_INVITE_KEY);
-    return value && /^[A-Za-z0-9_-]{32,96}$/.test(value) ? value : null;
-  } catch {
-    return null;
-  }
+  try { return pendingCircleInvite(window.sessionStorage); } catch { return null; }
 }
 
 function friendStatus(friend: SoulCircleFriend): string {
@@ -50,6 +44,7 @@ function SoulCircleAccountView({ user, userLoading }: { user: CurrentUser; userL
   const [updates, setUpdates] = useState<SoulCircleNotifications>({ unread: 0, items: [] });
   const [showAllUpdates, setShowAllUpdates] = useState(false);
   const [error, setError] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
   const [inviterName, setInviterName] = useState("");
   const [createdLink, setCreatedLink] = useState("");
   const [busy, setBusy] = useState(false);
@@ -67,6 +62,11 @@ function SoulCircleAccountView({ user, userLoading }: { user: CurrentUser; userL
   const load = useCallback(async () => {
     if (document.visibilityState !== "visible") { discard(); return; }
     const version = ++requestVersion.current;
+    setFriends(null);
+    setInvites([]);
+    setUpdates({ unread: 0, items: [] });
+    setLoadFailed(false);
+    setError("");
     try {
       const [friendRows, inviteRows, updateRows] = await Promise.all([
         soulCircleApi.listFriends(),
@@ -74,6 +74,9 @@ function SoulCircleAccountView({ user, userLoading }: { user: CurrentUser; userL
         soulCircleApi.listNotifications(),
       ]);
       if (version !== requestVersion.current) return;
+      if (!Array.isArray(friendRows) || !Array.isArray(inviteRows) || !Array.isArray(updateRows?.items) || !Number.isInteger(updateRows.unread)) {
+        throw new Error("Invalid circle response");
+      }
       setFriends(friendRows);
       setInvites(inviteRows);
       setUpdates(updateRows);
@@ -81,11 +84,12 @@ function SoulCircleAccountView({ user, userLoading }: { user: CurrentUser; userL
     } catch (failure) {
       if (version !== requestVersion.current) return;
       setError(failure instanceof SoulCircleError ? failure.message : "Soul Circle could not be loaded.");
-      setFriends([]);
+      setFriends(null);
+      setLoadFailed(true);
       setInvites([]);
       setUpdates({ unread: 0, items: [] });
-      setCreatedLink("");
-      setCopied(false);
+      // A link successfully created immediately before a roster refresh is
+      // still a real created link. Do not lose the only copy on a list error.
     }
   }, [discard]);
 
@@ -115,12 +119,14 @@ function SoulCircleAccountView({ user, userLoading }: { user: CurrentUser; userL
 
   async function shareLink() {
     try { await navigator.share({ title: "Join my Soul Codex circle", text: inviteMessage(createdLink) }); }
-    catch { /* dismissing the share sheet is not an error */ }
+    catch (failure) {
+      if (!(failure instanceof Error && failure.name === "AbortError")) setError("Sharing isn't available here. Copy the invite link instead.");
+    }
   }
 
   async function markRead(ids: string[] | "all") {
     try { await soulCircleApi.markNotificationsRead(ids); await load(); }
-    catch { /* the list refreshes on the next visit; reading is not critical */ }
+    catch { setError("This update could not be marked read. Please try again."); }
   }
 
   async function cancelInvite(id: string) {
@@ -137,13 +143,8 @@ function SoulCircleAccountView({ user, userLoading }: { user: CurrentUser; userL
       <main className="sc-page">
         <header className="sca-stage mb-6 max-w-4xl border border-[var(--sc-line-gold)] p-6 sm:p-9"><AstralSeal kind="connection"/>
           <p className="sc-eyebrow">Soul Circle</p>
-          <h1 className="mt-4 font-serif text-[clamp(2.4rem,7vw,4.5rem)] font-medium leading-[1] tracking-[-.03em] text-[var(--sc-ivory)]">
-            Your people, already on Soul Codex.
-          </h1>
-          <p className="sc-lede mt-5">
-            Invite a friend. When they join and choose to share, their verified signs appear here on their own, so you never type anything about them.
-            Nothing is shared until each of you decides, and you can stop at any time.
-          </p>
+          <h1 className="mt-4 font-serif text-[clamp(2.4rem,7vw,4.5rem)] font-medium leading-[1] tracking-[-.03em] text-[var(--sc-ivory)]">Your circle, by choice.</h1>
+          <p className="sc-lede mt-4">Invite friends, compare what they choose to share, and stop sharing at any time.</p>
         </header>
 
         {error ? <p role="alert" className="mb-4 rounded-xl border border-[rgba(255,120,120,.3)] bg-[rgba(255,120,120,.06)] p-3 text-sm text-[var(--sc-ivory-soft)]">{error}</p> : null}
@@ -202,7 +203,7 @@ function SoulCircleAccountView({ user, userLoading }: { user: CurrentUser; userL
                   })()}
                 </div>
               ) : null}
-              {friends === null ? <p className="text-sm text-[var(--sc-stone)]">Loading…</p> : null}
+              {loadFailed ? <section className="sc-panel p-4" data-testid="circle-load-failed"><h3 className="font-semibold">Couldn’t check your circle</h3><p className="mt-1 text-sm text-[var(--sc-stone)]">Your friendships are not marked missing. Shared results stay hidden until a fresh check succeeds.</p><button type="button" onClick={() => void load()} className="sc-button-secondary mt-3" data-testid="circle-retry">Retry</button></section> : friends === null ? <p role="status" className="text-sm text-[var(--sc-stone)]">Loading…</p> : null}
               {friends?.length === 0 ? (
                 <div className="sc-panel p-5" data-testid="circle-empty">
                   <UsersRound className="h-6 w-6 text-[var(--sc-gold)]" aria-hidden="true" />
@@ -217,7 +218,7 @@ function SoulCircleAccountView({ user, userLoading }: { user: CurrentUser; userL
                     <span className="text-xs text-[var(--sc-stone)]">{friendStatus(friend)}</span>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {chartChips(friend.theirChart).map((chip) => (
+                    {chartChips(friend.theirChartStatus === "shared" ? friend.theirChart : null).map((chip) => (
                       <span key={chip.key} className="sc-trust-chip">{chip.label}: {chip.value}</span>
                     ))}
                   </div>

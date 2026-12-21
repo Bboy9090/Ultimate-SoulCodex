@@ -801,3 +801,6 @@ html:not([data-cosmic-motion="full"]) :is(.sc-cosmic-vista,.sc-cosmic-nebula,.sc
   html:not([data-cosmic-motion="still"]) .sc-cosmic-vista { animation: sc-vista-arrival .85s ease-out; }
   @keyframes sc-vista-arrival { from { opacity: .25; } }
 }
+
+/* A profile edit is the active task; its Save and Cancel must not sit under the reading dock. */
+.profile-clarity-launcher:has([data-profile-correction-open="true"]) > .profile-clarity-dock { display: none; }

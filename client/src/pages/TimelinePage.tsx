@@ -78,20 +78,20 @@ export default function TimelinePage() {
   const { tier } = useProductAccess();
   const canSeeHumanDesignCore = tierAllowsCapability(tier, "human_design_core");
   const canSeeInterpretationDepth = tierAllowsCapability(tier, "interpretation_depth");
-  const [cachedTodayCard, setTodayCard] = useState<TimelineTodayCard | null>(null);
+  const [cachedTodayCard, setTodayCard] = useState<{ card: TimelineTodayCard | null; version: string | undefined } | null>(null);
   const [selectedInfluenceIndex, setSelectedInfluenceIndex] = useState<number | null>(null);
   const todayDate = localTimelineDate(new Date());
-  const todayCard = cachedTodayCard?.profileId === profile?.id && cachedTodayCard?.date === todayDate
-    ? cachedTodayCard : null;
+  const todayCard = cachedTodayCard?.version === profile?.updatedAt && cachedTodayCard?.card?.profileId === profile?.id && cachedTodayCard?.card?.date === todayDate
+    ? cachedTodayCard.card : null;
 
   useEffect(() => {
     try {
       const savedToday = localStorage.getItem("soulTodayCard");
-      setTodayCard(readTimelineTodayCard(savedToday, profile?.id, new Date()));
+      setTodayCard({ card: readTimelineTodayCard(savedToday, profile?.id, new Date()), version: profile?.updatedAt });
     } catch {
       setTodayCard(null);
     }
-  }, [profile?.id, todayDate]);
+  }, [profile?.id, profile?.updatedAt, todayDate]);
 
   const birthData = useMemo(() => {
     const birthDate = profile?.birthDate;

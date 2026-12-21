@@ -11,7 +11,7 @@ import {
 import type { OfflineCodexProfile } from "@soulcodex/core";
 import { generateFoundationOfflineCodexProfile } from "@/lib/foundationOfflineCodex";
 import { apiRequest } from "@/lib/queryClient";
-import { loadOfflineProfile, saveOfflineProfile } from "@/lib/offlineProfileStore";
+import { loadOfflineProfile, replaceOfflineProfile, saveOfflineProfile } from "@/lib/offlineProfileStore";
 import { loadActiveProfile, saveActiveProfile } from "@/lib/ActiveProfileRepository";
 import {
   reconcileActiveProfile,
@@ -70,6 +70,9 @@ async function requestVerificationWhenOnline(
     const latestLocal = await loadOfflineProfile(localProfile.id);
     if (!latestLocal) throw new Error("This local profile was removed during verification.");
     const hydrated = reconcileOfflineProfile(latestLocal, verification, syncedAt, localProfile);
+    // A correction in another tab can supersede this request after it starts.
+    // Compare and replace the reviewed offline snapshot before touching the active mirror.
+    await replaceOfflineProfile(latestLocal, hydrated);
 
     const currentActive = loadActiveProfile().profile;
     if (currentActive?.id === localProfile.id) {
@@ -82,8 +85,6 @@ async function requestVerificationWhenOnline(
         );
       }
     }
-
-    await saveOfflineProfile(hydrated);
 
     if (typeof window !== "undefined") {
       window.dispatchEvent(
@@ -314,15 +315,15 @@ export default function LocalFirstInputForm() {
     <div className="sc-app-shell">
       <Navigation />
       <main className="sc-page pb-20">
-        <section className="mx-auto mb-10 max-w-3xl text-center">
-          <div className="sc-eyebrow mb-4 justify-center">
+        <section className="mx-auto mb-5 max-w-3xl text-center sm:mb-8">
+          <div className="sc-eyebrow mb-2 justify-center">
             <Sparkles className="h-3.5 w-3.5" /> Build your identity map
           </div>
-          <h1 className="sc-display sc-display-gradient text-4xl sm:text-6xl">
-            Start with the facts.<br />Then go deeper.
+          <h1 className="sc-display sc-display-gradient text-3xl sm:text-5xl">
+            Create your Soul Codex
           </h1>
           <p className="sc-lede mx-auto mt-5 max-w-2xl">
-            Three short steps: identity basics, birth details, then an optional verification choice. Your first reading is still created locally on this device.
+            Three short steps: identity basics, birth details, then an optional verification choice. Saved on this device first.
           </p>
         </section>
 
@@ -437,7 +438,7 @@ export default function LocalFirstInputForm() {
                         </button>
                       </div>
                       <FormMessage />
-                      <p role="status" aria-live="polite" data-testid="birthplace-resolution-status" className="text-xs leading-5 text-[var(--sc-ivory-soft)]">{locationStatus}</p>
+                      <p role="status" aria-live="polite" id="birthplace-resolution-status" data-testid="birthplace-resolution-status" className="text-xs leading-5 text-[var(--sc-ivory-soft)]">{locationStatus}</p>
                       {proposedPlace && (
                         <div className="rounded-xl border border-[var(--sc-line-gold)] p-3 space-y-2" data-testid="birthplace-confirmation">
                           <p className="text-sm font-medium text-[var(--sc-ivory)]">{proposedPlace.normalizedPlace}</p>
@@ -452,7 +453,7 @@ export default function LocalFirstInputForm() {
                         </div>
                       )}
                       <FormDescription className="text-xs leading-5 text-[var(--sc-stone)]">
-                        If the exact birthplace is unknown, enter the nearest known city when available. Leave it blank rather than guessing. Tap Use birthplace and Soul Codex will determine the coordinates and timezone needed for the chart. Qualified built-in cities resolve on-device; otherwise only the entered place text is sent to Soul Codex&apos;s location resolver. Your current device timezone or location is never substituted for the birthplace. If automatic lookup is unavailable, Advanced accuracy details lets you enter the calculation details manually.
+                        Enter a known city, region and country. Built-in cities resolve on-device; other lookups send only the place text. Confirm the result, or enter details manually below. Your device location is never substituted.
                       </FormDescription>
                     </FormItem>
                   )}
@@ -468,18 +469,18 @@ export default function LocalFirstInputForm() {
                   </summary>
                   <div className="mt-5 border-t border-[var(--sc-line)] pt-5">
                     <p className="mb-4 text-xs leading-5 text-[var(--sc-stone)]">
-                      Use these only if automatic birthplace resolution is unavailable or you want to inspect the exact coordinates and timezone used for calculation.
+                      Review the resolved values or enter known birth-site coordinates and timezone manually. Empty fields remain unknown.
                     </p>
                     <div className="grid gap-4 sm:grid-cols-3">
-                      <FormField control={form.control} name="latitude" render={({ field }) => (<FormItem><FormLabel className="text-xs text-[var(--sc-stone)]">Latitude</FormLabel><FormControl><Input {...field} onChange={(event) => updateManualLocationValue(field.onChange, event.target.value)} className={inputClass} placeholder="40.7128" /></FormControl><FormMessage /></FormItem>)} />
-                      <FormField control={form.control} name="longitude" render={({ field }) => (<FormItem><FormLabel className="text-xs text-[var(--sc-stone)]">Longitude</FormLabel><FormControl><Input {...field} onChange={(event) => updateManualLocationValue(field.onChange, event.target.value)} className={inputClass} placeholder="-74.0060" /></FormControl><FormMessage /></FormItem>)} />
-                      <FormField control={form.control} name="timezone" render={({ field }) => (<FormItem><FormLabel className="text-xs text-[var(--sc-stone)]">Birth-place timezone</FormLabel><FormControl><Input {...field} onChange={(event) => updateManualLocationValue(field.onChange, event.target.value)} className={inputClass} placeholder="America/New_York" /></FormControl><FormMessage /></FormItem>)} />
+                      <FormField control={form.control} name="latitude" render={({ field }) => (<FormItem><FormLabel className="text-xs text-[var(--sc-stone)]">Latitude</FormLabel><FormControl><Input {...field} onChange={(event) => updateManualLocationValue(field.onChange, event.target.value)} className={inputClass} placeholder="e.g. 40.7128" /></FormControl><FormMessage /></FormItem>)} />
+                      <FormField control={form.control} name="longitude" render={({ field }) => (<FormItem><FormLabel className="text-xs text-[var(--sc-stone)]">Longitude</FormLabel><FormControl><Input {...field} onChange={(event) => updateManualLocationValue(field.onChange, event.target.value)} className={inputClass} placeholder="e.g. -74.0060" /></FormControl><FormMessage /></FormItem>)} />
+                      <FormField control={form.control} name="timezone" render={({ field }) => (<FormItem><FormLabel className="text-xs text-[var(--sc-stone)]">Birth-place timezone</FormLabel><FormControl><Input {...field} onChange={(event) => updateManualLocationValue(field.onChange, event.target.value)} className={inputClass} placeholder="e.g. America/New_York" /></FormControl><FormMessage /></FormItem>)} />
                     </div>
                   </div>
                 </details>
                 {birthTime && !isValidIanaTimezone(timezone) && !isLocating && !proposedPlace && (
                   <div className="space-y-3 rounded-xl border border-[var(--sc-line)] p-4" data-testid="timezone-required-guidance">
-                    <p className="text-sm text-[var(--sc-ivory-soft)]">A timed chart requires the birth-place timezone. Resolve the city or enter it in Advanced accuracy details. If you prefer, omit the time from this reading and continue with the date only.</p>
+                    <p className="text-sm text-[var(--sc-ivory-soft)]">A timed chart needs a birth-place timezone. Resolve the city, enter it manually, or explicitly omit the time and continue.</p>
                     <button type="button" className="sc-button-secondary min-h-12" onClick={async () => {
                       form.setValue("birthTime", "", { shouldDirty: true, shouldValidate: true });
                       setVerifyOnline(false);
@@ -533,7 +534,7 @@ export default function LocalFirstInputForm() {
                   </span>
                 </label>
 
-                <button type="submit" className="sc-button-primary h-14 w-full justify-center text-[15px]" disabled={isCreating} aria-busy={isCreating} data-testid="button-create-profile">
+                <button type="submit" className="sc-button-primary h-14 w-full justify-center text-[15px] disabled:cursor-not-allowed disabled:opacity-40" disabled={isCreating} aria-busy={isCreating} data-testid="button-create-profile">
                   {isCreating ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Building your Codex...</> : <>Create my Soul Codex <ArrowRight className="ml-2 h-4 w-4" /></>}
                 </button>
                   </>
@@ -552,7 +553,8 @@ export default function LocalFirstInputForm() {
                   {step < 3 ? (
                     <button
                       type="button"
-                      className="sc-button-primary justify-center"
+                      className="sc-button-primary justify-center disabled:cursor-not-allowed disabled:opacity-40"
+                      aria-describedby={step === 2 && (isLocating || proposedPlace) ? "birthplace-resolution-status" : undefined}
                       onClick={() => void advanceStep()}
                       disabled={step === 2 && (isLocating || Boolean(proposedPlace))}
                       data-testid="button-onboarding-next"

@@ -24,12 +24,12 @@ export default function ProfileClarityLauncher({
   const href = profileId?.trim() ? getReadingPath(profileId) : null;
 
   return (
-    <div className="relative">
+    <div className="relative profile-clarity-launcher">
       {children}
       {href ? (
         <aside
           aria-label="Continue to clarity reading"
-          className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5"
+          className="profile-clarity-dock pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5"
         >
           <div
             className={`pointer-events-auto mx-auto flex items-center border border-amber-300/25 bg-[#100a1b]/95 shadow-2xl backdrop-blur-xl transition-all duration-200 ${

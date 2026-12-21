@@ -24,7 +24,7 @@ export default function DiamondResultsOverview({
     <header className="scd-results" data-testid="diamond-results-overview">
       <div className="scd-results-hero">
         <div className="scd-results-seal" aria-hidden="true">{seal}</div>
-        <p className="scd-results-kicker"><Gem size={16} aria-hidden="true" /> Soul Codex · The Diamond Way</p>
+        <p className="scd-results-kicker"><Gem size={16} aria-hidden="true" /> Soul Codex</p>
         <h1 id="clarity-reading-title">Your Diamond Results</h1>
         <p className="scd-results-profile">{profileName}{offline ? " · Device-local profile" : ""}</p>
         <CoreChartResults model={model} showLifePath />
@@ -36,8 +36,11 @@ export default function DiamondResultsOverview({
       {highlights.length > 0 && <section className="scd-theme-highlights" aria-label="How your systems connect" data-testid="diamond-theme-highlights">
         {highlights.map(({connection,sources,index}) => <article key={index} data-testid={`diamond-theme-${connection.kind === "shared theme" ? "support" : "contrast"}`}>
           <h2>{connection.kind === "shared theme" ? "Where themes reinforce" : "Where priorities may differ"}</h2>
-          <p className="scd-theme-source">{sources.map(source => `${source.label}: ${source.value}`).join(" · ")}</p>
           <p>{connection.reflection}</p>
+          <details className="scd-theme-source">
+            <summary className="min-h-11 cursor-pointer">Supporting placements</summary>
+            <p>{sources.map(source => `${source.label}: ${source.value}`).join(" · ")}</p>
+          </details>
         </article>)}
         <p className="scd-results-note">Symbolic connections, not independent proof of behaviour.</p>
       </section>}

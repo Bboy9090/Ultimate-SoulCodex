@@ -33,20 +33,24 @@ export function chartPlacementReading(body: string, sign: string, house: number 
   if (!Object.hasOwn(PLANET_FUNCTIONS, body) || !ATLAS_SIGNS.includes(sign as AtlasSign)) return null;
   const style = atlasSignMeaning(sign as AtlasSign);
   const label = body.charAt(0).toUpperCase() + body.slice(1);
-  const validHouse = Number.isInteger(house) && Number(house) >= 1 && Number(house) <= 12;
+  // A range-stable sign has no unique instant and therefore no exact house.
+  // Callers still own geometry qualification; this defense prevents a stale
+  // house number from leaking into sign-only prose, including the Plus layer.
+  const rangeOnly = /\bstable\b/i.test(evidence);
+  const validHouse = !rangeOnly && typeof house === "number" && Number.isInteger(house) && house >= 1 && house <= 12;
   const personal = validHouse ? personalPlacementMeaning(body, sign as AtlasSign, house!) : null;
   const bodyPractice = BODY_PRACTICE[body];
   const action = bodyPractice
-    ? `${bodyPractice.practice} Work with the ${sign} prompt: ${style.practice}.${personal ? ` Apply it to a recent example in House ${house}.` : " Choose the real-life context yourself."}`
+    ? `${bodyPractice.practice} ${style.practice.charAt(0).toUpperCase() + style.practice.slice(1)}.${personal ? ` Try this in House ${house}.` : ""}`
     : personal?.practice ?? `For ${PLANET_FUNCTIONS[body].function}, ${style.practice}. Ask yourself: ${PLANET_FUNCTIONS[body].question}`;
   return {
     key: body,
     sign: sign as AtlasSign,
     house: validHouse ? house : null,
     title: `${label} in ${sign}${validHouse ? ` · House ${house}` : ""}`,
-    meaning: `In your chart, ${label} in ${sign} connects ${PLANET_FUNCTIONS[body].function} with ${style.approach}. Its possible tradeoff is ${style.tension}.${personal ? ` ${personal.where}` : " Your house is unresolved, so this reading does not assign a life area."} Treat this as a symbolic reflection.`,
+    meaning: `${label} in ${sign} links ${PLANET_FUNCTIONS[body].function} with ${style.approach}. Watch for this: ${style.tension}.${personal ? ` ${personal.where}` : " Your house is unresolved."} Symbolic reflection, not a measured trait.`,
     gift: `${label} in ${sign}: a possible strength is ${bodyPractice ? `the ability to ${bodyPractice.gift}` : style.gift}.`,
-    tension: `${label} in ${sign}: watch for ${bodyPractice?.tension ?? style.tension}. Notice whether this fits before treating it as your pattern.`,
+    tension: `${label} in ${sign}: watch for ${bodyPractice?.tension ?? style.tension}.`,
     action,
     evidence,
     ...(expanded ? { depth: {

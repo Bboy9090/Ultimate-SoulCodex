@@ -310,6 +310,8 @@ export function circleRelationshipStory(matches: readonly ChartPlacementMatch[],
     return {context:c,yours:styles[m.yours.sign],theirs:styles[m.theirs.sign]};
   };
   const anchor=shared??first, a=pair(anchor), friction=contrast??anchor, b=pair(friction);
+  const differentSign=admitted.find(m=>m.yours.sign!==m.theirs.sign);
+  const difference=differentSign ? pair(differentSign) : null;
   const relationship=mode==="romantic"?"relationship":mode==="family"?"family connection":"friendship";
   return {
     mode,anchorKey:anchor.key,frictionKey:friction.key,
@@ -318,6 +320,10 @@ export function circleRelationshipStory(matches: readonly ChartPlacementMatch[],
         ? `You may both ${a.yours} ${a.context.topic}.`
         : `You may recognize a shared approach ${a.context.topic}: you might ${a.yours}; they might ${a.theirs}.`
       : `Different strengths may complement the ${relationship} ${a.context.topic}: you might ${a.yours}; they might ${a.theirs}.`,
+    difference: difference
+      ? `Different symbolic styles ${difference.context.topic}: you may ${difference.yours}; they may ${difference.theirs}.`
+      : "The compared signs are the same. Any differences in lived experience still need to be discussed, not inferred.",
+    differenceKey:differentSign?.key??null,
     friction:contrast
       ? `Possible friction ${b.context.topic}: you might ${b.yours}; they might ${b.theirs}. Clarify what each needs.`
       : `Familiarity ${b.context.topic} can turn into assumption. Ask what they need rather than guessing.`,

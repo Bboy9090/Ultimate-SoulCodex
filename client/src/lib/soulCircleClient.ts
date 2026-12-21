@@ -99,6 +99,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (!response.ok) {
     throw new SoulCircleError(response.status, String(payload?.code ?? "request_failed"), explainSoulCircleError(response.status, payload?.code, payload?.message));
   }
+  if (payload === null) throw new SoulCircleError(502, "invalid_response", "Soul Circle did not return a usable response. Try again.");
   return payload as T;
 }
 
@@ -120,6 +121,29 @@ export const soulCircleApi = {
   markNotificationsRead: (ids: string[] | "all") =>
     request<{ marked: number }>("POST", "/notifications/read", ids === "all" ? { all: true } : { ids }),
 };
+
+export const PENDING_CIRCLE_INVITE_KEY = "soulcodex.pendingCircleInvite";
+export function validCircleInviteToken(token: unknown): token is string {
+  return typeof token === "string" && /^[A-Za-z0-9_-]{32,96}$/.test(token);
+}
+export function pendingCircleInvite(storage: Pick<Storage, "getItem">): string | null {
+  try { const token = storage.getItem(PENDING_CIRCLE_INVITE_KEY); return validCircleInviteToken(token) ? token : null; }
+  catch { return null; }
+}
+export function rememberCircleInvite(storage: Pick<Storage, "setItem">, token: string) {
+  if (!validCircleInviteToken(token)) return;
+  try { storage.setItem(PENDING_CIRCLE_INVITE_KEY, token); } catch { /* storage unavailable */ }
+}
+/** A superseded request must not delete the newer token. Temporary network,
+ * auth, rate-limit, or storage errors never prove the invitation was consumed. */
+export function forgetCircleInvite(storage: Pick<Storage, "getItem" | "removeItem">, token: string) {
+  try { if (pendingCircleInvite(storage) === token) storage.removeItem(PENDING_CIRCLE_INVITE_KEY); } catch { /* storage unavailable */ }
+}
+export function circleInviteFailure(error: unknown): "unavailable" | "own_invite" | "retryable" {
+  if (error instanceof SoulCircleError && error.status === 410 && error.code === "invite_unavailable") return "unavailable";
+  if (error instanceof SoulCircleError && error.status === 400 && error.code === "own_invite") return "own_invite";
+  return "retryable";
+}
 
 export type ShareSelection = { fields: SoulCircleField[]; displayName?: string };
 

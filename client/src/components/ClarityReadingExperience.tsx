@@ -91,13 +91,13 @@ function DepthChapterCard({
 
         <p className="relative mb-4 leading-7 text-[var(--sc-ivory-soft)]">{chapter.observation}</p>
 
+        <section className="relative mt-4 rounded-2xl border border-[rgba(114,216,197,.2)] bg-[rgba(114,216,197,.05)] p-4" data-testid="reading-grounded-move">
+          <h3 className="mb-2 flex items-center gap-2 font-semibold text-[#c9f2e6]"><CheckCircle2 aria-hidden="true" className="h-4 w-4" /> One grounded move</h3>
+          <p className="leading-7 text-[var(--sc-ivory)]">{chapter.practicalTakeaway || chapter.action}</p>
+        </section>
+
         {showStandard && (
           <>
-            <section className="relative mt-5 rounded-2xl border border-[rgba(114,216,197,.2)] bg-[rgba(114,216,197,.05)] p-4">
-              <h3 className="mb-2 flex items-center gap-2 font-semibold text-[#c9f2e6]"><CheckCircle2 aria-hidden="true" className="h-4 w-4" /> One grounded move</h3>
-              <p className="leading-7 text-[var(--sc-ivory)]">{chapter.practicalTakeaway || chapter.action}</p>
-            </section>
-
             <details className="group relative mt-4 rounded-xl border border-[var(--sc-line)] bg-white/[0.02] p-4">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-[var(--sc-ivory-soft)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-gold)]">
                 Plain language and real-life examples
@@ -181,7 +181,7 @@ function focusDestination(element: HTMLElement | null) {
 export default function ClarityReadingExperience({ profileId, profileName, model, offline = false }: ClarityReadingExperienceProps) {
   const { tier } = useProductAccess();
   const deeperInterpretationUnlocked = tierAllowsCapability(tier, "interpretation_depth");
-  const [depth, setDepth] = useState<ReadingDepth>("standard");
+  const [depth, setDepth] = useState<ReadingDepth>("quick");
   const [systemsOpen, setSystemsOpen] = useState(false);
   const [selectedPlanetKey, setSelectedPlanetKey] = useState<string | null>(null);
   const focusedPlanet = model.planetaryReadings?.find(reading => reading.key === selectedPlanetKey) ?? model.planetaryReadings?.[0];
@@ -239,7 +239,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
       <section className="sc-panel mb-6 p-4 sm:p-6" data-testid="reading-systems-inspector">
         <button ref={systemsButtonRef} type="button" aria-expanded={systemsOpen} aria-controls={systemsId} onClick={() => setSystemsOpen(open => !open)} className="scd-results-target flex w-full min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg text-left font-semibold text-[var(--sc-ivory)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-gold)]">Explore your systems and charts<ChevronDown aria-hidden="true" className={`h-5 w-5 shrink-0 text-[var(--sc-gold)] ${systemsOpen ? "rotate-180" : ""}`} /></button>
         <div id={systemsId} hidden={!systemsOpen} className={systemsOpen ? "mt-4 space-y-4" : "hidden"}>
-          <p className="text-sm leading-6 text-[var(--sc-stone)]">These are the admitted results for this saved profile. Calculations and symbolic interpretations are different kinds of information.</p>
+          <p className="text-sm leading-6 text-[var(--sc-stone)]">Supported results for this profile. Interpretations are symbolic, not measured traits.</p>
           <div className="grid gap-3 sm:grid-cols-3" aria-label="Core system results">
             {[
               { label: "Western Astrology", fields: [["sun", "Sun"], ["moon", "Moon"], ["rising", "Rising"]] },
@@ -265,7 +265,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
           <SynthesisReflectionInspector connections={model.diamondConnections??[]} signals={model.signals}/>
           <Link href={getProfilePath(profileId)} className="sc-button-secondary inline-flex min-h-11">Open this profile's full charts and evidence</Link>
         {Boolean(model.planetaryReadings?.length) && <section className="mt-4 grid gap-4 sm:grid-cols-2" aria-label="Your planetary placement readings">
-        <p className="sm:col-span-2 text-sm leading-6 text-[var(--sc-stone)]">Read shared sign and house themes together, then explore how each planet expresses a different function. These are symbolic reflections, not measured personality traits.</p>
+        <p className="sm:col-span-2 text-sm leading-6 text-[var(--sc-stone)]">Explore each planet through its sign and, when supported, house.</p>
         <div className="sm:col-span-2"><ChartCoverageSummary rows={model.planetaryReadings??[]}/></div>
         {focusedPlanet && <div className="sm:col-span-2 rounded-2xl border border-[var(--sc-line-gold)] bg-[linear-gradient(135deg,rgba(34,48,66,.95),rgba(26,24,41,.96))] p-4 sm:p-6" data-testid="planetary-reading-focus">
           <p className="sc-eyebrow mb-3">Explore an admitted placement</p>
@@ -273,7 +273,6 @@ export default function ClarityReadingExperience({ profileId, profileName, model
           <div aria-live="polite" aria-atomic="true" data-testid="planetary-focus-result">
             <p className="text-xs font-semibold text-[var(--sc-gold-bright)]">{focusedPlanet.evidence}</p>
             <h3 className="mt-2 font-serif text-2xl text-[var(--sc-ivory)]">{focusedPlanet.title}</h3>
-            {!focusedPlanet.house&&<p className="mt-2 text-sm text-[var(--sc-stone)]">House unresolved. This reflection uses the admitted sign only.</p>}
             <p className="mt-3 text-sm leading-7 text-[var(--sc-ivory-soft)]">{focusedPlanet.meaning}</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <section className="rounded-xl border border-[rgba(114,216,197,.3)] bg-[rgba(114,216,197,.06)] p-4"><h4 className="mb-2 text-sm font-semibold text-[#c9f2e6]">Possible strength</h4><p className="text-sm leading-6 text-[var(--sc-ivory-soft)]">{focusedPlanet.gift}</p></section>
@@ -289,7 +288,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
             Explore all detailed planetary cards
             <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0 text-[var(--sc-gold)]" />
           </summary>
-          <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]">Open the full placement library when you want to compare every supported planet. Your focused reading above stays available without scrolling through duplicate interpretations.</p>
+          <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]">Compare all supported placements side by side.</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
         {model.planetaryReadings?.map((reading) => <article key={reading.key} className="sc-panel p-5">
           <p className="sc-eyebrow">{reading.evidence}</p><h2 className="mt-3 font-serif text-2xl">{reading.title}</h2>
@@ -328,7 +327,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
         </div>
         {!deeperInterpretationUnlocked ? (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--sc-line-gold)] bg-[rgba(217,182,111,.04)] p-3">
-            <p className="m-0 text-xs leading-5 text-[var(--sc-stone)]">Quick and Standard remain available on Free. Soul Codex+ opens the relationship, stress-response, and reflection layers in Deep Dive.</p>
+            <p className="m-0 text-xs leading-5 text-[var(--sc-stone)]">Quick and Standard are free. Plus adds relationship, stress-response and reflection depth.</p>
             <Link href="/pricing" className="text-xs font-semibold text-[var(--sc-gold-bright)] no-underline">Open Deep Dive</Link>
           </div>
         ) : null}

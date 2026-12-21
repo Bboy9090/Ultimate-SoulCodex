@@ -2,6 +2,7 @@ import {CelestialMaterial} from "./CelestialMaterial";
 import {memo,useId,useState} from "react";
 import type {ChartPlacementReading} from "@/lib/chartPlacementReading";
 import OmniverseField from "./OmniverseField";
+import "@/theme/planetarium.css";
 
 const BODIES=[
  ["sun","☉","#ffc477"],["moon","☽","#dce9fc"],["mercury","☿","#9cd8cd"],["venus","♀","#edb5d6"],["mars","♂","#f49984"],["jupiter","♃","#e7b88e"],["saturn","♄","#e5d198"],["uranus","♅","#89dce3"],["neptune","♆","#9caaf7"],["pluto","♇","#c5a3ee"]
@@ -54,11 +55,15 @@ export default function PersonalPlanetObservatory({readings,selected,onSelect}:{
    </svg>
   </div>
   <div className="sco-personal-side">
+  <div className="sco-stage-caption" aria-live="polite">
+    {active ? <strong>{active.reading.title}</strong> : <strong>Choose a planet</strong>}
+    <span>{closeup ? "Illustrative surface" : "Planet selection map · not natal longitude"}</span>
+  </div>
   <div className="sco-view-toggle" role="group" aria-label="Planetary view"><button type="button" aria-pressed={!closeup} onClick={()=>setCloseup(false)}>Orbit view</button><button type="button" aria-pressed={closeup} onClick={()=>setCloseup(true)}>Surface view</button></div>
   <div className="sco-personal-controls" role="group" aria-label="Choose a personal planet">
    {rows.map(row=><button key={row.key} type="button" aria-pressed={active?.key===row.key} onClick={()=>onSelect(row.key)}><span aria-hidden="true" style={{color:row.color}}>{row.glyph}</span><span>{row.reading.title}</span></button>)}
   </div>
   </div>
-  <p className="sca-footnote">Procedural surface artwork is illustrative, not a scientific map. Only available reading placements are shown. Orbital positions are interface navigation, not calculated birth longitudes.</p>
+  <p className="sca-footnote">Artwork is illustrative; orbit slots are navigation, not birth longitudes.</p>
  </div>;
 }

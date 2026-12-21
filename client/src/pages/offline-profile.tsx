@@ -9,7 +9,8 @@ import { ArrowLeft, ArrowRight, BookOpen, Check, CloudOff, Compass, Infinity, Lo
 import DepthSoulGuide from "@/components/DepthSoulGuide";
 import Navigation from "@/components/navigation";
 import { loadActiveProfile, saveActiveProfile } from "@/lib/ActiveProfileRepository";
-import { loadOfflineProfile, saveOfflineProfile } from "@/lib/offlineProfileStore";
+import { loadOfflineProfile, replaceOfflineProfile } from "@/lib/offlineProfileStore";
+import OfflineProfileCorrection from "@/components/OfflineProfileCorrection";
 import { getSynthesisAstrologySign, getVerifiedAstrologySign, hasVerifiedFullNatalChart, hasVerifiedHumanDesignTrust, profileNeedsOnlineVerification, reconcileActiveProfile, reconcileOfflineProfile, type ReconciledOfflineProfile } from "@/lib/profileVerificationReconciliation";
 import { shouldOfferVerification, verificationOutcome, type VerificationAttempt } from "@/lib/profileVerificationUi";
 import { apiFetch, publicApiErrorMessage } from "@/lib/queryClient";
@@ -46,8 +47,10 @@ export default function OfflineProfilePage() {
   const queryClient = useQueryClient();
   const { dismiss } = useToast();
   const [verificationAttempt, setVerificationAttempt] = useState<VerificationAttempt>("idle");
+  const [editingBirthDetails, setEditingBirthDetails] = useState(false);
+  const [correctionSaved, setCorrectionSaved] = useState(false);
   const [verificationFailure, setVerificationFailure] = useState<{ profileId: string; message: string } | null>(null);
-  const { data: profile, isLoading, error } = useQuery<OfflineCodexProfile>({ queryKey: ["offline-profile", id], enabled: !!id, queryFn: async () => { if (!id) throw new Error("Profile id is missing"); const stored = await loadOfflineProfile(id); if (!stored) throw new Error("Offline profile not found on this device"); return stored; } });
+  const { data: profile, isLoading, error } = useQuery<OfflineCodexProfile>({ queryKey: ["offline-profile", id], staleTime: 0, enabled: !!id, queryFn: async () => { if (!id) throw new Error("Profile id is missing"); const stored = await loadOfflineProfile(id); if (!stored) throw new Error("Offline profile not found on this device"); return stored; } });
   const reconciledProfile = profile as ReconciledOfflineProfile | undefined;
 
   useEffect(() => {
@@ -60,11 +63,22 @@ export default function OfflineProfilePage() {
     };
 
     window.addEventListener("soulcodex:profile-updated", refreshProfile);
-    return () => window.removeEventListener("soulcodex:profile-updated", refreshProfile);
+    window.addEventListener("storage", refreshProfile);
+    return () => {
+      window.removeEventListener("soulcodex:profile-updated", refreshProfile);
+      window.removeEventListener("storage", refreshProfile);
+    };
   }, [id, queryClient]);
 
+  useEffect(() => {
+    setEditingBirthDetails(false);
+    setCorrectionSaved(false);
+    setVerificationAttempt("idle");
+    setVerificationFailure(null);
+  }, [id]);
+
   const requestOnlineVerification = async () => {
-    if (!reconciledProfile || verificationAttempt === "running") return;
+    if (!reconciledProfile || verificationAttempt === "running" || editingBirthDetails) return;
     // Verification owns the current inline status. Retire the earlier creation
     // notification rather than letting its unresolved wording linger over the chart.
     dismiss();
@@ -100,12 +114,12 @@ export default function OfflineProfilePage() {
       const latestLocal = await loadOfflineProfile(currentProfile.id);
       if (!latestLocal) throw new Error("This local profile was removed during verification.");
       const hydrated = reconcileOfflineProfile(latestLocal, verification, syncedAt, currentProfile);
+      await replaceOfflineProfile(latestLocal, hydrated);
       const active = loadActiveProfile().profile;
       if (active?.id === currentProfile.id) {
         const saved = saveActiveProfile(reconcileActiveProfile(active, verification, syncedAt, currentProfile));
         if (!saved.success) throw new Error(saved.error || "active_profile_reconciliation_failed");
       }
-      await saveOfflineProfile(hydrated);
       queryClient.setQueryData(["offline-profile", id], hydrated);
       setVerificationAttempt(verificationOutcome(profileNeedsOnlineVerification(hydrated)));
     } catch (cause) {
@@ -113,6 +127,15 @@ export default function OfflineProfilePage() {
       setVerificationFailure({ profileId: currentProfile.id, message: cause instanceof Error ? cause.message : "Verification could not complete. Retry without re-entering your birth information." });
       setVerificationAttempt("deferred");
     }
+  };
+
+  const handleCorrectionSaved = (updated: OfflineCodexProfile) => {
+    void queryClient.cancelQueries({ queryKey: ["offline-profile", id] });
+    queryClient.setQueryData(["offline-profile", id], updated);
+    setEditingBirthDetails(false);
+    setVerificationAttempt("idle");
+    setVerificationFailure(null);
+    setCorrectionSaved(true);
   };
 
   const verifiedAstrology = reconciledProfile?.verifiedAstrologyData;
@@ -235,12 +258,14 @@ export default function OfflineProfilePage() {
                 <Link href={readingHref} className="sc-button-primary">Open depth reading <ArrowRight className="ml-2 h-4 w-4" /></Link>
                 <Link href="/compatibility" className="sc-button-secondary">Explore compatibility</Link>
                 <Link href="/systems" className="sc-button-secondary">View underlying systems</Link>
+                <button type="button" className="sc-button-secondary disabled:cursor-not-allowed disabled:opacity-45" disabled={verificationAttempt === "running" || editingBirthDetails}
+                  onClick={() => { dismiss(); setCorrectionSaved(false); setEditingBirthDetails(true); }} data-testid="edit-local-birth-details">Correct birth details</button>
                 {shouldOfferVerification(needsOnlineVerification, verificationAttempt) && canRequestOnlineEvidence && (
                   <button
                     type="button"
                     className="flex h-11 items-center rounded-xl border border-[rgba(114,216,197,.25)] bg-[rgba(114,216,197,.04)] px-5 text-sm font-semibold text-[#bdeee0] transition hover:bg-[rgba(114,216,197,.08)] disabled:opacity-60"
                     onClick={() => void requestOnlineVerification()}
-                    disabled={verificationAttempt === "running"}
+                    disabled={verificationAttempt === "running" || editingBirthDetails}
                     data-testid="button-verify-online-profile"
                   >
                     {verificationAttempt === "running" ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Calculating…</> : <><ShieldCheck className="mr-2 h-4 w-4" />Verify complete profile systems</>}
@@ -258,6 +283,12 @@ export default function OfflineProfilePage() {
             </div>
           </div>
         </section>
+
+        {editingBirthDetails && (
+          <OfflineProfileCorrection key={`correction-${profile.id}`} profile={profile} includeNameNumerology={canSeeFullNumerology}
+            onSaved={handleCorrectionSaved} onCancel={() => setEditingBirthDetails(false)} />
+        )}
+        {correctionSaved && <p role="status" className="sc-panel mb-5 p-4 text-sm text-[var(--sc-ivory)]" data-testid="profile-correction-saved">Birth details saved to this same profile. The local reading has been rebuilt; online chart evidence needs fresh confirmation.</p>}
 
         <section className="mb-6 grid gap-3" aria-label="Your essential chart">
           <CoreChartResults model={currentReading} prefix="identity" />
@@ -279,16 +310,17 @@ export default function OfflineProfilePage() {
           </section>
         )}
 
-        <SoulSignature key={String(profile.id)} signals={freeReading.signals}/>
+        <SoulSignature key={`signature-${profile.id}`} signals={freeReading.signals}/>
         <details className="sc-panel mb-5 p-5">
           <summary className="cursor-pointer font-semibold">Check the birth inputs behind this chart</summary>
           <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
             <div><dt>Birth date and time</dt><dd>{profile.birthDate} · {reconciledProfile.birthTimeStatus === "unknown" ? "Unknown time" : profile.birthTime || "Unknown time"}</dd></div>
+            <div><dt>Birthplace</dt><dd>{profile.birthLocation || "Unresolved"}</dd></div>
             <div><dt>Birthplace timezone</dt><dd>{profile.timezone || "Unresolved"}</dd></div>
             <div><dt>Birthplace coordinates</dt><dd>{profile.latitude ?? "Unresolved"}, {profile.longitude ?? "Unresolved"}</dd></div>
           </dl>
           <p className="mt-3 text-sm leading-6 text-[var(--sc-stone)]">These saved inputs determine the chart calculation. If a placement differs from another chart, compare the time, timezone, coordinates, and house system first. Coordinates resolved from a city or place lookup may be a reference point rather than the exact birth site.</p>
-          {!needsOnlineVerification && canRequestOnlineEvidence && <button type="button" className="sc-button-secondary mt-4" disabled={verificationAttempt === "running"} onClick={() => void requestOnlineVerification()}>Recheck this saved chart online</button>}
+          {!needsOnlineVerification && canRequestOnlineEvidence && <button type="button" className="sc-button-secondary mt-4" disabled={verificationAttempt === "running" || editingBirthDetails} onClick={() => void requestOnlineVerification()}>Recheck this saved chart online</button>}
         </details>
 
         {verificationAttempt === "running" && <div className="mb-5 flex items-start gap-3 rounded-2xl border border-[var(--sc-line-gold)] bg-[rgba(217,182,111,.05)] p-4 text-sm text-[var(--sc-stone)]"><Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-[var(--sc-gold)]" /><span>You requested profile-system verification. Soul Codex is calculating the qualified natal chart and governed Human Design core while your local reading remains available.</span></div>}
