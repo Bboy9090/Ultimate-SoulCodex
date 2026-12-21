@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
 concurrency:
   group: accessibility-device-acceptance-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -20,6 +23,13 @@ jobs:
     steps:
       - name: Checkout exact candidate
         uses: actions/checkout@v5
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+
+      - name: Prove exact candidate
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
 
       - name: Setup Node 22
         uses: actions/setup-node@v7
@@ -49,7 +59,7 @@ jobs:
         env:
           VITE_API_URL: https://soulcodex.up.railway.app
           VITE_RELEASE_VERSION: 4.1.3
-          VITE_RELEASE_SHA: ${{ github.sha }}
+          VITE_RELEASE_SHA: ${{ env.CANDIDATE_SHA }}
           VITE_API_CONTRACT: foundation-v4
         run: npm run mobile:validate:ios
 
@@ -57,7 +67,7 @@ jobs:
         env:
           VITE_API_URL: https://soulcodex.up.railway.app
           VITE_RELEASE_VERSION: 4.1.3
-          VITE_RELEASE_SHA: ${{ github.sha }}
+          VITE_RELEASE_SHA: ${{ env.CANDIDATE_SHA }}
           VITE_API_CONTRACT: foundation-v4
         run: npm run mobile:validate:android
 
@@ -65,7 +75,8 @@ jobs:
         shell: bash
         run: |
           {
-            echo "SHA=$GITHUB_SHA"
+            test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+            echo "SHA=$CANDIDATE_SHA"
             echo "policy=user-zoom-remains-enabled"
             echo "policy=reduced-motion-honored-by-css-and-framer-motion"
             echo "policy=bootstrap-and-route-loading-are-announced"

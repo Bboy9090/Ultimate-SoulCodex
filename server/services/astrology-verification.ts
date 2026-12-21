@@ -60,6 +60,8 @@ export type IndependentVerificationResult =
         | "timestamp_mismatch"
         | "sign_disagreement"
         | "longitude_outside_tolerance"
+        | "sign_boundary_within_tolerance"
+        | "sign_longitude_mismatch"
         | "invalid_longitude";
       longitudeDeltaDegrees: number | null;
     };
@@ -75,6 +77,14 @@ function isValidLongitude(value: number): boolean {
 function circularLongitudeDelta(left: number, right: number): number {
   const raw = Math.abs(normalizeLongitude(left) - normalizeLongitude(right));
   return Math.min(raw, 360 - raw);
+}
+
+const ZODIAC_SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
+  "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
+
+function distanceToSignBoundary(longitude: number): number {
+  const offset = longitude % 30;
+  return Math.min(offset, 30 - offset);
 }
 
 function normalizedIdentity(value: string): string {
@@ -124,6 +134,19 @@ export function verifyAgainstIndependentReference(
 
   if (longitudeDeltaDegrees > policy.maximumLongitudeDeltaDegrees) {
     return { status: "rejected", sign: null, reason: "longitude_outside_tolerance", longitudeDeltaDegrees };
+  }
+
+  // Agreement alone does not establish a discrete sign if the approved
+  // angular tolerance overlaps a boundary, including the Pisces/Aries wrap.
+  const boundaryTolerance = policy.maximumLongitudeDeltaDegrees + Number.EPSILON * 360;
+  if (distanceToSignBoundary(candidate.longitude) <= boundaryTolerance
+    || distanceToSignBoundary(reference.longitude) <= boundaryTolerance) {
+    return { status: "rejected", sign: null, reason: "sign_boundary_within_tolerance", longitudeDeltaDegrees };
+  }
+
+  if (candidate.sign !== ZODIAC_SIGNS[Math.floor(candidate.longitude / 30)]
+    || reference.sign !== ZODIAC_SIGNS[Math.floor(reference.longitude / 30)]) {
+    return { status: "rejected", sign: null, reason: "sign_longitude_mismatch", longitudeDeltaDegrees };
   }
 
   return {

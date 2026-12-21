@@ -1,8 +1,9 @@
-import type {
-  BirthData,
-  VerificationState,
-  PlacementEvidence,
-  PlacementLike
+import {
+  resolveCivilTimeStrict,
+  type BirthData,
+  type VerificationState,
+  type PlacementEvidence,
+  type PlacementLike
 } from "@soulcodex/core";
 import {
   getPlanetSignInterpretation,
@@ -13,7 +14,6 @@ import {
 } from "./interpretations";
 import * as Astronomy from 'astronomy-engine';
 const Astro: typeof Astronomy = Astronomy;
-import { fromZonedTime } from 'date-fns-tz';
 import * as geoTz from 'geo-tz';
 
 interface PlanetData {
@@ -125,90 +125,45 @@ function getDegreesInSign(longitude: number): number {
   return longitude % 30;
 }
 
+function coordinate(value: number | string | undefined, limit: number): number | null {
+  if (value == null || String(value).trim() === "") return null;
+  const result = Number(value);
+  return Number.isFinite(result) && Math.abs(result) <= limit ? result : null;
+}
+
 function createBirthTime(birthData: BirthData): Date {
-  try {
-    const [year, month, day] = birthData.birthDate.split('-').map(Number);
-    const time = birthData.birthTime || "12:00";
-    const [hours, minutes] = time.split(':').map(Number);
-    
-    const localTimeString = `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}T${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:00`;
-    
-    const resolvedTimezone = resolveTimezone(
-      birthData.timezone || "UTC",
-      parseFloat(String(birthData.latitude ?? 0)),
-      parseFloat(String(birthData.longitude ?? 0))
-    );
-    
-    return fromZonedTime(new Date(localTimeString), resolvedTimezone);
-  } catch (error) {
-    console.error('Error creating precise birth time:', error);
-    throw error;
+  const recordedTime = birthData.birthTime?.trim();
+  // Date-only legacy previews retain a noon candidate, never a calculated
+  // timed placement. An explicit recorded noon is a real timed input.
+  const timezone = resolveTimezone(birthData);
+  const civilTime = resolveCivilTimeStrict(
+    birthData.birthDate, recordedTime || "12:00", timezone,
+  );
+  if (civilTime.status !== "valid" || !civilTime.utc) {
+    throw new Error(`Birth time cannot be resolved exactly: ${civilTime.reason ?? civilTime.status}`);
   }
+  return civilTime.utc;
 }
 
-function resolveTimezone(inputTimezone: string, latitude: number, longitude: number): string {
-  if (inputTimezone.includes('/')) {
-    return inputTimezone;
-  }
-  
-  try {
-    const timezones = geoTz.find(latitude, longitude);
-    if (timezones && timezones.length > 0) {
-      return timezones[0];
+function resolveTimezone(birthData: BirthData): string {
+  const input = birthData.timezone?.trim();
+  if (input) {
+    // Do not replace a supplied but invalid zone with a guessed one.
+    try {
+      const timezone = new Intl.DateTimeFormat("en", { timeZone: input }).resolvedOptions().timeZone;
+      if (input === "UTC" || input.includes("/")) return timezone;
+    } catch {
+      // Fail closed below.
     }
-  } catch (error) {
-    console.warn('Geo-tz lookup failed, falling back to coordinate calculation:', error);
+    throw new Error("A valid IANA timezone is required for a precise birth time");
   }
-  
-  const timezoneMap: { [key: string]: string } = {
-    'EST': 'America/New_York',
-    'EDT': 'America/New_York', 
-    'CST': 'America/Chicago',
-    'CDT': 'America/Chicago',
-    'MST': 'America/Denver',
-    'MDT': 'America/Denver',
-    'PST': 'America/Los_Angeles',
-    'PDT': 'America/Los_Angeles',
-    'GMT': 'Europe/London',
-    'BST': 'Europe/London',
-    'CET': 'Europe/Paris',
-    'CEST': 'Europe/Paris'
-  };
-  
-  const mapped = timezoneMap[inputTimezone.toUpperCase()];
-  if (mapped) {
-    return mapped;
+  const latitude = coordinate(birthData.latitude, 90);
+  const longitude = coordinate(birthData.longitude, 180);
+  if (latitude !== null && longitude !== null) {
+    const zones = geoTz.find(latitude, longitude);
+    if (zones.length === 1) return zones[0];
   }
-  
-  return estimateTimezoneFromCoordinates(latitude, longitude);
-}
-
-function estimateTimezoneFromCoordinates(latitude: number, longitude: number): string {
-  if (longitude >= -180 && longitude < -30) {
-    if (longitude >= -75) return 'America/New_York';
-    if (longitude >= -90) return 'America/Chicago';
-    if (longitude >= -105) return 'America/Denver';
-    if (longitude >= -125) return 'America/Los_Angeles';
-    return 'America/Anchorage';
-  }
-  
-  if (longitude >= -30 && longitude < 60) {
-    if (latitude > 35) {
-      if (longitude < 15) return 'Europe/London';
-      if (longitude < 30) return 'Europe/Paris';
-      return 'Europe/Moscow';
-    }
-    return 'Africa/Cairo';
-  }
-  
-  if (longitude >= 60 && longitude <= 180) {
-    if (longitude < 90) return 'Asia/Kolkata';
-    if (longitude < 120) return 'Asia/Shanghai';
-    if (longitude < 150) return 'Asia/Tokyo';
-    return 'Pacific/Auckland';
-  }
-  
-  return 'UTC';
+  throw new Error("A valid IANA timezone or resolvable birth coordinates are required");
 }
 
 function calculateCelestialPosition(body: Astronomy.Body, birthTime: Date, observer: Astronomy.Observer): { longitude: number; sign: string; degree: number } {
@@ -383,8 +338,8 @@ function determinePlacementStatus(
   birthData: BirthData,
   placement: 'sun' | 'moon' | 'rising'
 ): VerificationState {
-  const hasExactTime = birthData.birthTime && birthData.birthTime !== '12:00';
-  const hasLocation = birthData.latitude != null && birthData.longitude != null;
+  const hasExactTime = Boolean(birthData.birthTime?.trim());
+  const hasLocation = coordinate(birthData.latitude, 90) !== null && coordinate(birthData.longitude, 180) !== null;
 
   // Sun: never requires time
   if (placement === 'sun') {

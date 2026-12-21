@@ -40,7 +40,7 @@ export function registerLocationResolutionRoutes(app: Express) {
     }
 
     try {
-      const geo = await resolveGeo(parsed.data.place);
+      const geo = await resolveGeo(parsed.data.place, { qualifiedOnly: true });
       if (!geo) {
         return res.status(404).json({
           message: "Birth location could not be resolved",
@@ -49,7 +49,8 @@ export function registerLocationResolutionRoutes(app: Express) {
       }
 
       const timezoneCandidates = geoTz.find(geo.lat, geo.lon);
-      const timezone = timezoneCandidates.find(isUsableTimezone) ?? null;
+      const usableTimezones = [...new Set(timezoneCandidates.filter(isUsableTimezone))];
+      const timezone = usableTimezones.length === 1 ? usableTimezones[0] : null;
       if (!timezone) {
         return res.status(422).json({
           message: "Coordinates were found, but an IANA timezone could not be resolved safely",

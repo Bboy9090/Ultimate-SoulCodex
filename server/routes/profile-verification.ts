@@ -83,6 +83,7 @@ function verifiedLegacySign(placement: any): string | null {
     !Number.isNaN(Date.parse(evidence.calculatedAt))
   );
   return placement?.verificationStatus === "verified" &&
+    (placement.evidenceState == null || placement.evidenceState === "verified") &&
     evidenceComplete &&
     typeof placement?.sign === "string" &&
     placement.sign.trim()

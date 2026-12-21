@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { readFile } from "node:fs/promises";
 
 test("native store builds cannot register the browser PWA service worker", async () => {
@@ -75,4 +77,184 @@ test("legacy P12 input is normalized without exporting legacy encryption or logg
   assert.match(workflow, /openssl pkcs12 -export -in "\$LEAF" -inkey "\$KEY" -out "\$MODERN_P12" -passout env:IOS_CERTIFICATE_PASSWORD/);
   assert.match(workflow, /rm -f "\$KEY"/);
   assert.doesNotMatch(workflow, /pkcs12 -export -legacy/);
+});
+
+const swift = readFileSync("ios/App/App/SoulCodexBridgeViewController.swift", "utf8");
+const source = swift.split('let source = """')[1].split('"""')[0];
+
+function probe(text: string, height: number, channel = true) {
+  const root = { innerText: text, getBoundingClientRect: () => ({ height }) };
+  const messages: string[] = [];
+  const jobs: Array<() => void> = [];
+  const enqueue = (fn: () => void) => jobs.push(fn);
+  runInNewContext(source, {
+    document: { getElementById: (id: string) => id === "root" ? root : null },
+    window: { webkit: { messageHandlers: channel ? {
+      soulCodexDocumentPaint: { postMessage: (value: string) => messages.push(value) },
+    } : {} } },
+    requestAnimationFrame: enqueue, setTimeout: enqueue,
+  });
+  return { root, messages, jobs, tick: () => jobs.shift()?.() };
+}
+
+test("native cover hands off only after two frames and a non-empty layout", () => {
+  const p = probe("Opening your Codex", 650);
+  p.tick();
+  assert.deepEqual(p.messages, []);
+  p.tick();
+  assert.deepEqual(p.messages, ["paint"]);
+  assert.equal(p.jobs.length, 0);
+});
+
+test("late content and the existing error UI remain reachable", () => {
+  const p = probe(" ", 650);
+  p.tick(); p.tick();
+  assert.deepEqual(p.messages, []);
+  p.root.innerText = "Unable to open. Try again.";
+  p.tick();
+  assert.deepEqual(p.messages, ["paint"]);
+});
+
+test("zero layout cannot signal success and polling is bounded", () => {
+  const p = probe("Opening", 0);
+  for (let i = 0; i < 70; i++) p.tick();
+  assert.deepEqual(p.messages, []);
+  assert.equal(p.jobs.length, 0);
+  assert.equal(probe("Already mounted", 600, false).jobs.length, 0);
+  assert.match(swift, /afterDelay: 12/);
+  assert.match(swift, /self\?\.loadWebView\(\)/);
+  assert.match(swift, /forMainFrameOnly: true, in: \.defaultClient/);
+});
+
+// Independent readiness probe: these are isolated DOM fixtures, not native runtime proof.
+const readinessSource = swift.split('let readinessSource = """')[1].split('"""')[0];
+
+function readinessProbe(options: {
+  boot?: string;
+  module?: string;
+  path?: string;
+  visibility?: string;
+  shell?: boolean;
+  error?: boolean;
+  status?: boolean;
+  heading?: boolean;
+  input?: boolean;
+  action?: boolean;
+  homeAction?: boolean;
+  disabled?: boolean;
+  hidden?: boolean;
+  zero?: boolean;
+} = {}) {
+  const state = { boot: "ready", module: "loaded", path: "/create", visibility: "visible",
+    shell: false, error: false, status: false, heading: true, input: true,
+    action: true, homeAction: false, disabled: false, hidden: false, zero: false, ...options };
+  const parent = {
+    parentElement: null,
+    get hidden() { return state.hidden; },
+    getAttribute: () => null,
+  };
+  const element = {
+    parentElement: parent, hidden: false,
+    get disabled() { return state.disabled; },
+    getAttribute: () => null,
+    getBoundingClientRect: () => ({ width: state.zero ? 0 : 200, height: 44 }),
+  };
+  const main = {
+    getAttribute: (key: string) => key === "role" && state.status ? "status" : null,
+    querySelector: (selector: string) => {
+      const elements: Record<string, typeof element | null> = {
+        "h1": state.heading ? element : null,
+        'form [data-testid="input-name"]': state.input ? element : null,
+        'form [data-testid="button-onboarding-next"]': state.action ? element : null,
+        "a.sc-button-primary[href]": state.homeAction ? element : null,
+      };
+      return elements[selector] ?? null;
+    },
+  };
+  const messages: string[] = [];
+  const jobs: Array<() => void> = [];
+  const enqueue = (job: () => void) => jobs.push(job);
+  runInNewContext(readinessSource, {
+    document: {
+      get visibilityState() { return state.visibility; },
+      documentElement: { dataset: {
+        get soulcodexBoot() { return state.boot; },
+        get soulcodexModule() { return state.module; },
+      } },
+      getElementById: (id: string) =>
+        (id === "soulcodex-boot-shell" && state.shell) ||
+        (id === "soulcodex-boot-retry" && state.error) ? {} : null,
+      querySelector: (selector: string) => selector === "#main-content main" ? main : null,
+    },
+    window: {
+      location: { get pathname() { return state.path; } },
+      webkit: { messageHandlers: { soulCodexApplicationReady: {
+        postMessage: (value: string) => messages.push(value),
+      } } },
+    },
+    getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }),
+    requestAnimationFrame: enqueue, setTimeout: enqueue,
+  });
+  return { state, messages, jobs, tick: () => jobs.shift()?.() };
+}
+
+test("native opening cover and HTML loading or error shell never count as application ready", () => {
+  for (const opts of [
+    { boot: "pending" }, { module: "bootstrap" }, { module: "failed" },
+    { shell: true }, { error: true }, { status: true }, { heading: false },
+    { action: false }, { input: false }, { disabled: true }, { hidden: true },
+    { zero: true }, { visibility: "hidden" }, { path: "/diagnostics" },
+  ]) {
+    const p = readinessProbe(opts);
+    for (let i = 0; i < 70; i++) p.tick();
+    assert.deepEqual(p.messages, [], JSON.stringify(opts));
+    assert.equal(p.jobs.length, 0, "polling must remain bounded");
+  }
+});
+
+test("main-frame application readiness waits for two frames and actual onboarding controls", () => {
+  const p = readinessProbe({ boot: "pending", action: false });
+  p.tick(); p.tick();
+  assert.deepEqual(p.messages, []);
+  p.state.boot = "ready"; p.state.action = true;
+  p.tick();
+  assert.deepEqual(p.messages, ["onboarding"]);
+  assert.equal(p.jobs.length, 0);
+});
+
+test("returning home readiness requires an actual primary action, not a heading alone", () => {
+  const p = readinessProbe({ path: "/", homeAction: false });
+  p.tick(); p.tick();
+  assert.deepEqual(p.messages, []);
+  p.state.homeAction = true; p.tick();
+  assert.deepEqual(p.messages, ["home"]);
+  assert.equal(p.jobs.length, 0);
+});
+
+test("native release workflow requires app readiness in addition to both actual screenshots", async () => {
+  const workflow = await readFile(".github/workflows/ios-4.0.2-native-load-hotfix.yml", "utf8");
+  assert.match(swift, /guard superview == nil, let route = pendingReadyRoute else/);
+  assert.match(swift, /SOULCODEX_NATIVE_APPLICATION_READY route=%@/);
+  assert.match(workflow, /SIMULATOR_APPLICATION_NOT_READY_AT_FIRST_PAINT/);
+  assert.match(workflow, /SIMULATOR_READINESS_LOG_UNAVAILABLE/);
+  assert.match(workflow, /time\.sleep\(12\)/);
+  assert.match(workflow, /if bright < 80/);
+  assert.match(workflow, /verify-first-paint\.swift" ios-4\.1\.0-launch\.png/);
+  assert.match(workflow, /verify-first-paint\.swift" ios-ready-application\.png/);
+  assert.match(workflow, /simulator-readiness\.txt/);
+  assert.match(workflow, /needs: simulator-launch/);
+});
+
+
+test("native production payloads must prove the exact startup preload graph before packaging", async () => {
+  const [store, native] = await Promise.all([
+    readFile(".github/workflows/store-4.0.0-release.yml", "utf8"),
+    readFile(".github/workflows/ios-4.0.2-native-load-hotfix.yml", "utf8"),
+  ]);
+  const command = "node --experimental-vm-modules scripts/verify-native-entry-preload.mjs dist/public";
+  assert.equal(store.split(command).length - 1, 3);
+  assert.equal(native.split(command).length - 1, 2);
+  assert.ok(store.indexOf(command) < store.indexOf("Generate release receipt"));
+  assert.ok(native.indexOf(command) < native.indexOf("Build simulator app"));
+  assert.ok(native.lastIndexOf(command) < native.indexOf("Resolve Swift packages"));
 });

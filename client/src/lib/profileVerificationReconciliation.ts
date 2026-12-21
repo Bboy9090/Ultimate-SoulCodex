@@ -171,6 +171,7 @@ function hasVerifiedPlacementEvidence(placement: PlacementRecord | undefined): b
   const evidence = placement?.provenance ?? placement?.evidence;
   return Boolean(
     placement?.verificationStatus === "verified" &&
+    (placement.evidenceState == null || placement.evidenceState === "verified") &&
     nonEmptyText(evidence?.source) &&
     nonEmptyText(evidence?.engine) &&
     validIsoLikeTimestamp(evidence?.calculatedAt)

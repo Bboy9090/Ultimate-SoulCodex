@@ -1,8 +1,8 @@
 import { apiFetch } from "./queryClient";
 import { ATLAS_SIGNS, type AtlasSign } from "./astrologyAtlas";
 import type { SharedChartPlacement } from "./friendChartCompatibility";
-import { personalAtlasPlacements } from "./personalAstrologyAtlas";
-import { getVerifiedPlacement } from "./placementVerification";
+import { personalAtlasOverview } from "./personalAstrologyAtlas";
+import { CONNECTION_PLACEMENT_KEYS, type ConnectionPlacementKey } from "./connectionRepository";
 
 /**
  * Client for Soul Circle (server: server/routes/soul-circle.ts, docs/SOUL_CIRCLE.md).
@@ -44,6 +44,21 @@ export type SoulCircleFriend = {
   /** Only on the single-friend endpoint: exactly what this friend can see of me right now. */
   myPreview?: SoulCircleChart | null;
 };
+
+/** Fail closed when two independently fetched Soul Circle endpoints disagree.
+ * Both endpoints project the same consent-scoped friend fields on the server.
+ * Comparison includes the disclosed chart itself: a "shared" status alone is
+ * insufficient if fields were revoked or changed between responses. */
+export function friendProjectionsAgree(
+  roster: Pick<SoulCircleFriend, "id" | "displayName" | "theirChartStatus" | "theirChart" | "iShare">,
+  detail: Pick<SoulCircleFriend, "id" | "displayName" | "theirChartStatus" | "theirChart" | "iShare">,
+): boolean {
+  return roster.id === detail.id
+    && roster.displayName === detail.displayName
+    && roster.theirChartStatus === detail.theirChartStatus
+    && JSON.stringify(roster.theirChart) === JSON.stringify(detail.theirChart)
+    && JSON.stringify(roster.iShare) === JSON.stringify(detail.iShare);
+}
 
 export type SoulCircleInviteRow = {
   id: string;
@@ -175,9 +190,14 @@ const SIGN_SET = new Set<string>(ATLAS_SIGNS);
 
 /** Placements a friend shared, shaped for compareFriendCharts. Unknown signs are dropped, not guessed. */
 export function comparablePlacements(chart: SoulCircleChart | null | undefined): SharedChartPlacement[] {
-  return (chart?.comparisonChart ?? []).flatMap((row) =>
-    SIGN_SET.has(row.sign) ? [{ key: row.key, sign: row.sign as AtlasSign, house: row.house }] : [],
-  );
+  const rows = Array.isArray(chart?.comparisonChart) ? chart.comparisonChart : [];
+  return CONNECTION_PLACEMENT_KEYS.flatMap(key => {
+    const matches = rows.filter(row => row && row.key === key);
+    if (matches.length !== 1 || !SIGN_SET.has(matches[0].sign)) return [];
+    const row = matches[0];
+    const house = Number.isInteger(row.house) && row.house >= 1 && row.house <= 12 ? row.house : undefined;
+    return [{key: key as ConnectionPlacementKey, sign: row.sign as AtlasSign, ...(house === undefined ? {} : {house})}];
+  });
 }
 
 export function inviteUrl(origin: string, path: string): string {
@@ -244,22 +264,18 @@ export function splitUpdates<T extends { read: boolean }>(items: T[], showAll: b
  */
 export function circleSharedPlacements(chart: SoulCircleChart | null | undefined): SharedChartPlacement[] {
   const rows = comparablePlacements(chart).filter(row => row.key !== "moon");
+  const rawMoons = Array.isArray(chart?.comparisonChart) ? chart.comparisonChart.filter(row => row?.key === "moon") : [];
   const moons = comparablePlacements(chart).filter(row => row.key === "moon");
+  if (rawMoons.length > 1 || (rawMoons.length === 1 && moons.length !== 1)) return rows;
   const sign = typeof chart?.moonSign === "string" && SIGN_SET.has(chart.moonSign) ? chart.moonSign as AtlasSign : undefined;
   if (moons.length > 1 || (moons.length === 1 && sign && moons[0].sign !== sign)) return rows;
   if (moons.length === 1) return [...rows, moons[0]];
   return sign ? [...rows, {key:"moon",sign}] : rows;
 }
+/** Only the viewer's own verified signs; a missing house is not a missing sign.
+ * This does not change the fields a friend may share. */
 export function circleViewerPlacements(astrology: any): SharedChartPlacement[] {
-  const rows: SharedChartPlacement[] = personalAtlasPlacements(astrology ?? {})
-    .filter(row => row.kind !== "angle" && row.house)
-    .map(({key,sign,house}) => ({key,sign,house}));
-  const nested=getVerifiedPlacement(astrology?.planets?.moon), root=getVerifiedPlacement(astrology?.moon);
-  const moons=rows.filter(row=>row.key==="moon");
-  const others=rows.filter(row=>row.key!=="moon");
-  if(nested&&root&&nested.sign!==root.sign)return others;
-  const sign=(nested??root)?.sign;
-  if(!sign||!SIGN_SET.has(sign))return others;
-  if(moons.length===1&&moons[0].sign===sign)return rows;
-  return [...others,{key:"moon",sign:sign as AtlasSign}];
+  return personalAtlasOverview(astrology ?? {})
+    .filter(row => row.kind !== "angle" && row.evidenceState === "verified")
+    .map(({key,sign,house}) => ({key,sign,...(house === undefined ? {} : {house})}));
 }
