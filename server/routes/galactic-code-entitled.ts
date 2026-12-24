@@ -1,9 +1,42 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
+import type { GalacticCodeInput } from "../../shared/galactic-code/types";
 import type { IStorage } from "../storage";
 import { getOrGenerateEntitledGalacticCode } from "../services/galactic-code-cache";
+import { generateGalacticCode } from "../services/galactic-code/generator";
+import { projectGalacticCodeForTier } from "../lib/galactic-code-response-access";
 
 type GenerateEntitled = typeof getOrGenerateEntitledGalacticCode;
+
+const DEMO_LOCAL_GALACTIC_INPUT: GalacticCodeInput = {
+  profileId: "demo-local",
+  astrology: {
+    coverage: "partial",
+    evidenceState: "verified",
+    sun: "Virgo",
+    moon: "Virgo",
+    rising: "Scorpio",
+    fieldEvidence: { sun: "verified", moon: "verified", rising: "verified" },
+  },
+  humanDesign: {
+    coverage: "partial",
+    evidenceState: "verified",
+    type: "Generator",
+    strategy: "To Respond",
+    authority: "Sacral",
+    profile: "6/2",
+    fieldEvidence: { type: "verified", strategy: "verified", authority: "verified", profile: "verified" },
+  },
+  numerology: {
+    coverage: "partial",
+    evidenceState: "deterministic",
+    lifePath: 9,
+  },
+  behavior: {
+    evidenceState: "assessed",
+    traits: ["Reflective", "Focused"],
+  },
+};
 
 /**
  * Production HTTP admission boundary for Galactic Code.
@@ -21,8 +54,9 @@ export function galacticCodeHandler(dependencies: {
   const generate = dependencies.generate ?? getOrGenerateEntitledGalacticCode;
 
   return async (req: Request, res: Response) => {
+    const isDemoMode = process.env.DEMO_MODE === "true";
     res.setHeader("Cache-Control", "private, no-store, max-age=0");
-    if (!dependencies.requireDurableFeature(res)) return;
+    if (!isDemoMode && !dependencies.requireDurableFeature(res)) return;
 
     if (!z.object({}).strict().safeParse(req.body ?? {}).success) {
       return res.status(400).json({
@@ -39,6 +73,17 @@ export function galacticCodeHandler(dependencies: {
       const result = await generate(req.params.id, actor, dependencies.storage);
 
       if (result.status === "not_found") {
+        if (isDemoMode && req.params.id.startsWith("local-")) {
+          const fullDemo = generateGalacticCode({
+            ...DEMO_LOCAL_GALACTIC_INPUT,
+            profileId: req.params.id,
+          });
+          return res.status(200).json({
+            revision: "demo-local-v1",
+            tier: "free",
+            result: projectGalacticCodeForTier(fullDemo, "free"),
+          });
+        }
         return res.status(404).json({ message: "Profile not found" });
       }
       if (result.status === "insufficient_verified_evidence") {
