@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocation } from "wouter";
@@ -11,7 +11,7 @@ import {
 import type { OfflineCodexProfile } from "@soulcodex/core";
 import { generateFoundationOfflineCodexProfile } from "@/lib/foundationOfflineCodex";
 import { apiRequest } from "@/lib/queryClient";
-import { loadOfflineProfile, saveOfflineProfile } from "@/lib/offlineProfileStore";
+import { loadOfflineProfile, replaceOfflineProfile, saveOfflineProfile } from "@/lib/offlineProfileStore";
 import { loadActiveProfile, saveActiveProfile } from "@/lib/ActiveProfileRepository";
 import {
   reconcileActiveProfile,
@@ -46,57 +46,9 @@ import {
   User,
 } from "lucide-react";
 
-const BUILT_IN_LOCATIONS: Record<
-  string,
-  { lat: string; lng: string; timezone: string }
-> = {
-  "new york": { lat: "40.7128", lng: "-74.0060", timezone: "America/New_York" },
-  manhattan: { lat: "40.7831", lng: "-73.9712", timezone: "America/New_York" },
-  bronx: { lat: "40.8448", lng: "-73.8648", timezone: "America/New_York" },
-  "bronx new york": { lat: "40.8448", lng: "-73.8648", timezone: "America/New_York" },
-  brooklyn: { lat: "40.6782", lng: "-73.9442", timezone: "America/New_York" },
-  philadelphia: { lat: "39.9526", lng: "-75.1652", timezone: "America/New_York" },
-  "los angeles": { lat: "34.0522", lng: "-118.2437", timezone: "America/Los_Angeles" },
-  chicago: { lat: "41.8781", lng: "-87.6298", timezone: "America/Chicago" },
-  miami: { lat: "25.7617", lng: "-80.1918", timezone: "America/New_York" },
-  "san juan": { lat: "18.4655", lng: "-66.1057", timezone: "America/Puerto_Rico" },
-  "la vega": { lat: "19.2221", lng: "-70.5296", timezone: "America/Santo_Domingo" },
-  "santo domingo": { lat: "18.4861", lng: "-69.9312", timezone: "America/Santo_Domingo" },
-  london: { lat: "51.5074", lng: "-0.1278", timezone: "Europe/London" },
-  paris: { lat: "48.8566", lng: "2.3522", timezone: "Europe/Paris" },
-  tokyo: { lat: "35.6762", lng: "139.6503", timezone: "Asia/Tokyo" },
-};
+import { qualifiedBirthplaceReference } from "@shared/birthplace-reference";
 
-function builtInLocation(value: string) {
-  const normalized = value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-  const inputTokens = normalized.split(/[^a-z0-9]+/).filter(Boolean);
-  const match = Object.entries(BUILT_IN_LOCATIONS)
-    .map(([name, location]) => ({
-      index:
-        normalized === name
-          ? 0
-          : name.split(/[^a-z0-9]+/).filter(Boolean).length < 2
-            ? -1
-            : inputTokens.findIndex((_, start) =>
-                name
-                  .split(/[^a-z0-9]+/)
-                  .filter(Boolean)
-                  .every((token, offset) => inputTokens[start + offset] === token),
-              ),
-      name,
-      location,
-    }))
-    .filter(({ index }) => index >= 0)
-    .sort(
-      (left, right) =>
-        left.index - right.index || right.name.length - left.name.length,
-    )[0];
-  return match?.location ?? null;
-}
+type ResolvedPlace = NonNullable<ReturnType<typeof qualifiedBirthplaceReference>>;
 
 async function requestVerificationWhenOnline(
   data: BirthData,
@@ -118,6 +70,9 @@ async function requestVerificationWhenOnline(
     const latestLocal = await loadOfflineProfile(localProfile.id);
     if (!latestLocal) throw new Error("This local profile was removed during verification.");
     const hydrated = reconcileOfflineProfile(latestLocal, verification, syncedAt, localProfile);
+    // A correction in another tab can supersede this request after it starts.
+    // Compare and replace the reviewed offline snapshot before touching the active mirror.
+    await replaceOfflineProfile(latestLocal, hydrated);
 
     const currentActive = loadActiveProfile().profile;
     if (currentActive?.id === localProfile.id) {
@@ -130,8 +85,6 @@ async function requestVerificationWhenOnline(
         );
       }
     }
-
-    await saveOfflineProfile(hydrated);
 
     if (typeof window !== "undefined") {
       window.dispatchEvent(
@@ -156,6 +109,9 @@ export default function LocalFirstInputForm() {
   const { toast } = useToast();
   const [isCreating, setIsCreating] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
+  const lookupRevision = useRef(0);
+  const [proposedPlace, setProposedPlace] = useState<ResolvedPlace | null>(null);
+  const [locationStatus, setLocationStatus] = useState("");
   const [verifyOnline, setVerifyOnline] = useState(false);
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
@@ -177,10 +133,10 @@ export default function LocalFirstInputForm() {
   const timezone = form.watch("timezone");
   const latitude = form.watch("latitude");
   const longitude = form.watch("longitude");
-  const onlineEvidenceInputsReady = isValidIanaTimezone(timezone);
+  const onlineEvidenceInputsReady = !isLocating && !proposedPlace && isValidIanaTimezone(timezone);
   const exactChartInputsReady = Boolean(
     birthTime &&
-      isValidIanaTimezone(timezone) &&
+      onlineEvidenceInputsReady &&
       isCoordinateWithinRange(latitude, -90, 90) &&
       isCoordinateWithinRange(longitude, -180, 180),
   );
@@ -193,71 +149,92 @@ export default function LocalFirstInputForm() {
       return;
     }
     if (step === 2) {
+      if (isLocating || proposedPlace) return;
       const valid = await form.trigger(["birthLocation", "timezone", "latitude", "longitude"]);
       if (!valid) return;
       setStep(3);
     }
   };
 
+  const invalidateLookup = () => {
+    lookupRevision.current++;
+    setIsLocating(false);
+    setProposedPlace(null);
+  };
+
+  const clearLocationEvidence = () => {
+    invalidateLookup();
+    setVerifyOnline(false);
+    for (const name of ["latitude", "longitude", "timezone"] as const) {
+      form.setValue(name, "", { shouldValidate: true, shouldDirty: true });
+    }
+  };
+
+  const applyLocation = (result: ResolvedPlace) => {
+    form.setValue("birthLocation", result.normalizedPlace, { shouldValidate: true, shouldDirty: true });
+    form.setValue("latitude", result.lat, { shouldValidate: true, shouldDirty: true });
+    form.setValue("longitude", result.lng, { shouldValidate: true, shouldDirty: true });
+    form.setValue("timezone", result.timezone, { shouldValidate: true, shouldDirty: true });
+    setProposedPlace(null);
+    setLocationStatus(`Using ${result.normalizedPlace} · city reference point, not exact birth-site coordinates.`);
+  };
+
   const resolveLocation = async () => {
-    const location = form.getValues("birthLocation");
-    if (!location.trim()) {
-      toast({
-        title: "Location required",
-        description: "Enter the birth city before resolving coordinates.",
-        variant: "destructive",
-      });
+    const location = form.getValues("birthLocation").trim();
+    clearLocationEvidence();
+    const revision = lookupRevision.current;
+    if (!location) {
+      setLocationStatus("Enter the birth city, region and country first.");
       return;
     }
 
     setIsLocating(true);
+    setLocationStatus("Looking up birth location…");
     try {
-      let result = builtInLocation(location);
-
-      if (!result) {
-        if (typeof navigator !== "undefined" && !navigator.onLine) {
-          toast({
-            title: "Location not found offline",
-            description:
-              "Enter latitude, longitude, and the birth location's IANA timezone manually. The reading can still be generated on this device.",
-            variant: "destructive",
-          });
-          return;
-        }
-
-        const response = await apiRequest("POST", "/api/location/resolve", {
-          place: location.trim(),
-        });
-        const resolved = await response.json();
-        result = {
-          lat: String(resolved.latitude),
-          lng: String(resolved.longitude),
-          timezone: String(resolved.timezone),
-        };
+      const local = qualifiedBirthplaceReference(location);
+      if (local) {
+        applyLocation(local);
+        return;
+      }
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        setLocationStatus("No qualified offline match. Add the city, region and country, or enter accuracy details manually.");
+        return;
       }
 
-      form.setValue("latitude", result.lat, { shouldValidate: true });
-      form.setValue("longitude", result.lng, { shouldValidate: true });
-      form.setValue("timezone", result.timezone, { shouldValidate: true });
-
-      toast({
-        title: "Birth location ready",
-        description: `Coordinates and ${result.timezone} were resolved for the birth location. Place lookups use a reference point; for maximum Rising and house precision, replace the coordinates with the exact birth site if you know it.`,
+      const response = await apiRequest("POST", "/api/location/resolve", { place: location });
+      const resolved = await response.json();
+      if (revision !== lookupRevision.current) return;
+      if (typeof resolved.normalizedPlace !== "string" || !resolved.normalizedPlace.trim()
+        || typeof resolved.latitude !== "number" || !isCoordinateWithinRange(resolved.latitude, -90, 90)
+        || typeof resolved.longitude !== "number" || !isCoordinateWithinRange(resolved.longitude, -180, 180)
+        || !isValidIanaTimezone(resolved.timezone)) {
+        throw new Error("Incomplete or invalid location response");
+      }
+      setProposedPlace({
+        normalizedPlace: resolved.normalizedPlace,
+        lat: String(resolved.latitude),
+        lng: String(resolved.longitude),
+        timezone: resolved.timezone,
       });
+      setLocationStatus("Confirm the returned location before its coordinates are used.");
     } catch (error) {
+      if (revision !== lookupRevision.current) return;
       console.warn("[local-first-create] Location lookup failed", error);
-      toast({
-        title: "Online lookup unavailable",
-        description:
-          "Enter latitude, longitude, and the birth location's IANA timezone manually. Soul Codex will not substitute your current device timezone.",
-        variant: "destructive",
-      });
+      setLocationStatus("Location lookup unavailable. Enter accuracy details manually or choose a date-only reading. Soul Codex will not substitute your current device timezone.");
     } finally {
-      setIsLocating(false);
+      if (revision === lookupRevision.current) setIsLocating(false);
     }
   };
 
+  const updateManualLocationValue = (onChange: (value: string) => void, value: string) => {
+    invalidateLookup();
+    setVerifyOnline(false);
+    setLocationStatus("Using manually entered accuracy details. Check that they match the birthplace.");
+    onChange(value);
+  };
+
   const onSubmit = async (data: BirthData) => {
+    if (step !== 3 || isLocating || proposedPlace || isCreating) return;
     setIsCreating(true);
     try {
       const profile = generateFoundationOfflineCodexProfile(data, { includeNameNumerology: tierAllowsCapability(tier, "full_name_numerology") });
@@ -312,7 +289,7 @@ export default function LocalFirstInputForm() {
             ? "Your local reading is ready. The online verification request completed and supported evidence was reconciled into this same local profile."
             : "Your local reading is ready, but online verification did not complete for every component. Any supported results were saved; inspect the profile and retry unresolved components without entering your birth details again. No unresolved result was guessed or promoted."
           : exactChartInputsReady
-            ? "Your exact chart inputs are saved locally. Moon and Rising candidates are calculable, but Soul Codex will not promote them as chart facts until you choose Verify online."
+            ? "Your chart calculation inputs are saved locally. Moon and Rising candidates are calculable, but Soul Codex will not promote them as chart facts until you choose Verify online."
             : "Your local reading is ready. No profile data was uploaded for verification.",
       });
       setLocation(`/profile/${profile.id}`);
@@ -338,15 +315,15 @@ export default function LocalFirstInputForm() {
     <div className="sc-app-shell">
       <Navigation />
       <main className="sc-page pb-20">
-        <section className="mx-auto mb-10 max-w-3xl text-center">
-          <div className="sc-eyebrow mb-4 justify-center">
+        <section className="mx-auto mb-5 max-w-3xl text-center sm:mb-8">
+          <div className="sc-eyebrow mb-2 justify-center">
             <Sparkles className="h-3.5 w-3.5" /> Build your identity map
           </div>
-          <h1 className="sc-display sc-display-gradient text-4xl sm:text-6xl">
-            Start with the facts.<br />Then go deeper.
+          <h1 className="sc-display sc-display-gradient text-3xl sm:text-5xl">
+            Create your Soul Codex
           </h1>
           <p className="sc-lede mx-auto mt-5 max-w-2xl">
-            Three short steps: identity basics, birth details, then an optional verification choice. Your first reading is still created locally on this device.
+            Three short steps: identity basics, birth details, then an optional verification choice. Saved on this device first.
           </p>
         </section>
 
@@ -449,14 +426,34 @@ export default function LocalFirstInputForm() {
                     <FormItem>
                       <FormLabel className="flex items-center gap-1.5 text-[var(--sc-ivory-soft)]"><MapPin className="h-4 w-4" /> Birth location</FormLabel>
                       <div className="flex flex-col gap-2 sm:flex-row">
-                        <FormControl><Input {...field} className={inputClass} placeholder="Nearest known city, state/province, country" data-testid="input-birth-location" /></FormControl>
+                        <FormControl><Input {...field} onChange={(event) => {
+                          if (event.target.value !== field.value) {
+                            clearLocationEvidence();
+                            setLocationStatus("Birthplace changed. Resolve it again or choose a date-only reading.");
+                          }
+                          field.onChange(event);
+                        }} className={inputClass} placeholder="Nearest known city, state/province, country" data-testid="input-birth-location" /></FormControl>
                         <button type="button" className="flex h-12 items-center justify-center rounded-xl border border-[var(--sc-line-gold)] bg-[rgba(217,182,111,.06)] px-5 text-sm font-semibold text-[var(--sc-gold-bright)] transition hover:bg-[rgba(217,182,111,.12)] disabled:opacity-60" onClick={resolveLocation} disabled={isLocating} aria-busy={isLocating} data-testid="button-location-lookup">
                           {isLocating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <MapPin className="mr-2 h-4 w-4" />}Use birthplace
                         </button>
                       </div>
                       <FormMessage />
+                      <p role="status" aria-live="polite" id="birthplace-resolution-status" data-testid="birthplace-resolution-status" className="text-xs leading-5 text-[var(--sc-ivory-soft)]">{locationStatus}</p>
+                      {proposedPlace && (
+                        <div className="rounded-xl border border-[var(--sc-line-gold)] p-3 space-y-2" data-testid="birthplace-confirmation">
+                          <p className="text-sm font-medium text-[var(--sc-ivory)]">{proposedPlace.normalizedPlace}</p>
+                          <p className="text-xs text-[var(--sc-stone)]">{proposedPlace.timezone}</p>
+                          <div className="flex flex-wrap gap-2">
+                            <button type="button" className="sc-button-primary min-h-12" onClick={() => applyLocation(proposedPlace)}>Confirm birthplace</button>
+                            <button type="button" className="sc-button-secondary min-h-12" onClick={() => {
+                              clearLocationEvidence();
+                              setLocationStatus("Location not confirmed. Refine the city, region and country, or enter details manually.");
+                            }}>Not the right place</button>
+                          </div>
+                        </div>
+                      )}
                       <FormDescription className="text-xs leading-5 text-[var(--sc-stone)]">
-                        If the exact birthplace is unknown, enter the nearest known city when available. Leave it blank rather than guessing. Tap Use birthplace and Soul Codex will determine the coordinates and timezone needed for the chart. Built-in cities resolve on-device; otherwise only the entered place text is sent to Soul Codex&apos;s location resolver. Your current device timezone or location is never substituted for the birthplace. If automatic lookup is unavailable, Advanced accuracy details lets you enter the calculation details manually.
+                        Enter a known city, region and country. Built-in cities resolve on-device; other lookups send only the place text. Confirm the result, or enter details manually below. Your device location is never substituted.
                       </FormDescription>
                     </FormItem>
                   )}
@@ -472,15 +469,25 @@ export default function LocalFirstInputForm() {
                   </summary>
                   <div className="mt-5 border-t border-[var(--sc-line)] pt-5">
                     <p className="mb-4 text-xs leading-5 text-[var(--sc-stone)]">
-                      Use these only if automatic birthplace resolution is unavailable or you want to inspect the exact coordinates and timezone used for calculation.
+                      Review the resolved values or enter known birth-site coordinates and timezone manually. Empty fields remain unknown.
                     </p>
                     <div className="grid gap-4 sm:grid-cols-3">
-                      <FormField control={form.control} name="latitude" render={({ field }) => (<FormItem><FormLabel className="text-xs text-[var(--sc-stone)]">Latitude</FormLabel><FormControl><Input {...field} className={inputClass} placeholder="40.7128" /></FormControl><FormMessage /></FormItem>)} />
-                      <FormField control={form.control} name="longitude" render={({ field }) => (<FormItem><FormLabel className="text-xs text-[var(--sc-stone)]">Longitude</FormLabel><FormControl><Input {...field} className={inputClass} placeholder="-74.0060" /></FormControl><FormMessage /></FormItem>)} />
-                      <FormField control={form.control} name="timezone" render={({ field }) => (<FormItem><FormLabel className="text-xs text-[var(--sc-stone)]">Birth-place timezone</FormLabel><FormControl><Input {...field} className={inputClass} placeholder="America/New_York" /></FormControl><FormMessage /></FormItem>)} />
+                      <FormField control={form.control} name="latitude" render={({ field }) => (<FormItem><FormLabel className="text-xs text-[var(--sc-stone)]">Latitude</FormLabel><FormControl><Input {...field} onChange={(event) => updateManualLocationValue(field.onChange, event.target.value)} className={inputClass} placeholder="e.g. 40.7128" /></FormControl><FormMessage /></FormItem>)} />
+                      <FormField control={form.control} name="longitude" render={({ field }) => (<FormItem><FormLabel className="text-xs text-[var(--sc-stone)]">Longitude</FormLabel><FormControl><Input {...field} onChange={(event) => updateManualLocationValue(field.onChange, event.target.value)} className={inputClass} placeholder="e.g. -74.0060" /></FormControl><FormMessage /></FormItem>)} />
+                      <FormField control={form.control} name="timezone" render={({ field }) => (<FormItem><FormLabel className="text-xs text-[var(--sc-stone)]">Birth-place timezone</FormLabel><FormControl><Input {...field} onChange={(event) => updateManualLocationValue(field.onChange, event.target.value)} className={inputClass} placeholder="e.g. America/New_York" /></FormControl><FormMessage /></FormItem>)} />
                     </div>
                   </div>
                 </details>
+                {birthTime && !isValidIanaTimezone(timezone) && !isLocating && !proposedPlace && (
+                  <div className="space-y-3 rounded-xl border border-[var(--sc-line)] p-4" data-testid="timezone-required-guidance">
+                    <p className="text-sm text-[var(--sc-ivory-soft)]">A timed chart needs a birth-place timezone. Resolve the city, enter it manually, or explicitly omit the time and continue.</p>
+                    <button type="button" className="sc-button-secondary min-h-12" onClick={async () => {
+                      form.setValue("birthTime", "", { shouldDirty: true, shouldValidate: true });
+                      setVerifyOnline(false);
+                      await advanceStep();
+                    }}>Continue with date only</button>
+                  </div>
+                )}
 
                   </>
                 )}
@@ -492,11 +499,11 @@ export default function LocalFirstInputForm() {
                     <ShieldCheck className={`mt-0.5 h-5 w-5 shrink-0 ${exactChartInputsReady ? "text-[var(--sc-teal)]" : "text-[var(--sc-stone)]"}`} />
                     <div>
                       <p className="text-sm font-semibold text-[var(--sc-ivory)]">
-                        {exactChartInputsReady ? "Exact chart inputs are ready" : "Chart input status"}
+                        {exactChartInputsReady ? "Chart calculation inputs are ready" : "Chart input status"}
                       </p>
                       <p className="mt-1 text-xs leading-5 text-[var(--sc-stone)]">
                         {exactChartInputsReady
-                          ? "You supplied birth time, birth-place timezone, latitude, and longitude. Soul Codex can calculate Moon and Rising candidates. Independent online verification is the only remaining step before those values are promoted as chart facts."
+                          ? "You supplied birth time, birth-place timezone, latitude, and longitude. Soul Codex can calculate Moon and Rising candidates. Online verification checks the calculations against the supplied details; a city reference point is not an exact birth site."
                           : birthTime
                             ? "Planetary zodiac positions can still be calculated when the birth instant is known, but Ascendant, houses, Midheaven, and other location-sensitive geometry require the birthplace timezone and coordinates. Add the nearest known city to unlock those layers."
                             : "With birth time unknown, Soul Codex can use a full-day range sweep when the birth-place timezone is known. Stable placements may be used with range provenance; changing placements branch by time window. Missing location/timezone stays unavailable rather than guessed."}
@@ -527,7 +534,7 @@ export default function LocalFirstInputForm() {
                   </span>
                 </label>
 
-                <button type="submit" className="sc-button-primary h-14 w-full justify-center text-[15px]" disabled={isCreating} aria-busy={isCreating} data-testid="button-create-profile">
+                <button type="submit" className="sc-button-primary h-14 w-full justify-center text-[15px] disabled:cursor-not-allowed disabled:opacity-40" disabled={isCreating} aria-busy={isCreating} data-testid="button-create-profile">
                   {isCreating ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Building your Codex...</> : <>Create my Soul Codex <ArrowRight className="ml-2 h-4 w-4" /></>}
                 </button>
                   </>
@@ -546,8 +553,10 @@ export default function LocalFirstInputForm() {
                   {step < 3 ? (
                     <button
                       type="button"
-                      className="sc-button-primary justify-center"
+                      className="sc-button-primary justify-center disabled:cursor-not-allowed disabled:opacity-40"
+                      aria-describedby={step === 2 && (isLocating || proposedPlace) ? "birthplace-resolution-status" : undefined}
                       onClick={() => void advanceStep()}
+                      disabled={step === 2 && (isLocating || Boolean(proposedPlace))}
                       data-testid="button-onboarding-next"
                     >
                       Continue <ArrowRight className="ml-2 h-4 w-4" />

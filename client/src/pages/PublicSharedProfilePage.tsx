@@ -15,6 +15,13 @@ type PublicProjection = {
 
 export default function PublicSharedProfilePage() {
   const { token } = useParams();
+  // Keep saved/comparison UI scoped to this link even when the router reuses
+  // the same page instance for another token.
+  return <PublicShareViewer key={token ?? ""} token={token} />;
+}
+
+function PublicShareViewer({ token }: { token?: string }) {
+  const [offline, setOffline] = useState(() => typeof navigator !== "undefined" && !navigator.onLine);
   const [savedConnection, setSavedConnection] = useState<SavedConnection | null>(null);
   const [saveError, setSaveError] = useState("");
 
@@ -33,26 +40,51 @@ export default function PublicSharedProfilePage() {
       else meta.remove();
     };
   }, []);
-  const { data, isLoading, error } = useQuery<PublicProjection>({
+  useEffect(() => {
+    const updateNetwork = () => setOffline(!navigator.onLine);
+    window.addEventListener("online", updateNetwork);
+    window.addEventListener("offline", updateNetwork);
+    return () => {
+      window.removeEventListener("online", updateNetwork);
+      window.removeEventListener("offline", updateNetwork);
+    };
+  }, []);
+
+  const { data, isPending, isFetching, error, refetch } = useQuery<PublicProjection>({
     queryKey: ["public-share", token],
     enabled: Boolean(token),
     retry: false,
-    queryFn: async () => {
+    // The app's ordinary profile queries intentionally inherit infinite
+    // staleness. Public shares must re-check the owner's ability to revoke.
+    staleTime: 0,
+    gcTime: 0,
+    networkMode: "always",
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
+    refetchInterval: 30_000,
+    queryFn: async ({ signal }) => {
       const response = await fetch(`/api/public-shares/${encodeURIComponent(String(token))}`, {
         credentials: "omit",
         cache: "no-store",
+        signal,
       });
-      if (!response.ok) throw new Error("public_share_unavailable");
-      return response.json();
+      if (!response.ok) throw new Error(response.status === 404 || response.status === 410 ? "public_share_unavailable" : "public_share_check_failed");
+      const snapshot = await response.json();
+      if (snapshot?.version !== 1 || !snapshot.fields || typeof snapshot.fields !== "object" || Array.isArray(snapshot.fields)) {
+        throw new Error("public_share_check_failed");
+      }
+      return snapshot;
     },
   });
 
-  if (isLoading) {
-    return <div className="sc-app-shell"><Navigation /><main className="mx-auto flex min-h-screen max-w-3xl items-center justify-center px-4"><p className="text-[var(--sc-stone)]">Opening shared Soul Codex card…</p></main></div>;
+  if (!offline && token && (isPending || isFetching)) {
+    return <div className="sc-app-shell"><Navigation /><main className="mx-auto flex min-h-screen max-w-3xl items-center justify-center px-4"><p role="status" className="text-[var(--sc-stone)]">Checking shared Soul Codex card…</p></main></div>;
   }
 
-  if (error || !data) {
-    const offline = typeof navigator !== "undefined" && !navigator.onLine;
+  // A stale cached snapshot is never an authorization to display or save it.
+  if (offline || error || !data || !token) {
+    const unavailable = error?.message === "public_share_unavailable" || !token;
     return (
       <div className="sc-app-shell">
         <Navigation />
@@ -60,13 +92,15 @@ export default function PublicSharedProfilePage() {
           <div className="sc-panel p-8 text-center">
             <ShieldCheck className="mx-auto mb-4 h-10 w-10 text-[var(--sc-stone)]" />
             <h1 className="font-serif text-2xl text-[var(--sc-ivory)]">
-              {offline ? "Connection required" : "Shared card unavailable"}
+              {offline ? "Connection required" : unavailable ? "Shared card unavailable" : "Unable to check shared card"}
             </h1>
             <p className="mt-3 text-sm leading-6 text-[var(--sc-stone)]">
               {offline
                 ? "Public Soul Codex cards are deliberately not cached with private app data. Reconnect to verify this link and load its sanitized snapshot."
-                : "This link may have been revoked, mistyped, or never created."}
+                : unavailable ? "This link may have been revoked, mistyped, or never created."
+                : "The share could not be checked right now. Try again before viewing or saving it."}
             </p>
+            {token && !offline && <button type="button" className="sc-button-secondary mt-5 mr-3" onClick={() => void refetch()}>Check again</button>}
             <Link href="/" className="sc-button-primary mt-5 inline-flex"><ArrowLeft className="mr-2 h-4 w-4" /> Soul Codex home</Link>
           </div>
         </main>

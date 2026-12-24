@@ -1,0 +1,103 @@
+/* Original bundled vista and scalable instrument geometry. These layers are
+ * decorative; angles, anchors and tap controls live in the SVG above them. */
+.sco-planetarium-stage {
+  isolation: isolate;
+  border-radius: 1.15rem;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(68,61,107,.14), #0a0c1a66 47%, #070915dc 75%),
+    linear-gradient(135deg, #08101de3, #1b173b9e 52%, #08101dec),
+    url('../assets/omniverse-vista.webp') 64% 42% / cover;
+  box-shadow: inset 0 0 0 1px #a69cce38, inset 0 0 36px #03040a99, 0 15px 40px #04050c65;
+}
+.sco-planetarium-stage > svg {position: relative; z-index: 1; display: block;}
+.sco-planetarium-halo {
+  position: absolute;
+  inset: 4%;
+  pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 30% 32%, #7c66d52a, transparent 52%), radial-gradient(ellipse at 70% 68%, #58cfcf25, transparent 58%);
+}
+/* HTML compositor layers avoid the engine-dependent SVG transform origin.
+ * Their boxes occupy the exact same centered decorative disc. */
+.sco-planetarium-stage :is(.sco-planetarium-far-stars,.sco-planetarium-orbital-light) {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  z-index: 0;
+}
+.sco-planetarium-far-stars {
+  background:
+    radial-gradient(circle at 17% 44%, #d7c3ff 0 1px, transparent 2.2px),
+    radial-gradient(circle at 65% 22%, #c0fff0 0 1px, transparent 2px),
+    radial-gradient(circle at 35% 79%, #eacb94 0 1.1px, transparent 2.4px),
+    radial-gradient(circle at 78% 56%, #f3e3fc 0 1px, transparent 2px),
+    radial-gradient(circle at 42% 17%, #fdf4e4 0 .7px, transparent 1.7px),
+    radial-gradient(circle at 74% 74%, #c5afff 0 1px, transparent 2.2px),
+    radial-gradient(circle at 26% 27%, #badcfa 0 .8px, transparent 1.7px),
+    radial-gradient(circle at 58% 84%, #f1e2ff 0 .8px, transparent 2px);
+  opacity: .8;
+}
+.sco-planetarium-orbital-light {
+  background:
+    radial-gradient(circle at 50% 13.33%, #a5ffe8 0 1px, #72d8c597 1.6px, transparent 4px),
+    radial-gradient(circle at 86.67% 50%, #ffe1a0 0 1px, #d9b66f90 1.6px, transparent 3px),
+    radial-gradient(circle at 50% 86.67%, #ebd9ff 0 1px, #9a74dc90 1.6px, transparent 4px);
+}
+.sco-planetarium-stage .sco-planetarium-beacon { transform-origin: 180px 180px; }
+/* Only decoration moves. The degree ticks, longitude ray, anchors, controls,
+ * glyphs and reading remain stationary in every mode. No JS frame loop. */
+.sco-planetarium-stage[data-motion-state="full"] .sco-planetarium-far-stars { animation: sco-planetarium-spin 180s linear infinite reverse; }
+.sco-planetarium-stage[data-motion-state="full"] .sco-planetarium-orbital-light { animation: sco-planetarium-spin 96s linear infinite; }
+.sco-planetarium-stage:is([data-motion-state="full"],[data-motion-state="ambient"]) .sco-planetarium-beacon { animation: sco-planetarium-breathe 7s ease-in-out infinite; }
+.sco-planetarium-stage:is([data-motion-state="full"],[data-motion-state="ambient"]) .sco-planetarium-halo { animation: sco-planetarium-breathe 13s ease-in-out infinite; }
+@keyframes sco-planetarium-spin {to {transform: rotate(360deg);}}
+@keyframes sco-planetarium-breathe {0%,100% {opacity: .60;} 50% {opacity: 1;}}
+.sco-planetarium-pause { display: inline-flex; color: #d2cbe6; }
+.sco-planetarium-picker {
+  position: relative;
+  min-width: 0;
+  min-height: 48px;
+  overflow-wrap: anywhere;
+  border: 1px solid #847ba54f;
+  background: linear-gradient(145deg,#25233e,#131827);
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+.sco-planetarium-picker[aria-pressed="true"] {
+  border-color: #e6ca94;
+  background: linear-gradient(135deg,#392f48,#182f3e);
+  box-shadow: inset 3px 0 #e6ca94;
+}
+.sco-planetarium-picker:focus-visible {outline: 2px solid #f9e2ae;outline-offset: 2px;}
+@media (hover:hover) and (pointer:fine) {.sco-planetarium-picker:hover {border-color:#cfb78c;}}
+.sco-planetarium-inspector {
+  border: 1px solid #c5aa745c;
+  background: radial-gradient(ellipse at top right,#50417126,transparent 62%),linear-gradient(145deg,#222238,#111a29);
+  box-shadow: inset 0 1px #e9d5b419;
+}
+.sco-personal-observatory .sco-personal-sky {
+  background: radial-gradient(circle at 50% 50%, #26274288, #07101ecc 72%), url('../assets/omniverse-vista.webp') 68% 44% / cover;
+}
+.sco-personal-observatory .sco-stage-caption {
+  display: grid;
+  gap: .15rem;
+  padding: .6rem .85rem;
+  margin: 0;
+  border: 1px solid #a59bb04f;
+  border-radius: .75rem;
+  background: #111a2a;
+  min-width: 0;
+}
+.sco-personal-observatory .sco-stage-caption strong { font-size: .9rem; color: #f2d8a5; overflow-wrap: anywhere;}
+.sco-personal-observatory .sco-stage-caption span { font-size: .75rem; color: #cbd2e1; line-height: 1.4;}
+@media (prefers-reduced-motion: reduce) {
+  .sco-planetarium-stage *, .sco-planetarium-picker { animation: none !important; transition: none !important; }
+}
+html[data-cosmic-motion="still"] .sco-planetarium-stage *, html[data-cosmic-motion="still"] .sco-planetarium-picker { animation: none !important; transition: none !important; }
+@media (prefers-contrast: more) {
+  .sco-planetarium-stage, .sco-personal-sky, .sco-planetarium-inspector, .sco-planetarium-picker {background: #080d18;}
+  .sco-planetarium-picker {border-color: #a9a9ba;}
+  .sco-planetarium-picker[aria-pressed="true"] {border:2px solid #ffdda1;}
+  .sco-planetarium-halo {display:none;}
+}

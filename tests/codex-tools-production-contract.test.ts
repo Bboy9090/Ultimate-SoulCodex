@@ -114,7 +114,20 @@ test("Before You Act accepts only message text and never a caller-supplied profi
     assert.deepEqual(body.evidence.verifiedFactsUsed, []);
     assert.match(body.evidence.note, /text-pattern heuristic/i);
     assert.doesNotMatch(JSON.stringify(body), /Fake Moon|Fake Design/);
-    assert.doesNotMatch(body.action, /Send it\. It's ready/i);
+    assert.doesNotMatch(JSON.stringify(body), /safe to send|your instinct is tracking|move forward|send it\. it.s ready|trust it/i);
+    assert.match(body.meaning, /cannot establish intent, safety, accuracy/i);
+    assert.equal(body.extras.markerLevel, "few");
+    assert.equal(Object.hasOwn(body.extras, "risk"), false);
+    for (const text of ["Meet me tonight.", "You always do this! I can't believe it!", "I feel hurt and anxious and frustrated."]) {
+      const checked = await fetch(`${baseUrl}/api/codex-tools/before-you-act`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }),
+      });
+      assert.equal(checked.status, 200);
+      const result = await json(checked);
+      assert.doesNotMatch(JSON.stringify(result), /safe to send|your instinct is tracking|move forward|send it\. it.s ready|trust it/i);
+      assert.match(result.meaning, /cannot establish intent, safety, accuracy/i);
+      assert.equal(result.evidence.personalizedFromProfile, false);
+    }
   });
 });
 

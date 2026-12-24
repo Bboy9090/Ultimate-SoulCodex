@@ -101,27 +101,30 @@ function EvidenceState({ result, sunStatus }: { result: Result | null; sunStatus
 export default function CompatibilityExplorerPage() {
   const { profile, isLoading: profileLoading, isCorrupted, reason: profileError } = useActiveProfile();
   const [mode, setMode] = useState<Mode>("love");
-  const [result, setResult] = useState<Result | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [requestState, setRequestState] = useState<{ key: string; result: Result | null; loading: boolean; error: string } | null>(null);
   const [requestRevision, setRequestRevision] = useState(0);
 
   const compatibilityProfile = useMemo(() => buildCompatibilityProfilePayload(profile), [profile]);
+  // Compatibility is derived from current profile evidence, not just the stable
+  // profile ID. A birth correction invalidates the display before the next fetch.
+  const resultKey = JSON.stringify([profile?.id, profile?.updatedAt, compatibilityProfile, mode, requestRevision]);
+  const currentRequest = requestState?.key === resultKey ? requestState : null;
+  const result = currentRequest?.result ?? null;
+  const loading = currentRequest?.loading ?? Boolean(profile);
+  const error = currentRequest?.error ?? "";
   const verifiedSun = useMemo(() => getVerifiedPlacement(placementCandidate(profile, "sun")), [profile]);
   const sunStatus = placementDisplayStatus(placementCandidate(profile, "sun"));
 
   useEffect(() => {
     if (!profile) {
-      setLoading(false);
-      setResult(null);
+      setRequestState(null);
       return;
     }
 
     let cancelled = false;
 
     async function load() {
-      setLoading(true);
-      setError("");
+      setRequestState({ key: resultKey, result: null, loading: true, error: "" });
       try {
         const response = await apiFetch("/api/compatibility/archetype-matches", {
           method: "POST",
@@ -130,29 +133,28 @@ export default function CompatibilityExplorerPage() {
         });
         const payload = await response.json().catch(() => ({}));
         if (!cancelled) {
-          setResult(payload);
-          if (!response.ok && response.status !== 422) {
-            setError(apiErrorMessage(response.status, payload));
-          }
+          setRequestState({
+            key: resultKey, result: payload, loading: false,
+            error: !response.ok && response.status !== 422 ? apiErrorMessage(response.status, payload) : "",
+          });
         }
       } catch (cause) {
         if (!cancelled) {
-          setError(
-            cause instanceof TypeError
+          setRequestState({
+            key: resultKey, result: null, loading: false,
+            error: cause instanceof TypeError
               ? "Compatibility could not reach the server. Check your connection and try again."
               : cause instanceof Error
                 ? cause.message
                 : "Compatibility could not be generated.",
-          );
+          });
         }
-      } finally {
-        if (!cancelled) setLoading(false);
       }
     }
 
     void load();
     return () => { cancelled = true; };
-  }, [profile, compatibilityProfile, mode, requestRevision]);
+  }, [profile, compatibilityProfile, mode, requestRevision, resultKey]);
 
   const ranked = useMemo(
     () => [...(result?.all ?? [])].sort((a, b) => matchScore(b, mode) - matchScore(a, mode)),

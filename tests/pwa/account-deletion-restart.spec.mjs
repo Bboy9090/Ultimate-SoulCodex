@@ -167,9 +167,14 @@ test("Settings deletion clears Web Storage and offline IndexedDB even when a sec
     await page.getByRole("button", { name: /Delete Account & Data/i }).click();
 
     await expect(page).toHaveURL(/\/delete-account$/);
-    await expect(page.getByRole("heading", { name: /Delete Account & Data/i })).toBeVisible();
-
+    await expect(page.getByRole("heading", { level: 1, name: "Delete your Soul Codex account and data", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "This cannot be undone.", exact: true })).toBeVisible();
+    const deleteButton = page.getByRole("button", { name: /Permanently Delete My Data/i });
+    await expect(deleteButton).toBeDisabled();
+    await page.locator("#delete-confirmation").fill("DELET");
+    await expect(deleteButton).toBeDisabled();
     await page.locator("#delete-confirmation").fill("DELETE");
+    await expect(deleteButton).toBeEnabled();
     await Promise.all([
       page.waitForURL(/\/\?accountDeleted=1$/),
       page.getByRole("button", { name: /Permanently Delete My Data/i }).click(),

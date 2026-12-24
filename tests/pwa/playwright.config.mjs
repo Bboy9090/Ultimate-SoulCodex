@@ -3,7 +3,7 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: ".",
   testMatch:
-    /(offline-shell|project-clarity|foundation-profile-journey|foundation-consumer-responsive|account-deletion-restart|navigation-planetary)\.spec\.mjs/,
+    /(offline-shell|project-clarity|foundation-profile-journey|foundation-consumer-responsive|account-deletion-restart|navigation-planetary|cosmic-planetarium|local-profile-correction|public-share-freshness|soul-circle-wave40)\.spec\.mjs/,
   timeout: 180_000,
   expect: { timeout: 20_000 },
   fullyParallel: false,

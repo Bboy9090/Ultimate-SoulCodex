@@ -1,4 +1,6 @@
-import { lazy, Suspense } from "react";
+import NumerologyConstellation from "@/components/NumerologyConstellation";
+import HumanDesignCoreReflection from "@/components/HumanDesignCoreReflection";
+import { useState, lazy, Suspense } from "react";
 import { Link } from "wouter";
 import {
   Calculator,
@@ -14,7 +16,7 @@ import {
 } from "lucide-react";
 import Navigation from "@/components/navigation";
 import UltimateCodexPanel from "@/components/UltimateCodexPanel";
-import { hasCompleteMinuteRangeEvidence, type PlacementLike } from "@soulcodex/core";
+import { hasCompleteMinuteRangeEvidence, calcAvailableNameNumerology, calcLifePath, calcBirthday, calcPersonalYear, type PlacementLike } from "@soulcodex/core";
 import { useActiveProfile } from "@/hooks/useActiveProfile";
 import { useProductAccess } from "@/hooks/useProductAccess";
 import { tierAllowsCapability } from "@shared/product-access";
@@ -25,6 +27,7 @@ import { buildUltimateCodexSynthesis } from "@/lib/ultimateCodexSynthesis";
 
 const InteractivePlanetarySystem = lazy(() => import("@/components/InteractivePlanetarySystem"));
 const InteractivePlanetaryPreview = lazy(() => import("@/components/InteractivePlanetaryPreview"));
+const OmniverseTraditions = lazy(() => import("@/components/OmniverseTraditions"));
 
 type Placement = PlacementLike & {
   reason?: string;
@@ -153,6 +156,11 @@ function NumberRow({ label, value }: { label: string; value: unknown }) {
   );
 }
 
+function TraditionsDisclosure(){
+ const [open,setOpen]=useState(false);
+ return <details className="sc-panel mt-6 p-4" onToggle={event=>setOpen(event.currentTarget.open)}><summary className="min-h-11 cursor-pointer font-semibold">Explore additional symbolic traditions</summary>{open&&<Suspense fallback={<p role="status">Opening traditions observatory…</p>}><OmniverseTraditions /></Suspense>}</details>;
+}
+
 export default function SystemsDetailsPage() {
   const { profile, status } = useActiveProfile();
   const { tier } = useProductAccess();
@@ -167,6 +175,7 @@ export default function SystemsDetailsPage() {
               <InteractivePlanetaryPreview />
             </Suspense>
           </div>
+          <div className="mx-auto max-w-5xl"><TraditionsDisclosure /></div>
           <div className="sc-panel mx-auto mt-6 max-w-5xl p-6 text-center">
             <Database className="mx-auto mb-3 h-7 w-7 text-[var(--sc-gold)]" />
             <h1 className="font-serif text-2xl font-medium text-[var(--sc-ivory)]">No active profile to inspect</h1>
@@ -187,7 +196,9 @@ export default function SystemsDetailsPage() {
   const sunPlacement = (astrology.sun ?? placements.sun) as Placement | undefined;
   const moonPlacement = (astrology.moon ?? placements.moon) as Placement | undefined;
   const risingPlacement = (astrology.rising ?? placements.rising) as Placement | undefined;
-  const numerology = (profile.numerologyData ?? profile.personalNumbers ?? {}) as Record<string, any>;
+  const safeNumber = (calculate:()=>number):number|null => { try { return calculate(); } catch { return null; } };
+  const birthDate = profile.birthDate;
+  const numerology = {lifePath:birthDate?safeNumber(()=>calcLifePath(birthDate)):null,birthday:birthDate?safeNumber(()=>calcBirthday(birthDate)):null,personalYear:birthDate?safeNumber(()=>calcPersonalYear(birthDate,new Date().getFullYear())):null,...calcAvailableNameNumerology(profile.fullBirthName,birthDate)};
   const humanDesign = (profile.humanDesignData ?? {}) as Record<string, any>;
   const canSeeFullNumerology = tierAllowsCapability(tier, "full_name_numerology");
   const canSeeHumanDesignCore = tierAllowsCapability(tier, "human_design_core");
@@ -244,6 +255,7 @@ export default function SystemsDetailsPage() {
 
         <section id="combined-synthesis" className="mx-auto mb-5 max-w-5xl scroll-mt-28">
           <UltimateCodexPanel synthesis={ultimateCodex} />
+          <TraditionsDisclosure />
         </section>
 
         <div className="mx-auto max-w-5xl space-y-5">
@@ -310,15 +322,7 @@ export default function SystemsDetailsPage() {
                 <p className="mt-1 text-sm leading-6 text-[var(--sc-stone)]">The arithmetic is deterministic under Soul Codex&apos;s documented reduction rules. The spiritual or psychological meaning remains symbolic.</p>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              <NumberRow label="Life Path" value={profile.lifePathNumber ?? numerology.lifePath} />
-              <NumberRow label="Birthday" value={numerology.birthday} />
-              <NumberRow label="Expression" value={canSeeFullNumerology ? numerology.expression : "Soul Codex+"} />
-              <NumberRow label="Soul Urge" value={canSeeFullNumerology ? numerology.soulUrge : "Soul Codex+"} />
-              <NumberRow label="Personality" value={canSeeFullNumerology ? numerology.personality : "Soul Codex+"} />
-              <NumberRow label="Maturity" value={canSeeFullNumerology ? numerology.maturity : "Soul Codex+"} />
-              <NumberRow label="Personal Year" value={numerology.personalYear} />
-            </div>
+            <NumerologyConstellation values={numerology} birthDate={birthDate} calendarYear={new Date().getFullYear()} allowName={canSeeFullNumerology} />
             <p className="mt-3 text-xs leading-5 text-[var(--sc-stone)]">Life Path and Birthday are deterministic from birth date. Expression, Soul Urge, Personality Number, and Maturity require the explicit full birth name and remain unavailable when it is missing. Personal Year is a date-based changing cycle and is kept out of the permanent Codex fingerprint.</p>
             <div className="mt-4 rounded-2xl border border-[var(--sc-line)] bg-white/[0.02] p-4 text-xs leading-6 text-[var(--sc-stone)]">
               <strong className="text-[var(--sc-ivory)]">Why another app might show a different Life Path:</strong> systems can differ in date normalization, reduction order, and treatment of master numbers. Soul Codex preserves 11, 22, and 33 where the current formula defines them instead of silently reducing them.
@@ -341,6 +345,7 @@ export default function SystemsDetailsPage() {
                   <NumberRow label="Authority" value={humanDesign.authority} />
                   <NumberRow label="Profile" value={humanDesign.profile} />
                 </div>
+                <HumanDesignCoreReflection data={humanDesign} />
                 {canSeeHumanDesignDepth ? (
                   <>
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

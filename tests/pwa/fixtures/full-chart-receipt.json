@@ -1,0 +1,332 @@
+{
+  "testFixture": true,
+  "astrologyData": {
+    "sun": {
+      "verificationStatus": "verified",
+      "sign": "Virgo",
+      "evidence": {
+        "source": "independent ephemeris comparison",
+        "engine": "soulcodex-test-reference@1",
+        "calculatedAt": "2026-09-21T01:00:00.000Z",
+        "inputTimestamp": "1990-09-17T15:11:00.000Z"
+      }
+    },
+    "moon": {
+      "verificationStatus": "verified",
+      "sign": "Virgo",
+      "evidence": {
+        "source": "independent ephemeris comparison",
+        "engine": "soulcodex-test-reference@1",
+        "calculatedAt": "2026-09-21T01:00:00.000Z",
+        "inputTimestamp": "1990-09-17T15:11:00.000Z"
+      }
+    },
+    "rising": {
+      "verificationStatus": "verified",
+      "sign": "Scorpio",
+      "evidence": {
+        "source": "independent ephemeris comparison",
+        "engine": "soulcodex-test-reference@1",
+        "calculatedAt": "2026-09-21T01:00:00.000Z",
+        "inputTimestamp": "1990-09-17T15:11:00.000Z"
+      }
+    },
+    "planets": {
+      "sun": {
+        "verificationStatus": "verified",
+        "sign": "Virgo",
+        "evidence": {
+          "source": "independent ephemeris comparison",
+          "engine": "soulcodex-test-reference@1",
+          "calculatedAt": "2026-09-21T01:00:00.000Z",
+          "inputTimestamp": "1990-09-17T15:11:00.000Z"
+        }
+      },
+      "moon": {
+        "verificationStatus": "verified",
+        "sign": "Virgo",
+        "evidence": {
+          "source": "independent ephemeris comparison",
+          "engine": "soulcodex-test-reference@1",
+          "calculatedAt": "2026-09-21T01:00:00.000Z",
+          "inputTimestamp": "1990-09-17T15:11:00.000Z"
+        }
+      },
+      "mercury": {
+        "verificationStatus": "verified",
+        "sign": "Virgo",
+        "evidence": {
+          "source": "independent ephemeris comparison",
+          "engine": "soulcodex-test-reference@1",
+          "calculatedAt": "2026-09-21T01:00:00.000Z",
+          "inputTimestamp": "1990-09-17T15:11:00.000Z"
+        }
+      },
+      "venus": {
+        "verificationStatus": "verified",
+        "sign": "Virgo",
+        "evidence": {
+          "source": "independent ephemeris comparison",
+          "engine": "soulcodex-test-reference@1",
+          "calculatedAt": "2026-09-21T01:00:00.000Z",
+          "inputTimestamp": "1990-09-17T15:11:00.000Z"
+        }
+      },
+      "mars": {
+        "verificationStatus": "verified",
+        "sign": "Gemini",
+        "evidence": {
+          "source": "independent ephemeris comparison",
+          "engine": "soulcodex-test-reference@1",
+          "calculatedAt": "2026-09-21T01:00:00.000Z",
+          "inputTimestamp": "1990-09-17T15:11:00.000Z"
+        }
+      },
+      "jupiter": {
+        "verificationStatus": "verified",
+        "sign": "Leo",
+        "evidence": {
+          "source": "independent ephemeris comparison",
+          "engine": "soulcodex-test-reference@1",
+          "calculatedAt": "2026-09-21T01:00:00.000Z",
+          "inputTimestamp": "1990-09-17T15:11:00.000Z"
+        }
+      },
+      "saturn": {
+        "verificationStatus": "verified",
+        "sign": "Capricorn",
+        "evidence": {
+          "source": "independent ephemeris comparison",
+          "engine": "soulcodex-test-reference@1",
+          "calculatedAt": "2026-09-21T01:00:00.000Z",
+          "inputTimestamp": "1990-09-17T15:11:00.000Z"
+        }
+      },
+      "uranus": {
+        "verificationStatus": "verified",
+        "sign": "Capricorn",
+        "evidence": {
+          "source": "independent ephemeris comparison",
+          "engine": "soulcodex-test-reference@1",
+          "calculatedAt": "2026-09-21T01:00:00.000Z",
+          "inputTimestamp": "1990-09-17T15:11:00.000Z"
+        }
+      },
+      "neptune": {
+        "verificationStatus": "verified",
+        "sign": "Capricorn",
+        "evidence": {
+          "source": "independent ephemeris comparison",
+          "engine": "soulcodex-test-reference@1",
+          "calculatedAt": "2026-09-21T01:00:00.000Z",
+          "inputTimestamp": "1990-09-17T15:11:00.000Z"
+        }
+      },
+      "pluto": {
+        "verificationStatus": "verified",
+        "sign": "Scorpio",
+        "evidence": {
+          "source": "independent ephemeris comparison",
+          "engine": "soulcodex-test-reference@1",
+          "calculatedAt": "2026-09-21T01:00:00.000Z",
+          "inputTimestamp": "1990-09-17T15:11:00.000Z"
+        }
+      }
+    },
+    "houseSystem": "equal",
+    "houses": [
+      {
+        "sign": "Scorpio",
+        "degree": 17.30000000000001,
+        "longitude": 227.3,
+        "house": 1,
+        "verificationStatus": "verified",
+        "policyId": "ASTRO-EQUAL-HOUSE-v1",
+        "evidenceArtifactId": "equal-house-fixture"
+      },
+      {
+        "sign": "Sagittarius",
+        "degree": 17.30000000000001,
+        "longitude": 257.3,
+        "house": 2,
+        "verificationStatus": "verified",
+        "policyId": "ASTRO-EQUAL-HOUSE-v1",
+        "evidenceArtifactId": "equal-house-fixture"
+      },
+      {
+        "sign": "Capricorn",
+        "degree": 17.30000000000001,
+        "longitude": 287.3,
+        "house": 3,
+        "verificationStatus": "verified",
+        "policyId": "ASTRO-EQUAL-HOUSE-v1",
+        "evidenceArtifactId": "equal-house-fixture"
+      },
+      {
+        "sign": "Aquarius",
+        "degree": 17.30000000000001,
+        "longitude": 317.3,
+        "house": 4,
+        "verificationStatus": "verified",
+        "policyId": "ASTRO-EQUAL-HOUSE-v1",
+        "evidenceArtifactId": "equal-house-fixture"
+      },
+      {
+        "sign": "Pisces",
+        "degree": 17.30000000000001,
+        "longitude": 347.3,
+        "house": 5,
+        "verificationStatus": "verified",
+        "policyId": "ASTRO-EQUAL-HOUSE-v1",
+        "evidenceArtifactId": "equal-house-fixture"
+      },
+      {
+        "sign": "Aries",
+        "degree": 17.30000000000001,
+        "longitude": 17.30000000000001,
+        "house": 6,
+        "verificationStatus": "verified",
+        "policyId": "ASTRO-EQUAL-HOUSE-v1",
+        "evidenceArtifactId": "equal-house-fixture"
+      },
+      {
+        "sign": "Taurus",
+        "degree": 17.30000000000001,
+        "longitude": 47.30000000000001,
+        "house": 7,
+        "verificationStatus": "verified",
+        "policyId": "ASTRO-EQUAL-HOUSE-v1",
+        "evidenceArtifactId": "equal-house-fixture"
+      },
+      {
+        "sign": "Gemini",
+        "degree": 17.30000000000001,
+        "longitude": 77.30000000000001,
+        "house": 8,
+        "verificationStatus": "verified",
+        "policyId": "ASTRO-EQUAL-HOUSE-v1",
+        "evidenceArtifactId": "equal-house-fixture"
+      },
+      {
+        "sign": "Cancer",
+        "degree": 17.30000000000001,
+        "longitude": 107.30000000000001,
+        "house": 9,
+        "verificationStatus": "verified",
+        "policyId": "ASTRO-EQUAL-HOUSE-v1",
+        "evidenceArtifactId": "equal-house-fixture"
+      },
+      {
+        "sign": "Leo",
+        "degree": 17.30000000000001,
+        "longitude": 137.3,
+        "house": 10,
+        "verificationStatus": "verified",
+        "policyId": "ASTRO-EQUAL-HOUSE-v1",
+        "evidenceArtifactId": "equal-house-fixture"
+      },
+      {
+        "sign": "Virgo",
+        "degree": 17.299999999999955,
+        "longitude": 167.29999999999995,
+        "house": 11,
+        "verificationStatus": "verified",
+        "policyId": "ASTRO-EQUAL-HOUSE-v1",
+        "evidenceArtifactId": "equal-house-fixture"
+      },
+      {
+        "sign": "Libra",
+        "degree": 17.299999999999955,
+        "longitude": 197.29999999999995,
+        "house": 12,
+        "verificationStatus": "verified",
+        "policyId": "ASTRO-EQUAL-HOUSE-v1",
+        "evidenceArtifactId": "equal-house-fixture"
+      }
+    ],
+    "midheaven": {
+      "verificationStatus": "verified",
+      "sign": "Leo",
+      "longitude": 148,
+      "degree": 28,
+      "policyId": "ASTRO-EQUAL-HOUSE-v1",
+      "evidenceArtifactId": "equal-house-fixture"
+    },
+    "planetaryHouses": {
+      "sun": 11,
+      "moon": 10,
+      "mercury": 10,
+      "venus": 10,
+      "mars": 7,
+      "jupiter": 9,
+      "saturn": 3,
+      "uranus": 2,
+      "neptune": 2,
+      "pluto": 12
+    },
+    "aspects": [],
+    "northNode": {
+      "verificationStatus": "verified",
+      "mode": "mean",
+      "sign": "Aquarius",
+      "house": 3,
+      "longitude": 304.71,
+      "degree": 4.71,
+      "policyId": "ASTRO-MEAN-NODE-v1",
+      "evidenceArtifactId": "mean-node-fixture"
+    },
+    "southNode": {
+      "verificationStatus": "verified",
+      "mode": "mean",
+      "sign": "Leo",
+      "house": 9,
+      "longitude": 124.71,
+      "degree": 4.71,
+      "policyId": "ASTRO-MEAN-NODE-v1",
+      "evidenceArtifactId": "mean-node-fixture"
+    },
+    "chiron": {
+      "verificationStatus": "verified",
+      "sign": "Cancer",
+      "house": 9,
+      "longitude": 115.35,
+      "degree": 25.35,
+      "policyId": "ASTRO-CHIRON-v1",
+      "qualificationMethod": "live-jpl-qualified-against-swiss",
+      "evidenceArtifactId": "chiron-fixture"
+    },
+    "sunSign": "Aries",
+    "moonSign": "Gemini",
+    "risingSign": "Capricorn",
+    "verification": {
+      "verifiedBodies": [
+        "Sun",
+        "Moon",
+        "Mercury",
+        "Venus",
+        "Mars",
+        "Jupiter",
+        "Saturn",
+        "Uranus",
+        "Neptune",
+        "Pluto",
+        "Ascendant"
+      ],
+      "policyId": "ASTRO-LONGITUDE-v1 + ASTRO-PLANET-LONGITUDE-v1 + ASTRO-ASCENDANT-v1 + ASTRO-EQUAL-HOUSE-v1 + ASTRO-ASPECT-MAJOR-v1 + ASTRO-MEAN-NODE-v1 + ASTRO-CHIRON-v1"
+    }
+  },
+  "humanDesignData": {
+    "status": "verified",
+    "type": "Reflector",
+    "strategy": "Wait a lunar cycle",
+    "authority": "Lunar Authority",
+    "profile": "2/5",
+    "verificationReceiptId": "35474994858:human-design-repair-audit",
+    "engine": "soulcodex-hd-geocentric-v1",
+    "source": "Soul Codex deterministic Human Design core engine",
+    "calculatedAt": "2026-09-21T01:00:00.000Z",
+    "inputTimestampUtc": "1990-09-17T15:11:00.000Z",
+    "independentSource": "free-human-design@1.0.1 differential verifier",
+    "verifiedAt": "2026-09-19T23:03:08.000Z"
+  }
+}

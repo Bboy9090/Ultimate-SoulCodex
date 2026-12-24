@@ -1,3 +1,6 @@
+import { hasCompleteMinuteRangeEvidence } from "@soulcodex/core";
+import { isHumanDesignProfile } from "../../../shared/human-design-profile";
+
 export const APPROVED_HUMAN_DESIGN_TRUST = Object.freeze({
   engine: "soulcodex-hd-geocentric-v1",
   verificationReceiptId: "35474994858:human-design-repair-audit",
@@ -66,10 +69,52 @@ export function hasCoherentVerifiedHumanDesignCore(
   const profile = nonEmptyText(humanDesignData.profile) ? humanDesignData.profile.trim() : null;
 
   if (!type || !strategy || !authority || !profile) return false;
-  if (!(type in HUMAN_DESIGN_STRATEGIES)) return false;
+  if (!Object.hasOwn(HUMAN_DESIGN_STRATEGIES,type)) return false;
   if (!HUMAN_DESIGN_STRATEGIES[type].includes(strategy)) return false;
   if (!HUMAN_DESIGN_AUTHORITIES[type]?.includes(authority)) return false;
-  return /^[1-6]\/[1-6]$/.test(profile);
+  return isHumanDesignProfile(profile);
+}
+
+/**
+ * Stable range rows need a complete receipt AND a canonical value. Stable
+ * type/strategy/authority must be jointly possible even if one row is missing.
+ * Withhold a contradictory trio rather than picking a preferred value; the
+ * independently supported profile remains available.
+ */
+export function admittedStableHumanDesignCore(data: Record<string, any>): Partial<Record<"type" | "strategy" | "authority" | "profile", string>> {
+  const result: Partial<Record<"type" | "strategy" | "authority" | "profile", string>> = {};
+  if (data?.status !== "range_analyzed") return result;
+  const stable = (key: string): string | undefined => {
+    const row = data.components?.[key];
+    return row?.evidenceState === "stable_across_range" &&
+      hasCompleteMinuteRangeEvidence(row.rangeEvidence) && nonEmptyText(row.value)
+      ? row.value.trim() : undefined;
+  };
+  const type = stable("type");
+  const strategy = stable("strategy");
+  const authority = stable("authority");
+  const profile = stable("profile");
+  const types = Object.keys(HUMAN_DESIGN_STRATEGIES);
+  const normalizedStrategy = normalizedHumanDesignText(strategy);
+  const normalizedAuthority = normalizedHumanDesignText(authority);
+  const canonicalType = type && types.includes(type) ? type : undefined;
+  const canonicalStrategy = normalizedStrategy && types.some(t => HUMAN_DESIGN_STRATEGIES[t].includes(normalizedStrategy));
+  const canonicalAuthority = normalizedAuthority && types.some(t => HUMAN_DESIGN_AUTHORITIES[t].includes(normalizedAuthority));
+  if (types.some(t => (!canonicalType || canonicalType === t) &&
+    (!canonicalStrategy || HUMAN_DESIGN_STRATEGIES[t].includes(normalizedStrategy!)) &&
+    (!canonicalAuthority || HUMAN_DESIGN_AUTHORITIES[t].includes(normalizedAuthority!)))) {
+    if (canonicalType) result.type = canonicalType;
+    if (canonicalStrategy) result.strategy = strategy;
+    if (canonicalAuthority) result.authority = authority;
+  }
+  if (isHumanDesignProfile(profile)) result.profile = profile;
+  return result;
+}
+
+/** Valid canonical authority vocabulary for source receipt display. */
+export function isCanonicalHumanDesignAuthority(value: unknown): boolean {
+  const normalizedAuthority = normalizedHumanDesignText(value);
+  return normalizedAuthority !== null && Object.values(HUMAN_DESIGN_AUTHORITIES).some(values => values.includes(normalizedAuthority));
 }
 
 export function hasVerifiedHumanDesignTrust(

@@ -2,6 +2,7 @@
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { isOptionalCinematicAsset } from "./pwa-shell-assets.mjs";
 
 const OUTPUT_DIR = path.resolve(process.cwd(), "dist/public");
 
@@ -40,6 +41,8 @@ async function main() {
   const precacheMatch = serviceWorker.match(/const PRECACHE_PATHS = (\[[\s\S]*?\]);/);
   requireValue(precacheMatch, "Generated service worker does not expose a parseable precache list");
   const precachePaths = JSON.parse(precacheMatch[1]);
+  requireValue(!precachePaths.some((entry) => isOptionalCinematicAsset(entry.replace(/^\.\//, ""))),
+    "Optional 8K cinematic artwork must not be downloaded during shell installation");
   requireValue(precachePaths.includes("./index.html"), "index.html is not precached");
   requireValue(precachePaths.includes("./manifest.webmanifest"), "manifest.webmanifest is not precached");
   requireValue(

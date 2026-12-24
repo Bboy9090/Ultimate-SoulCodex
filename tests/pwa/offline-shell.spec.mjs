@@ -48,9 +48,18 @@ async function createLocalCodex(page) {
   await page.getByTestId("input-birth-location").fill("Bronx, New York");
   await page.getByTestId("button-location-lookup").click();
 
-  await expect(page.locator('input[placeholder="40.7128"]')).toHaveValue("40.8448");
-  await expect(page.locator('input[placeholder="-74.0060"]')).toHaveValue("-73.8648");
-  await expect(page.locator('input[placeholder="America/New_York"]')).toHaveValue("America/New_York");
+  // Use actual user-facing labels, not mutable example text. Open the disclosure
+  // and assert the resolved coordinates/time zone remain visible and exact.
+  await page.getByText("Advanced accuracy details", { exact: true }).click();
+  const latitude = page.getByLabel("Latitude", { exact: true });
+  const longitude = page.getByLabel("Longitude", { exact: true });
+  const timezone = page.getByLabel("Birth-place timezone", { exact: true });
+  await expect(latitude).toBeVisible();
+  await expect(longitude).toBeVisible();
+  await expect(timezone).toBeVisible();
+  await expect(latitude).toHaveValue("40.8448");
+  await expect(longitude).toHaveValue("-73.8648");
+  await expect(timezone).toHaveValue("America/New_York");
   await page.getByTestId("button-onboarding-next").click();
   await expect(page.getByTestId("button-create-profile")).toBeVisible();
 

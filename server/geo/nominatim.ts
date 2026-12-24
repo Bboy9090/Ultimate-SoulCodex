@@ -30,10 +30,11 @@ export async function geocodeNominatim(place: string): Promise<NominatimResult> 
   }
 
   const first = data[0];
-  const lat = parseFloat(first.lat);
-  const lon = parseFloat(first.lon);
+  const lat = typeof first.lat === "string" && first.lat.trim() ? Number(first.lat) : NaN;
+  const lon = typeof first.lon === "string" && first.lon.trim() ? Number(first.lon) : NaN;
 
-  if (!isFinite(lat) || !isFinite(lon)) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180
+    || typeof first.display_name !== "string" || !first.display_name.trim()) {
     throw new Error(`Invalid coordinates from geocoder for: ${place}`);
   }
 

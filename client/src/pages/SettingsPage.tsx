@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { currentDeps, disablePhoneAlertsOnSignOut } from "@/lib/phoneAlerts";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -19,7 +19,7 @@ import AppleSignInButton from "@/components/AppleSignInButton";
 import EmailAccountAuth from "@/components/EmailAccountAuth";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
 import { clearActiveProfile } from "../lib/ActiveProfileRepository";
-import { COSMIC_MOTION_OPTIONS, readCosmicMotion, writeCosmicMotion, type CosmicMotion } from "../lib/cosmicMotionPreference";
+import { COSMIC_MOTION_OPTIONS, readCosmicMotion, subscribeCosmicMotion, writeCosmicMotion, type CosmicMotion } from "../lib/cosmicMotionPreference";
 import { clearDailyPulseEntries } from "../lib/dailyPulseStorage";
 import { clearOfflineProfiles } from "../lib/offlineProfileStore";
 import { apiRequest, queryClient } from "../lib/queryClient";
@@ -51,6 +51,7 @@ export default function SettingsPage() {
   const [reflectionLens, setReflectionLens] = useState<ReflectionLens>(() => readReflectionLens());
   const [cosmicMotion, setCosmicMotion] = useState<CosmicMotion>(() => readCosmicMotion());
   const [cosmicMotionError, setCosmicMotionError] = useState("");
+  useEffect(() => subscribeCosmicMotion(setCosmicMotion), []);
   const [telemetryConsent, setTelemetryConsent] = useState<TelemetryConsentState>(() =>
     typeof window === "undefined" ? "unset" : readPersistedTelemetryConsent(window.localStorage),
   );
@@ -101,8 +102,10 @@ export default function SettingsPage() {
       writeCosmicMotion(value);
       setCosmicMotion(value);
       setCosmicMotionError("");
+      return true;
     } catch {
       setCosmicMotionError("Motion preference could not be saved on this device.");
+      return false;
     }
   };
 
@@ -272,7 +275,20 @@ export default function SettingsPage() {
           <div className="mt-4 grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Celestial motion intensity">
             {COSMIC_MOTION_OPTIONS.map((level) => (
               <button key={level} type="button" role="radio" aria-checked={cosmicMotion === level}
-                data-testid={`cosmic-motion-${level}`} onClick={() => selectCosmicMotion(level)}
+                data-testid={`cosmic-motion-${level}`} tabIndex={cosmicMotion === level ? 0 : -1}
+                onClick={() => selectCosmicMotion(level)}
+                onKeyDown={event => {
+                  const direction = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1
+                    : event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : 0;
+                  const count = COSMIC_MOTION_OPTIONS.length;
+                  const index = event.key === "Home" ? 0 : event.key === "End" ? count - 1
+                    : direction ? (COSMIC_MOTION_OPTIONS.indexOf(level) + direction + count) % count : -1;
+                  if (index < 0) return;
+                  event.preventDefault();
+                  const next = COSMIC_MOTION_OPTIONS[index];
+                  const group = event.currentTarget.parentElement;
+                  if (selectCosmicMotion(next)) group?.querySelector<HTMLButtonElement>(`[data-testid="cosmic-motion-${next}"]`)?.focus();
+                }}
                 className={`min-h-24 rounded-2xl border p-4 text-left transition ${cosmicMotion === level
                   ? "border-[rgba(239,208,141,.5)] bg-[rgba(239,208,141,.08)]"
                   : "border-white/[0.1] bg-white/[0.025] hover:border-[rgba(239,208,141,.25)]"}`}>

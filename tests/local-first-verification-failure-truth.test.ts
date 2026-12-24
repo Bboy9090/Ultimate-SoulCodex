@@ -18,3 +18,11 @@ test("local-first creation distinguishes completed verification from deferred fa
   assert.match(source, /Any supported results were saved/);
   assert.match(source, /No unresolved result was guessed or promoted/);
 });
+
+test("creation-time verification cannot overwrite a concurrently corrected saved profile", async () => {
+  const source = await readFile(formUrl, "utf8");
+  const verification = source.slice(source.indexOf("async function requestVerificationWhenOnline"), source.indexOf("export default function LocalFirstInputForm"));
+  assert.match(verification, /await replaceOfflineProfile\(latestLocal, hydrated\)/);
+  assert.doesNotMatch(verification, /await saveOfflineProfile\(hydrated\)/);
+  assert.ok(verification.indexOf("await replaceOfflineProfile(latestLocal, hydrated)") < verification.indexOf("const currentActive = loadActiveProfile"));
+});

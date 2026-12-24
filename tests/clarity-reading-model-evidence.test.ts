@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildClarityReadingModel } from "../client/src/lib/clarityReadingModel.ts";
+import { getSynthesisPlacement, getVerifiedPlacement } from "../shared/placementVerification.ts";
 
 const SIGNS = [
   "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
@@ -26,9 +27,9 @@ const hdTrust = {
 function verifiedChart() {
   const houses = Array.from({ length: 12 }, (_, index) => ({
     house: index + 1,
-    sign: SIGNS[index],
-    longitude: index * 30,
-    degree: 0,
+    sign: SIGNS[(index+7)%12],
+    longitude: (215+index*30)%360,
+    degree: 5,
     verificationStatus: "verified",
     policyId: "ASTRO-EQUAL-HOUSE-v1",
     evidenceArtifactId: "equal-house-test-artifact",
@@ -37,21 +38,23 @@ function verifiedChart() {
     verification: { policyId: "ASTRO-LONGITUDE-v1 + ASTRO-EQUAL-HOUSE-v1" },
     houseSystem: "equal",
     houses,
-    sun: { sign: "Virgo", verificationStatus: "verified", evidence: placementEvidence },
+    sun: { sign: "Virgo", verificationStatus: "verified", evidence: placementEvidence, longitude: 170 },
     moon: { sign: "Cancer", verificationStatus: "verified", evidence: placementEvidence },
-    rising: { sign: "Scorpio", verificationStatus: "verified", evidence: placementEvidence },
+    rising: { sign: "Scorpio", verificationStatus: "verified", evidence: placementEvidence, longitude: 215 },
     planets: {
-      sun: { sign: "Virgo", verificationStatus: "verified", evidence: placementEvidence },
+      sun: { sign: "Virgo", verificationStatus: "verified", evidence: placementEvidence, longitude: 170 },
     },
     planetaryHouses: { sun: 11 },
     midheaven: {
       sign: "Leo",
+      longitude: 130,
       evidenceArtifactId: "equal-house-test-artifact",
       verificationStatus: "verified",
       policyId: "ASTRO-EQUAL-HOUSE-v1",
     },
     northNode: {
       sign: "Aquarius",
+      longitude: 304,
       house: 3,
       mode: "mean",
       policyId: "ASTRO-MEAN-NODE-v1",
@@ -60,6 +63,7 @@ function verifiedChart() {
     },
     southNode: {
       sign: "Leo",
+      longitude: 124,
       house: 9,
       mode: "mean",
       policyId: "ASTRO-MEAN-NODE-v1",
@@ -68,6 +72,7 @@ function verifiedChart() {
     },
     chiron: {
       sign: "Cancer",
+      longitude: 105,
       house: 9,
       policyId: "ASTRO-CHIRON-v1",
       qualificationMethod: "live-jpl-qualified-against-swiss",
@@ -281,7 +286,7 @@ test("admitted Human Design authority and profile change the shared brief withou
 
 test("decision bridges combine admitted authority with actual chart or date context", () => {
   const hd = { status: "verified", type: "Reflector", strategy: "Wait a lunar cycle", authority: "Lunar Authority", profile: "2/5", ...hdTrust };
-  const sun = { sign: "Virgo", verificationStatus: "verified", evidence: placementEvidence };
+  const sun = { sign: "Virgo", verificationStatus: "verified", evidence: placementEvidence, longitude: 170 };
   const access = { fullNameNumerology: false, humanDesignCore: true, interpretationDepth: false };
   const profile = { birthDate: "1990-09-17", verifiedAstrologyData: { sun }, humanDesignData: hd };
   const model = buildClarityReadingModel(profile, access);
@@ -307,4 +312,49 @@ test("decision bridges combine admitted authority with actual chart or date cont
     assert.doesNotMatch(result.groundedAction, /two different settings/);
     assert.equal(result.diamondConnections?.some(row => row.kind === "decision reflection"), false);
   }
+});
+
+test("unsupported full birth name cannot erase valid Life Path", () => {
+  const access = {fullNameNumerology:true,humanDesignCore:false,interpretationDepth:true};
+  const model = buildClarityReadingModel({birthDate:"1990-09-17",fullBirthName:"李"},access);
+  assert.equal(String(model.signals.find(s=>s.id==="life-path")?.value),"9");
+  assert.equal(model.signals.some(s=>s.id==="expression"||s.id==="soul-urge"),false);
+});
+test("invalid date does not erase valid independent name calculations", () => {
+  const access = {fullNameNumerology:true,humanDesignCore:false,interpretationDepth:true};
+  const model = buildClarityReadingModel({birthDate:"1990-02-30",fullBirthName:"Ada"},access);
+  assert.equal(model.signals.some(s=>s.id==="life-path"),false);
+  assert.equal(String(model.signals.find(s=>s.id==="expression")?.value),"6");
+  assert.equal(String(model.signals.find(s=>s.id==="soul-urge")?.value),"2");
+});
+
+test("explicit uncertainty overrides stale verified aliases in the primary reading", () => {
+  const rangeEvidence = {
+    resolutionMinutes: 1, rangeStartLocal: "1990-09-17T00:00", rangeEndLocal: "1990-09-17T23:59",
+    timezone: "America/New_York", testedValues: 1440,
+  };
+  const base = { sign: "Virgo", verificationStatus: "verified", evidence: placementEvidence, degree: 24 };
+  const modelFor = (sun: object) => buildClarityReadingModel({ birthDate: "1990-09-17", verifiedAstrologyData: { sun, planets: { sun } } });
+  for (const explicit of [
+    { evidenceState: "conditional" },
+    { evidenceState: "unavailable" },
+    { evidenceState: "stable_across_range" },
+    { evidenceState: "stable_across_range", rangeEvidence: { ...rangeEvidence, testedValues: 1439 } },
+    { evidenceState: "unknown-to-this-client" },
+  ]) {
+    const model = modelFor({ ...base, ...explicit });
+    assert.equal(model.signals.some(row => row.id === "sun"), false, JSON.stringify(explicit));
+    assert.equal(model.planetaryReadings?.some(row => row.key === "sun"), false);
+    assert.equal(model.diamondConnections?.some(row => row.signalIds.includes("sun")), false);
+  }
+  const stableRecord = { ...base, evidenceState: "stable_across_range" as const, rangeEvidence };
+  assert.equal(getVerifiedPlacement(stableRecord), null);
+  assert.equal(getSynthesisPlacement(stableRecord)?.verificationStatus, "calculated");
+  assert.equal(getSynthesisPlacement(stableRecord)?.degree, undefined);
+  const stable = modelFor(stableRecord);
+  assert.equal(stable.signals.find(row => row.id === "sun")?.evidenceStatus, "stable-across-range");
+  assert.equal(stable.planetaryReadings?.find(row => row.key === "sun")?.house, null);
+  assert.equal(stable.planetaryReadings?.find(row => row.key === "sun")?.evidence, "Stable across full birth-time range · symbolic interpretation");
+  assert.equal(modelFor(base).signals.find(row => row.id === "sun")?.evidenceStatus, "verified-source");
+  assert.equal(modelFor({ ...base, evidenceState: "verified" }).signals.find(row => row.id === "sun")?.evidenceStatus, "verified-source");
 });

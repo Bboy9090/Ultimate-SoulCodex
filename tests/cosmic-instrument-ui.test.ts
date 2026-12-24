@@ -49,7 +49,11 @@ test("device motion choices have local persistence, accessible controls and syst
   assert.match(settingsSource, /writeCosmicMotion\(value\)/);
   assert.match(prefsSource, /soulcodex\.cosmic-motion\.v1/);
   assert.match(prefsSource, /localStorage\.setItem/);
-  assert.match(atmosphereSource, /readCosmicMotion\(\) !== "full"/);
+  assert.match(atmosphereSource, /let mode = readCosmicMotion\(\)/);
+  assert.match(atmosphereSource, /mode !== "full"/);
+  assert.match(atmosphereSource, /subscribeCosmicMotion\(value =>/);
+  assert.match(prefsSource, /addEventListener\("storage", storageChanged\)/);
+  assert.match(settingsSource, /tabIndex=\{cosmicMotion === level \? 0 : -1\}/);
   assert.match(css, /data-cosmic-motion="still"/);
   assert.match(css, /prefers-reduced-motion: reduce/);
   assert.match(appSource, /className="sc-cosmic-route"/);
