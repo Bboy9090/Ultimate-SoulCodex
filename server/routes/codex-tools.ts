@@ -128,10 +128,24 @@ export function registerCodexToolRoutes(app: Express) {
             ? "Some emotional or unclear-language markers were detected. Review the message for one clear point, one direct need, and any wording you would regret if the conversation became tense."
             : "No strong reactive-language markers were detected by this simple heuristic. Re-read the message for context, accuracy, tone, and consequences before deciding whether to send it.";
 
+      const signal = String(base.extras?.signal ?? "unknown");
+      const markerLabels: Record<string, string> = {
+        reactive: "Reactive wording markers",
+        emotional: "Emotion-related wording markers",
+        unclear: "Unclear or lengthy wording",
+        strategic: "Directed wording markers",
+        clear: "No strong wording markers detected",
+      };
+      const level = risk === "high" ? "Several" : risk === "medium" ? "Some" : "Few";
+      // Do not pass through the legacy advisor's safety verdict or instinct
+      // endorsement. Marker intensity is not real-world risk or permission.
       return res.json({
-        ...base,
+        tool: base.tool,
         title: "Before You Act — text check",
+        observation: `${markerLabels[signal] ?? "Wording check"} · ${level} detected markers`,
+        meaning: "This simple wording check cannot establish intent, safety, accuracy, or how someone will respond.",
         action,
+        extras: { signal, markerLevel: level.toLowerCase(), wordCount: base.extras?.wordCount },
         evidence: BEFORE_YOU_ACT_EVIDENCE,
       });
     } catch (error) {

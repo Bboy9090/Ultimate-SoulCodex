@@ -2,7 +2,7 @@ name: Personal Chart Browser Acceptance
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/diamond-orbit-20261208]
     paths:
       - "client/src/**"
       - "tests/pwa/**"
@@ -22,7 +22,7 @@ jobs:
     # This pinned Playwright runtime includes Chromium, WebKit and the GTK4 /
     # GStreamer libraries required by the iPhone WebKit acceptance project.
     container: mcr.microsoft.com/playwright:v1.54.1-noble
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
         with:
@@ -55,7 +55,7 @@ jobs:
       - name: Test saved profiles and partial chart readings in Chromium and WebKit
         env:
           SOUL_CODEX_TEST_PARTIAL_CHART: "1"
-        run: '"$RUNNER_TEMP/soul-browser-tools/node_modules/.bin/playwright" test project-clarity.spec.mjs --config=tests/pwa/playwright.config.mjs'
+        run: '"$RUNNER_TEMP/soul-browser-tools/node_modules/.bin/playwright" test project-clarity.spec.mjs cosmic-planetarium.spec.mjs local-profile-correction.spec.mjs public-share-freshness.spec.mjs soul-circle-wave40.spec.mjs --config=tests/pwa/playwright.config.mjs --retries=0'
       - name: Retain browser evidence
         if: always()
         uses: actions/upload-artifact@v6
@@ -65,4 +65,74 @@ jobs:
             personal-chart-candidate-sha.txt
             playwright-report
             test-results/pwa
+          retention-days: 30
+
+      # Reuse this exact build and pinned two-engine runtime for the four
+      # remaining Foundation journeys. The original chart report is already
+      # uploaded above. This is test-only; no deploy, store or credential steps.
+      - name: Run original Foundation persistence and lifecycle browser journeys
+        shell: bash
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SOUL_CODEX_TEST_PARTIAL_CHART: "0"
+          PLAYWRIGHT_JSON_OUTPUT_FILE: artifacts/foundation-pwa/results.json
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          mkdir -p artifacts/foundation-pwa
+          printf '%s\n' "$CANDIDATE_SHA" > artifacts/foundation-pwa/candidate-sha.txt
+          "$RUNNER_TEMP/soul-browser-tools/node_modules/.bin/playwright" test \
+            account-deletion-restart.spec.mjs foundation-consumer-responsive.spec.mjs \
+            foundation-profile-journey.spec.mjs offline-shell.spec.mjs \
+            --config=tests/pwa/playwright.config.mjs \
+            --project=chromium-desktop --project=webkit-iphone \
+            --retries=0 --reporter=line,json --output=test-results/foundation-pwa
+          git diff --exit-code -- package.json package-lock.json
+      - name: Reject incomplete or skipped Foundation browser evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          import { basename } from "node:path";
+          const report = JSON.parse(readFileSync("artifacts/foundation-pwa/results.json", "utf8"));
+          const files = ["account-deletion-restart.spec.mjs", "foundation-consumer-responsive.spec.mjs",
+            "foundation-profile-journey.spec.mjs", "offline-shell.spec.mjs"];
+          const projects = ["chromium-desktop", "webkit-iphone"];
+          const expected = new Set(files.flatMap(file => projects.map(project => file + ":" + project)));
+          const seen = new Set();
+          let passed = 0;
+          function visit(suite) {
+            for (const spec of suite.specs ?? []) {
+              for (const test of spec.tests ?? []) {
+                const pair = basename(spec.file ?? suite.file ?? "") + ":" + test.projectName;
+                assert(expected.has(pair), "unexpected test " + pair);
+                assert.equal(test.status, "expected", "not an expected outcome: " + pair);
+                assert.equal(test.results.length, 1, "missing or retried result " + pair);
+                assert.equal(test.results[0].status, "passed", "nonpassing outcome " + pair);
+                seen.add(pair);
+                passed++;
+              }
+            }
+            for (const nested of suite.suites ?? []) visit(nested);
+          }
+          for (const suite of report.suites ?? []) visit(suite);
+          assert.equal(seen.size, expected.size, "missing browser/spec pair");
+          for (const pair of expected) assert(seen.has(pair), "missing " + pair);
+          assert.equal(report.stats.expected, passed);
+          for (const status of ["skipped", "unexpected", "flaky"]) assert.equal(report.stats[status], 0);
+          assert.equal((report.errors ?? []).length, 0);
+          console.log("Foundation browser evidence:", passed, "passing results across", seen.size, "required pairs");
+          NODE
+      - name: Retain original Foundation browser evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: foundation-pwa-browser-${{ github.run_id }}
+          path: |
+            artifacts/foundation-pwa
+            test-results/foundation-pwa
+            test-results/pwa/visual-evidence
+          if-no-files-found: warn
           retention-days: 30

@@ -29,7 +29,7 @@ const model: ClarityReadingModel = {
 function readingText(): { all: string; sentences: string[] } {
   const chapters = buildDepthChapters(model, {});
   const all = chapters
-    .flatMap((c) => [c.observation, c.translation, c.strength, c.cost, c.misunderstanding, c.relationshipView, c.stressView, c.practicalTakeaway, c.reflection, c.decisionExample, c.relationshipExample, c.workExample])
+    .flatMap((c) => [c.observation, c.translation, c.sourceContext, c.strength, c.cost, c.misunderstanding, c.relationshipView, c.stressView, c.practicalTakeaway, c.reflection, c.decisionExample, c.relationshipExample, c.workExample])
     .join("\n");
   const sentences = all.split(/(?<=[.!?])\s+|\n/).map((s) => s.trim()).filter((s) => s.length >= 25);
   return { all, sentences };
@@ -68,6 +68,16 @@ test("the evidence framing note is written once and each signal is cited once", 
   for (const cite of ["Sun: Virgo", "Expression: 4", "Soul Urge: 2"]) {
     assert.equal(all.split(cite).length - 1, 1, `${cite} cited more than once`);
   }
+});
+
+test("admitted source context stays separate from the plain-language reading", () => {
+  const chapters = buildDepthChapters(model, {});
+  const sources = chapters.map(c => c.sourceContext).join(" ");
+  assert.match(sources, /Sun: Virgo/);
+  assert.match(sources, /Expression: 4/);
+  assert.match(sources, /Soul Urge: 2/);
+  assert.doesNotMatch(sources, /Moon: Unknown/);
+  assert.doesNotMatch(chapters.map(c => c.translation).join(" "), /For context, this reading rests on|Also in play:|Sun: Virgo|Expression: 4/);
 });
 
 test("chapters stay substantive without bloat", () => {

@@ -1,4 +1,4 @@
-import { ATLAS_SIGNS, PLANET_FUNCTIONS, type AtlasSign } from "./astrologyAtlas";
+import { ATLAS_SIGNS, PLANET_FUNCTIONS, atlasSignMeaning, personalPlacementMeaning, type AtlasSign } from "./astrologyAtlas";
 
 export const CONNECTION_PLACEMENT_KEYS = [
   "sun",
@@ -16,7 +16,7 @@ export const CONNECTION_PLACEMENT_KEYS = [
   "chiron",
 ] as const;
 export type ConnectionPlacementKey = typeof CONNECTION_PLACEMENT_KEYS[number];
-export type ConnectionPlacement = { key: ConnectionPlacementKey; sign: AtlasSign; house: number };
+export type ConnectionPlacement = { key: ConnectionPlacementKey; sign: AtlasSign; house?: number };
 export const CONNECTION_RELATIONSHIPS = ["friend", "family", "partner", "other"] as const;
 export type ConnectionRelationship = typeof CONNECTION_RELATIONSHIPS[number];
 export type SavedConnection = {
@@ -108,6 +108,21 @@ export function placementLabel(key: ConnectionPlacementKey): string {
   return key.charAt(0).toUpperCase() + key.slice(1);
 }
 
+/** A saved friend's sign is user-entered evidence, not an independent chart verification.
+ * The house is deliberately optional and a sign-only input cannot create a house claim. */
+export function connectionPlacementReflection(row: ConnectionPlacement) {
+  const planet = PLANET_FUNCTIONS[row.key];
+  if (!isPlacementKey(row.key) || !ATLAS_SIGNS.includes(row.sign)) throw new RangeError("Unsupported saved placement.");
+  if (row.house !== undefined) return personalPlacementMeaning(row.key, row.sign, row.house);
+  const sign = atlasSignMeaning(row.sign);
+  return {
+    feedLabel: "Sign only",
+    headline: `A symbolic ${row.sign} style: ${sign.approach}.`,
+    synthesis: `${placementLabel(row.key)} symbolizes ${planet.function}. ${row.sign} suggests ${sign.approach}. The house is unknown.`,
+    question: planet.question,
+  };
+}
+
 export function sanitizeConnectionPlacements(raw: unknown): ConnectionPlacement[] {
   if (!Array.isArray(raw)) return [];
   const byBody = new Map<ConnectionPlacementKey, ConnectionPlacement>();
@@ -117,9 +132,9 @@ export function sanitizeConnectionPlacements(raw: unknown): ConnectionPlacement[
     if (
       !isPlacementKey(candidate.key) ||
       !ATLAS_SIGNS.includes(candidate.sign as AtlasSign) ||
-      !isHouse(candidate.house)
+      (candidate.house !== undefined && !isHouse(candidate.house))
     ) continue;
-    byBody.set(candidate.key, { key: candidate.key, sign: candidate.sign as AtlasSign, house: candidate.house });
+    byBody.set(candidate.key, { key: candidate.key, sign: candidate.sign as AtlasSign, ...(isHouse(candidate.house) ? { house: candidate.house } : {}) });
     if (byBody.size >= PLACEMENT_LIMIT) break;
   }
   return CONNECTION_PLACEMENT_KEYS.flatMap(key => byBody.get(key) ? [byBody.get(key)!] : []);
@@ -168,9 +183,9 @@ export function loadConnections(): SavedConnection[] {
   return parseConnections(storage()?.getItem(KEY) ?? null);
 }
 
-export function saveConnection(input: { name: string; phone?: string; email?: string; relationship?: ConnectionRelationship; birthDate?: string; sunSign?: AtlasSign | ""; placements?: ConnectionPlacement[] }): SavedConnection[] {
-  const target = storage();
-  if (!target) throw new Error("Connections are available on this device only.");
+export type ConnectionInput = { name: string; phone?: string; email?: string; relationship?: ConnectionRelationship; birthDate?: string; sunSign?: AtlasSign | ""; placements?: ConnectionPlacement[] };
+
+function normalizedConnectionFields(input: ConnectionInput) {
   const name = input.name.trim();
   const phone = cleanPhone(input.phone);
   const email = cleanEmail(input.email);
@@ -181,12 +196,8 @@ export function saveConnection(input: { name: string; phone?: string; email?: st
   const derivedSunSign = birthDate ? deriveConnectionSunSignFromBirthDate(birthDate) : undefined;
   if (!name || name.length > 80) throw new Error("Enter a name between 1 and 80 characters.");
   if (input.sunSign && !ATLAS_SIGNS.includes(input.sunSign)) throw new Error("Choose a valid Sun sign.");
-  const current = loadConnections();
-  if (current.length >= LIMIT) throw new Error(`This device can store up to ${LIMIT} connections.`);
-  const timestamp = new Date().toISOString();
   const placements = sanitizeConnectionPlacements(input.placements);
-  const connection: SavedConnection = {
-    id: crypto.randomUUID(),
+  return {
     name,
     ...(phone ? { phone } : {}),
     ...(email ? { email } : {}),
@@ -194,10 +205,37 @@ export function saveConnection(input: { name: string; phone?: string; email?: st
     ...(birthDate ? { birthDate } : {}),
     ...(derivedSunSign || input.sunSign ? { sunSign: derivedSunSign ?? input.sunSign as AtlasSign } : {}),
     ...(placements.length > 0 ? { placements } : {}),
-    createdAt: timestamp,
-    updatedAt: timestamp,
+  };
+}
+
+export function saveConnection(input: ConnectionInput): SavedConnection[] {
+  const target = storage();
+  if (!target) throw new Error("Connections are available on this device only.");
+  const fields = normalizedConnectionFields(input);
+  const current = loadConnections();
+  if (current.length >= LIMIT) throw new Error(`This device can store up to ${LIMIT} connections.`);
+  const timestamp = new Date().toISOString();
+  const connection: SavedConnection = {
+    id: crypto.randomUUID(), ...fields, createdAt: timestamp, updatedAt: timestamp,
   };
   const next = [connection, ...current];
+  target.setItem(KEY, JSON.stringify({ version: 1, connections: next }));
+  window.dispatchEvent(new Event("soulcodex:connections-updated"));
+  return next;
+}
+
+/** Replace the local contact's user-editable fields, preserving its identity and creation time.
+ * Do not retain now-removed fields or silently create a replacement if the original disappeared. */
+export function updateConnection(id: string, input: ConnectionInput): SavedConnection[] {
+  const target = storage();
+  if (!target) throw new Error("Connections are available on this device only.");
+  const current = loadConnections();
+  const original = current.find(connection => connection.id === id);
+  if (!original) throw new Error("This person is no longer saved. Return to the list.");
+  const fields = normalizedConnectionFields(input);
+  const next = current.map(connection => connection.id === id
+    ? { id, ...fields, createdAt: original.createdAt, updatedAt: new Date().toISOString() }
+    : connection);
   target.setItem(KEY, JSON.stringify({ version: 1, connections: next }));
   window.dispatchEvent(new Event("soulcodex:connections-updated"));
   return next;
@@ -314,7 +352,7 @@ export function connectionComparableSunSign(connection: Pick<SavedConnection, "s
 }
 
 export function hasComparableConnectionData(connection: Pick<SavedConnection, "sunSign" | "placements">): boolean {
-  return Boolean(connectionComparableSunSign(connection));
+  return Boolean(connectionComparableSunSign(connection) || sanitizeConnectionPlacements(connection.placements).length);
 }
 
 export function connectionProfileSummary(connection: Pick<SavedConnection, "name" | "birthDate" | "sunSign" | "placements">): string {
@@ -325,7 +363,7 @@ export function connectionProfileSummary(connection: Pick<SavedConnection, "name
   if (connection.birthDate && comparableSun) evidence.push(`${comparableSun} Sun from birthday ${connection.birthDate}`);
   else if (comparableSun) evidence.push(`${comparableSun} Sun from a saved chart field`);
   if (placements.length > 0) {
-    evidence.push(...placements.slice(0, 4).map(row => `${placementLabel(row.key)} in ${row.sign}, House ${row.house}`));
+    evidence.push(...placements.slice(0, 4).map(row => `${placementLabel(row.key)} in ${row.sign}${row.house === undefined ? " (house unknown)" : `, House ${row.house}`}`));
     if (placements.length > 4) evidence.push(`${placements.length - 4} more saved placements`);
   }
   if (evidence.length === 0) {

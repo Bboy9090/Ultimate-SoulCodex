@@ -1,18 +1,18 @@
 import AureonAvatar, { type AureonState } from "@/components/AureonAvatar";
 import CosmicComparisonOrbit from "@/components/CosmicComparisonOrbit";
 import { SoulInteractive, SoulReveal, SoulStagger, SoulStaggerItem } from "@/components/SoulMotion";
-import { FormEvent, useMemo, useState } from "react";
-import { Link } from "wouter";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearch } from "wouter";
 import { ArrowLeft, HeartHandshake, Sparkles } from "lucide-react";
 import Navigation from "../components/navigation";
 import EvidenceLimitations from "../components/EvidenceLimitations";
 import FeatureState from "../components/FeatureState";
 import { useActiveProfile } from "../hooks/useActiveProfile";
 import { buildCompatibilityProfilePayload } from "../lib/compatibilityProfilePayload";
-import { connectionComparableSunSign, findConnectionById, loadConnections, placementLabel } from "../lib/connectionRepository";
-import { personalAtlasPlacements } from "../lib/personalAstrologyAtlas";
-import { personalPlacementMeaning, type AtlasSign } from "../lib/astrologyAtlas";
-import { compareFriendCharts } from "../lib/friendChartCompatibility";
+import { connectionComparableSunSign, connectionPlacementReflection, findConnectionById, loadConnections, placementLabel } from "../lib/connectionRepository";
+import { circleViewerPlacements } from "../lib/soulCircleClient";
+import type { AtlasSign } from "../lib/astrologyAtlas";
+import { compareFriendCharts, circleRelationshipStory } from "../lib/friendChartCompatibility";
 import { apiFetch } from "../lib/queryClient";
 import { useProductAccess } from "../hooks/useProductAccess";
 import { tierAllowsCapability } from "@shared/product-access";
@@ -103,8 +103,13 @@ function dimensionPunchline(
 
 function placementComparisonLine(
   yours: { sign: AtlasSign; house?: number },
-  theirs: { sign: AtlasSign; house: number },
+  theirs: { sign: AtlasSign; house?: number },
 ): { label: string; text: string } {
+  if (yours.house === undefined || theirs.house === undefined) {
+    return yours.sign === theirs.sign
+      ? { label: "Shared sign style", text: "The saved signs suggest a familiar symbolic style. The house comparison is unavailable." }
+      : { label: "Different sign styles", text: "Explore the two symbolic styles without assuming a difference in life areas. The house comparison is unavailable." };
+  }
   if (yours.sign === theirs.sign && yours.house === theirs.house) {
     return {
       label: "Instant familiarity",
@@ -142,11 +147,23 @@ function apiErrorMessage(status: number, payload: any) {
 }
 
 export default function CompatibilityPersonPage() {
-  const { profile, isLoading: profileLoading, isCorrupted, reason: profileError } = useActiveProfile();
+  const active = useActiveProfile();
+  const search = useSearch();
+  const p = active.profile;
+  // Private React state boundary only: never sent or persisted. A correction
+  // under the same profile id must replace the old result and request scope.
+  const scope = JSON.stringify([active.status, p?.id, p?.updatedAt, p?.birthEvidenceInput, buildCompatibilityProfilePayload(p), search]);
+  return <CompatibilityPersonView key={scope} active={active} search={search} />;
+}
+
+function CompatibilityPersonView({ active, search }: { active: ReturnType<typeof useActiveProfile>; search: string }) {
+  const { profile, isLoading: profileLoading, isCorrupted, reason: profileError } = active;
+  const pendingRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => pendingRequest.current?.abort(), []);
   const { tier } = useProductAccess();
   const deeperInterpretationUnlocked = tierAllowsCapability(tier, "interpretation_depth");
   const compatibilityProfile = useMemo(() => buildCompatibilityProfilePayload(profile), [profile]);
-  const initial = typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search);
+  const initial = new URLSearchParams(search);
   const initialConnection = findConnectionById(loadConnections(), initial.get("connection"));
   const [name, setName] = useState(() => initialConnection?.name ?? "");
   const [sunSign, setSunSign] = useState(() => initialConnection ? connectionComparableSunSign(initialConnection) ?? "" : "");
@@ -168,20 +185,17 @@ export default function CompatibilityPersonPage() {
             : "observing";
 
   const yourPlacements = useMemo(
-    () => personalAtlasPlacements((((profile as any)?.verifiedAstrologyData ?? profile?.astrologyData) ?? {}) as any),
+    () => circleViewerPlacements((profile as any)?.verifiedAstrologyData ?? profile?.astrologyData),
     [profile],
   );
   const friendPlacements = initialConnection?.placements ?? [];
   const placementComparisons = yourPlacements
-    .filter((placement) => placement.kind !== "angle" && placement.house)
     .flatMap((placement) => {
       const friend = friendPlacements.find((row) => row.key === placement.key);
       return friend ? [{ yours: placement, theirs: friend }] : [];
     });
   const friendChartComparison = compareFriendCharts(
-    yourPlacements
-      .filter((placement) => placement.kind !== "angle")
-      .map(({ key, sign, house }) => ({ key, sign, house })),
+    yourPlacements,
     friendPlacements,
   );
 
@@ -192,6 +206,8 @@ export default function CompatibilityPersonPage() {
     ? friendChartComparison.conversationMoments
     : friendChartComparison.conversationMoments.slice(0, 2);
 
+  const story = circleRelationshipStory(deeperInterpretationUnlocked ? friendChartComparison.friendshipMatches : friendChartComparison.friendshipMatches.slice(0, 1));
+
   const placementSignalCounts = placementComparisons.reduce<Record<string, number>>((counts, { yours, theirs }) => {
     const label = placementComparisonLine(yours, theirs).label;
     counts[label] = (counts[label] ?? 0) + 1;
@@ -200,6 +216,9 @@ export default function CompatibilityPersonPage() {
 
   async function runComparison() {
     if (!profile || !sunSign) return;
+    pendingRequest.current?.abort();
+    const controller = new AbortController();
+    pendingRequest.current = controller;
 
     setLoading(true);
     setError("");
@@ -208,6 +227,7 @@ export default function CompatibilityPersonPage() {
     try {
       const response = await apiFetch("/api/compatibility/person", {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           profile: compatibilityProfile,
@@ -218,6 +238,7 @@ export default function CompatibilityPersonPage() {
         }),
       });
       const payload = await response.json().catch(() => ({}));
+      if (controller.signal.aborted || pendingRequest.current !== controller) return;
       const normalizedPayload = payload && typeof payload === "object"
         ? { ...payload, reason: payload.reason ?? payload.message }
         : payload;
@@ -226,6 +247,7 @@ export default function CompatibilityPersonPage() {
         setError(apiErrorMessage(response.status, payload));
       }
     } catch (cause) {
+      if (controller.signal.aborted || pendingRequest.current !== controller) return;
       setError(
         cause instanceof TypeError
           ? "Compatibility could not reach the server. Check your connection and try again."
@@ -234,7 +256,7 @@ export default function CompatibilityPersonPage() {
             : "This comparison could not be generated.",
       );
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted && pendingRequest.current === controller) { pendingRequest.current = null; setLoading(false); }
     }
   }
 
@@ -299,7 +321,7 @@ export default function CompatibilityPersonPage() {
             One person. Four signals. No universal verdict.
           </h1>
           <p className="sc-lede mt-5">
-            {profileName(profile)} stays loaded. The four-dimension model still uses its privacy-minimized Sun comparison, while saved friend chart placements can now be explored locally side by side when both charts contain the same saved planet and house details. A friend's manually entered placements are not independently verified.
+            {profileName(profile)} stays loaded. The four-dimension model still uses its privacy-minimized Sun comparison, while saved friend chart placements can now be explored locally side by side when both charts contain the same saved planetary signs, with houses only when both are known. A friend's manually entered placements are not independently verified.
           </p>
           <p className="mt-3 text-sm leading-6 text-[var(--sc-stone)]">
             Your name, birth date, birth location, biography, Moon, Rising, and Human Design are not included in this Compatibility request.
@@ -321,6 +343,16 @@ export default function CompatibilityPersonPage() {
 
             {placementComparisons.length ? (
               <div className="space-y-4">
+                {story && <section className="rounded-2xl border border-[var(--sc-line-gold)] p-4" aria-label="Friendship at a glance">
+                  <h3 className="font-serif text-xl text-[var(--sc-ivory)]">At a glance</h3>
+                  <dl className="mt-3 grid gap-3 md:grid-cols-2">
+                    <div><dt className="font-semibold">Potential strength</dt><dd className="mt-1 text-sm leading-6">{story.connection}</dd></div>
+                    <div><dt className="font-semibold">Different approaches</dt><dd className="mt-1 text-sm leading-6">{story.difference}</dd></div>
+                    <div><dt className="font-semibold">Possible friction</dt><dd className="mt-1 text-sm leading-6">{story.friction}</dd></div>
+                    <div><dt className="font-semibold">Try this</dt><dd className="mt-1 text-sm leading-6">{story.action}</dd></div>
+                  </dl>
+                  <p className="mt-3 text-xs text-[var(--sc-stone)]">Symbolic reflection from your verified signs and their manually saved signs. It does not predict either person’s behavior.</p>
+                </section>}
                 {visibleConversationMoments.length ? (
                   <section className="rounded-2xl border border-[var(--sc-line-gold)] bg-[linear-gradient(140deg,rgba(217,182,111,.07),rgba(154,116,220,.035))] p-5 sm:p-6" data-testid="friend-conversation-lab" aria-labelledby="friend-conversation-lab-title">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -333,7 +365,7 @@ export default function CompatibilityPersonPage() {
                       </span>
                     </div>
                     <p className="mt-3 max-w-3xl text-sm leading-6 text-[var(--sc-ivory-soft)]">
-                      Compare a memory, not just a score. Each question starts from a placement saved for both of you. Answer separately, swap perspectives, and notice where your real experience agrees or disagrees.
+                      Compare a memory, not a relationship rating. Each question starts from a placement saved for both of you. Answer separately, swap perspectives, and notice where your real experience agrees or disagrees.
                     </p>
                     <div className="mt-5 grid gap-4 md:grid-cols-2">
                       {visibleConversationMoments.map((moment) => (
@@ -359,20 +391,20 @@ export default function CompatibilityPersonPage() {
 
                 <div className="grid gap-3 sm:grid-cols-2" data-testid="friend-placement-snapshot">
                   <div className="rounded-2xl border border-[var(--sc-line-gold)] bg-[rgba(217,182,111,.035)] p-4">
-                    <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[var(--sc-stone)]">Shared chart resonance</p>
-                    <p className="mt-2 font-serif text-3xl text-[var(--sc-gold-bright)]">{friendChartComparison.overallScore === null ? "—" : `${friendChartComparison.overallScore}/100`}</p>
+                    <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[var(--sc-stone)]">Shared chart coverage</p>
+                    <p className="mt-2 font-serif text-3xl text-[var(--sc-gold-bright)]">{friendChartComparison.overallCoverage.matched} matched</p>
                     <p className="mt-1 text-xs text-[var(--sc-stone)]">{friendChartComparison.overallCoverage.matched} of {friendChartComparison.overallCoverage.available} shared chart keys overlap</p>
-                    <p className="mt-2 text-xs leading-5 text-[var(--sc-stone)]">Average of matching saved planets, Nodes, or Chiron. This is a transparent symbolic reflection score, not a probability or forecast.</p>
+                    <p className="mt-2 text-xs leading-5 text-[var(--sc-stone)]">Counts matching saved planetary or supporting-point keys, not a relationship rating or forecast.</p>
                   </div>
                   <div className="rounded-2xl border border-[var(--sc-line-gold)] bg-[rgba(217,182,111,.035)] p-4" data-testid="friendship-chart-score">
-                    <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[var(--sc-stone)]">Friendship resonance</p>
-                    <p className="mt-2 font-serif text-3xl text-[var(--sc-gold-bright)]">{friendChartComparison.friendshipScore === null ? "—" : `${friendChartComparison.friendshipScore}/100`}</p>
+                    <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[var(--sc-stone)]">Friendship themes</p>
+                    <p className="mt-2 font-serif text-3xl text-[var(--sc-gold-bright)]">{friendChartComparison.friendshipCoverage.matched} of 4</p>
                     <p className="mt-1 text-xs text-[var(--sc-stone)]">{friendChartComparison.friendshipCoverage.matched} of 4 friendship placements available on both charts</p>
                     <p className="mt-2 text-xs leading-5 text-[var(--sc-stone)]">Moon · emotional rhythm; Mercury · communication; Venus · affection and values; Jupiter · mutual growth.</p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {friendChartComparison.friendshipMatches.map((match) => (
                         <span key={match.key} className="rounded-full border border-[var(--sc-line)] px-2.5 py-1 text-xs text-[var(--sc-ivory-soft)]">
-                          {placementLabel(match.key as Parameters<typeof placementLabel>[0])} · {match.score}/100
+                          {placementLabel(match.key as Parameters<typeof placementLabel>[0])} · {match.signal}
                         </span>
                       ))}
                     </div>
@@ -391,7 +423,7 @@ export default function CompatibilityPersonPage() {
                   <p className="mt-3 text-sm leading-6 text-[var(--sc-ivory-soft)]">{friendChartComparison.guideSummary.streetTranslation}</p>
                   <div className="mt-4 grid gap-3 md:grid-cols-2">
                     <div className="rounded-xl border border-[rgba(114,216,197,.18)] bg-[rgba(114,216,197,.035)] p-4">
-                      <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[var(--sc-teal)]">Best shared lane</p>
+                      <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[var(--sc-teal)]">One theme to explore</p>
                       <p className="mt-2 text-sm leading-6 text-[var(--sc-ivory-soft)]">{friendChartComparison.guideSummary.strength}</p>
                     </div>
                     <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4">
@@ -469,7 +501,7 @@ export default function CompatibilityPersonPage() {
                   </p>
                 </div>
                 <p className="text-xs leading-5 text-[var(--sc-stone)]">
-                  Scoring key: same sign = 100; same element = 78; same mode = 65; other sign pattern = 48; same house adds 8 points, capped at 100. Exact degree-based aspects are not inferred from this privacy-limited saved-chart data.
+                  Signals describe matching signs, elements, modes, or different symbolic approaches. Exact degree-based aspects are not inferred; house comparisons require a known house on both sides.
                 </p>
                 <CosmicComparisonOrbit pairs={placementComparisons.map(({ yours, theirs }) => ({
                   key: yours.key, label: placementLabel(theirs.key),
@@ -477,8 +509,8 @@ export default function CompatibilityPersonPage() {
                   theirs: { sign: theirs.sign, house: theirs.house },
                 }))} />
                 {placementComparisons.map(({ yours, theirs }) => {
-                  const yourMeaning = personalPlacementMeaning(yours.key, yours.sign, yours.house!);
-                  const theirMeaning = personalPlacementMeaning(theirs.key, theirs.sign, theirs.house);
+                  const yourMeaning = connectionPlacementReflection({ key: theirs.key, sign: yours.sign, house: yours.house });
+                  const theirMeaning = connectionPlacementReflection(theirs);
                   const comparison = placementComparisonLine(yours, theirs);
                   const chartMatch = friendChartComparison.matches.find((match) => match.key === yours.key);
                   return (
@@ -486,19 +518,19 @@ export default function CompatibilityPersonPage() {
                       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                         <h3 className="font-serif text-xl text-[var(--sc-ivory)]">{placementLabel(theirs.key)}</h3>
                         <span className="rounded-full border border-[var(--sc-line-gold)] px-3 py-1 text-xs font-semibold text-[var(--sc-gold-bright)]">
-                          {chartMatch ? `${chartMatch.score}/100 · ` : ""}{comparison.label}
+                          {chartMatch ? `${chartMatch.signal} · ` : ""}{comparison.label}
                         </span>
                       </div>
                       <div className="grid gap-3 md:grid-cols-2">
                         <div className="rounded-xl border border-[rgba(217,182,111,.18)] bg-[rgba(217,182,111,.035)] p-4">
                           <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[var(--sc-gold)]">You</p>
-                          <h4 className="mt-1 font-serif text-lg">{yours.sign} · House {yours.house}</h4>
+                          <h4 className="mt-1 font-serif text-lg">{yours.sign} · {yours.house === undefined ? "House unknown" : `House ${yours.house}`}</h4>
                           <p className="mt-1 text-[10px] font-bold uppercase tracking-[.1em] text-[var(--sc-gold)]">{yourMeaning.feedLabel}</p>
                           <p className="mt-2 text-sm leading-6 text-[var(--sc-ivory-soft)]">{yourMeaning.headline}</p>
                         </div>
                         <div className="rounded-xl border border-[rgba(114,216,197,.18)] bg-[rgba(114,216,197,.035)] p-4">
                           <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[var(--sc-teal)]">{initialConnection.name}</p>
-                          <h4 className="mt-1 font-serif text-lg">{theirs.sign} · House {theirs.house}</h4>
+                          <h4 className="mt-1 font-serif text-lg">{theirs.sign} · {theirs.house === undefined ? "House unknown" : `House ${theirs.house}`}</h4>
                           <p className="mt-1 text-[10px] font-bold uppercase tracking-[.1em] text-[var(--sc-teal)]">{theirMeaning.feedLabel}</p>
                           <p className="mt-2 text-sm leading-6 text-[var(--sc-ivory-soft)]">{theirMeaning.headline}</p>
                         </div>
@@ -510,7 +542,7 @@ export default function CompatibilityPersonPage() {
               </div>
             ) : (
               <p className="text-sm leading-6 text-[var(--sc-stone)]">
-                This friend has saved placements, but none overlap with your currently verified planet-and-house placements. Soul Codex will not invent the missing side just to fill the comparison.
+                This friend has saved placements, but none overlap with your currently verified planetary signs. Soul Codex will not invent the missing side just to fill the comparison.
               </p>
             )}
           </section>
@@ -533,7 +565,8 @@ export default function CompatibilityPersonPage() {
               id="compatibility-person-name"
               data-testid="compatibility-person-name"
               value={name}
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => { setName(event.target.value); setResult(null); setError(""); setSelectedDimension(null); }}
+              disabled={loading}
               maxLength={80}
               placeholder="Optional"
               className="mt-2 min-h-11 w-full rounded-xl border bg-background px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -544,7 +577,8 @@ export default function CompatibilityPersonPage() {
               id="compatibility-person-sun"
               data-testid="compatibility-person-sun"
               value={sunSign}
-              onChange={(event) => setSunSign(event.target.value)}
+              onChange={(event) => { setSunSign(event.target.value); setResult(null); setError(""); setSelectedDimension(null); }}
+              disabled={loading}
               required
               className="mt-2 min-h-11 w-full rounded-xl border bg-background px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >

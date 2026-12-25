@@ -4,13 +4,14 @@ import test from "node:test";
 
 const sourceUrl = new URL("../client/src/components/ClarityReadingExperience.tsx", import.meta.url);
 
-test("standard reading is flat by default with one optional plain-language drawer", async () => {
+test("standard reading is flat by default with visible plain language and one optional examples drawer", async () => {
   const source = await readFile(sourceUrl, "utf8");
   assert.doesNotMatch(source, /Open chapter detail/);
   assert.doesNotMatch(source, /Open deep chapter/);
   assert.doesNotMatch(source, /expandedChapters/);
   assert.match(source, /One grounded move/);
-  assert.match(source, /Plain language and real-life examples/);
+  assert.match(source, /data-testid="reading-plain-language"[\s\S]*?chapter\.translation[\s\S]*?<details className="group relative mt-4/);
+  assert.match(source, /Real-life examples, strengths and tradeoffs/);
   assert.match(source, /<details className="group relative mt-4/);
 });
 
@@ -35,6 +36,7 @@ test("flattened reading preserves all substantive chapter layers", async () => {
   const source = await readFile(sourceUrl, "utf8");
   for (const field of [
     "chapter.translation",
+    "chapter.sourceContext",
     "chapter.dailyLife",
     "chapter.strength",
     "chapter.cost",

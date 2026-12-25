@@ -116,12 +116,29 @@ async function assertPrimaryNavigation(page, viewportWidth, routeLabel) {
     `${routeLabel}: shared Home navigation is missing`,
   ).toBeVisible();
 
-  if (viewportWidth < 768) {
+  // The current production navigation uses its compact menu below Tailwind xl.
+  // Prove every primary destination is actually reachable in that menu, not
+  // merely that its icon is visible. Desktop retains the direct-link contract.
+  if (viewportWidth < 1280) {
     const menu = page.getByTestId("button-menu");
     await expect(menu, `${routeLabel}: mobile menu button is missing`).toBeVisible();
-    const box = await menu.boundingBox();
-    expect(box?.width ?? 0).toBeGreaterThanOrEqual(24);
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
+    // A loading shell can be replaced between visibility and geometry reads.
+    // Require both dimensions on the same live button; an absent, detached,
+    // or undersized button still fails within the existing assertion budget.
+    await expect.poll(async () => {
+      const box = await menu.boundingBox({ timeout: 20_000 });
+      return Math.min(box?.width ?? 0, box?.height ?? 0);
+    }, { message: `${routeLabel}: compact menu target is smaller than 24x24`, timeout: 20_000 }).toBeGreaterThanOrEqual(24);
+    await expect(page.getByTestId("link-identity")).toBeHidden();
+    await menu.click();
+    const drawer = page.getByRole("dialog", { name: "Soul Codex navigation" });
+    await expect(drawer).toBeVisible();
+    for (const id of ["link-identity-mobile", "link-timeline-mobile", "link-compatibility-mobile", "button-create-profile-mobile"]) {
+      await expect(drawer.getByTestId(id), `${routeLabel}: compact destination ${id} is missing`).toBeVisible();
+    }
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expect(menu).toBeFocused();
   } else {
     await expect(page.getByTestId("link-identity")).toBeVisible();
     await expect(page.getByTestId("link-timeline")).toBeVisible();
@@ -137,6 +154,11 @@ async function assertRoute(page, routePath, pattern, viewport) {
     new RegExp(`${routePath === "/" ? "/$" : routePath}$`),
   );
   await expect(page.locator("body")).toContainText(pattern);
+  if (routePath === "/compatibility") {
+    // The generic body regex also matches "Loading Compatibility" and nav
+    // labels. Require the actual saved-profile result before geometry checks.
+    await expect(page.getByRole("heading", { level: 1, name: "Responsive Journey Test Compatibility", exact: true })).toBeVisible();
+  }
   await expect(page.locator("body")).not.toContainText(/404 Page Not Found/i);
   await assertPrimaryNavigation(
     page,
@@ -238,7 +260,7 @@ test("Foundation consumer journey is readable and navigable at common web widths
         });
       }
 
-      if (viewport.width < 768) {
+      if (viewport.width < 1280) {
         await test.step(`${viewport.name} mobile menu journey`, async () => {
           await assertMobileMenuJourney(page, profilePath);
           await assertNoHorizontalOverflow(page, `${viewport.name} mobile menu`);

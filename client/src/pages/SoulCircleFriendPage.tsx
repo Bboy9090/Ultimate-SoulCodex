@@ -18,6 +18,7 @@ import {
   circleSharedPlacements,
   circleViewerPlacements,
   disclosedChips,
+  friendProjectionsAgree,
   needsVerification,
   soulCircleApi,
   toggleField,
@@ -46,13 +47,14 @@ export default function SoulCircleFriendPage() {
 
 function SoulCircleFriendAccountView({ id }: { id: string }) {
   const [, navigate] = useLocation();
-  const { profile } = useActiveProfile();
+  const { profile, isHydrated } = useActiveProfile();
   const { tier } = useProductAccess();
   const deeperUnlocked = tierAllowsCapability(tier, "interpretation_depth");
 
   const [friend, setFriend] = useState<SoulCircleFriend | null>(null);
   const [friends, setFriends] = useState<SoulCircleFriend[]>([]);
   const [mode, setMode] = useState<CircleRelationshipMode>("friendship");
+  const [lensOpen, setLensOpen] = useState(false);
   const [today, setToday] = useState(()=>circleLocalDate(new Date()));
   useEffect(()=>{
     const update=()=>setToday(circleLocalDate(new Date()));
@@ -70,9 +72,23 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
   const [needsVerify, setNeedsVerify] = useState(false);
 
   const requestVersion = useRef(0);
+  const active = useRef(false);
+  const mutating = useRef(false);
+  const refreshTimer = useRef<number | undefined>(undefined);
+  const [expired, setExpired] = useState(false);
+  const discard = useCallback(() => {
+    ++requestVersion.current;
+    window.clearTimeout(refreshTimer.current);
+    setFriend(null); setFriends([]); setSaved(null); setLensOpen(false); setExpired(true);
+  }, []);
   const load = useCallback(async () => {
     const version = ++requestVersion.current;
+    window.clearTimeout(refreshTimer.current);
+    if (document.visibilityState !== "visible") { discard(); return; }
+    setExpired(false);
+    refreshTimer.current = window.setTimeout(discard, 60_000);
     setFriend(null);
+    setLensOpen(false);
     setFriends([]);
     setSaved(null);
     setMissing(false);
@@ -81,6 +97,11 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
       const [loaded, rows] = await Promise.all([soulCircleApi.getFriend(id), soulCircleApi.listFriends()]);
       if (version !== requestVersion.current) return;
       if (!Array.isArray(rows) || loaded?.id !== id || !rows.some(row => row.id === id)) { setMissing(true); return; }
+      const currentRows = rows.filter(row => row.id === id);
+      if (currentRows.length !== 1 || !friendProjectionsAgree(currentRows[0], loaded)) {
+        setError("Sharing changed while this connection was loading. Refresh shared results to check the current permissions.");
+        return;
+      }
       setFriends(rows);
       setFriend(loaded);
       setFields(loaded.iShare?.fields ?? []);
@@ -97,37 +118,49 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
       if (failure instanceof SoulCircleError && (failure.status === 404 || failure.code === "soul_circle_not_found")) setMissing(true);
       else setError(failure instanceof SoulCircleError ? failure.message : "This friend could not be loaded.");
     }
-  }, [id]);
+  }, [id, discard]);
 
-  useEffect(() => { void load(); return () => { requestVersion.current++; }; }, [load]);
+  useEffect(() => {
+    active.current = true;
+    const visibility = () => { if (document.visibilityState !== "visible") discard(); else void load(); };
+    void load();
+    document.addEventListener("visibilitychange", visibility);
+    return () => { active.current = false; requestVersion.current++; window.clearTimeout(refreshTimer.current); document.removeEventListener("visibilitychange", visibility); };
+  }, [load, discard]);
 
   // Comparison happens here, on this device, against this person's own saved chart.
   const comparison = useMemo(() => {
     const theirs = circleSharedPlacements(friend?.theirChartStatus === "shared" ? friend.theirChart : null);
-    const mine = circleViewerPlacements((profile as any)?.verifiedAstrologyData ?? profile?.astrologyData);
+    const mine = isHydrated ? circleViewerPlacements((profile as any)?.verifiedAstrologyData ?? profile?.astrologyData) : [];
     const result = compareFriendCharts(mine, theirs);
     return { result: result.friendshipMatches.length ? result : null, theirs: theirs.length, mine: mine.length };
-  }, [friend?.theirChart, friend?.theirChartStatus, profile]);
+  }, [friend?.theirChart, friend?.theirChartStatus, profile, isHydrated]);
 
   async function saveSharing() {
+    if (mutating.current) return;
     setError(""); setNeedsVerify(false); setSaved(null);
     const built = buildShareSelection(fields, displayName);
     if (!built.ok) { setError(built.message); return; }
-    setSaving(true);
+    mutating.current = true; setSaving(true);
     try {
-      const result = await soulCircleApi.setShare(id, built.selection);
-      setSaved(result.preview);
-      await load();
+      await soulCircleApi.setShare(id, built.selection);
+      // The mutation response alone does not prove the latest disclosed view:
+      // always re-fetch both consent projections before displaying it.
+      if (active.current) await load();
     } catch (failure) {
-      setNeedsVerify(needsVerification(failure));
-      setError(failure instanceof SoulCircleError ? failure.message : "Sharing could not be updated.");
-    } finally { setSaving(false); }
+      if (active.current) {
+        setNeedsVerify(needsVerification(failure));
+        setError(failure instanceof SoulCircleError ? failure.message : "Sharing could not be updated.");
+      }
+    } finally { mutating.current = false; if (active.current) setSaving(false); }
   }
 
   async function act(run: () => Promise<void>, failureMessage: string, after?: () => void) {
-    setError("");
-    try { await run(); after ? after() : await load(); }
-    catch (failure) { setError(failure instanceof SoulCircleError ? failure.message : failureMessage); }
+    if (mutating.current) return;
+    mutating.current = true; setSaving(true); setError(""); setNeedsVerify(false);
+    try { await run(); if (active.current) { after ? after() : await load(); } }
+    catch (failure) { if (active.current) setError(failure instanceof SoulCircleError ? failure.message : failureMessage); }
+    finally { mutating.current = false; if (active.current) setSaving(false); }
   }
 
   const identityHref = (profile as any)?.id ? `/profile/${(profile as any).id}` : "/create";
@@ -136,6 +169,9 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
   const admittedMatches = comparison.result ? (deeperUnlocked ? comparison.result.friendshipMatches : comparison.result.friendshipMatches.slice(0, 1)) : [];
   const story = circleRelationshipStory(admittedMatches, mode);
   const daily = circleDailyReflection(admittedMatches,mode,today);
+  const connectionBasis = story?.basis.find(row => row.key === story.anchorKey);
+  const frictionBasis = story?.basis.find(row => row.key === story.frictionKey);
+  const differenceBasis = story?.basis.find(row => row.key === story.differenceKey);
   const currentIndex = friends.findIndex(row => row.id === id);
   const previous = currentIndex > 0 ? friends[currentIndex - 1] : undefined;
   const next = currentIndex >= 0 ? friends[currentIndex + 1] : undefined;
@@ -156,17 +192,19 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
       <Navigation />
       <main className="sc-page">
         <Link href="/circle" className="text-sm text-[var(--sc-gold-bright)] no-underline">← Soul Circle</Link>
-        {friends.length > 0 && <nav aria-label="Switch friends" className="sc-panel scr-friend-switcher mt-4 p-3" data-testid="circle-friend-switcher">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold text-[var(--sc-ivory)]">Your people</h2><span className="text-xs text-[var(--sc-stone)]">{currentIndex+1} of {friends.length}</span></div>
+        <header className="sca-stage my-3 border border-[var(--sc-line-gold)] p-4 sm:p-6"><AstralSeal kind="connection"/>
+          <div className="relative flex flex-wrap items-center justify-between gap-3"><div>
+          <p className="sc-eyebrow">You &amp; your friend</p>
+          <h1 className="mt-1 font-serif text-[clamp(1.8rem,5vw,2.8rem)] leading-[1.1] text-[var(--sc-ivory)]" data-testid="circle-friend-name">{friend?.displayName ?? (expired ? "Shared view expired" : error ? "Shared view unavailable" : "Loading…")}</h1>
+          </div><button type="button" onClick={() => void load()} className="sc-button-secondary" disabled={saving}>Refresh shared results</button></div>
+        </header>
+        {friends.length > 0 && <nav aria-label="Switch friends" className="sc-panel scr-friend-switcher mt-3 mb-3 p-3" data-testid="circle-friend-switcher">
+          <details><summary className="min-h-11 cursor-pointer font-semibold text-[var(--sc-ivory)]">Switch friends <span className="ml-2 text-xs text-[var(--sc-stone)]">{currentIndex+1} of {friends.length}</span></summary>
           <ul className="mt-2 max-h-44 space-y-1 overflow-y-auto overscroll-contain" aria-label="Friends in your circle">
             {friends.map(row=><li key={row.id}><Link href={`/circle/${encodeURIComponent(row.id)}`} aria-current={row.id===id?"page":undefined} data-testid={`circle-switch-friend-${row.id}`} className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-gold)] ${row.id===id?"border border-[var(--sc-line-gold)] bg-white/10":"border border-transparent"}`}><span className="flex min-w-0 flex-1 flex-col"><strong className="break-words text-sm text-[var(--sc-ivory)]">{row.displayName}</strong><span className="text-xs text-[var(--sc-stone)]">{row.theirChartStatus==="shared"?"Shared results available":row.theirChartStatus==="unavailable"?"Awaiting verification":"Private"}</span></span>{row.id===id&&<span className="text-xs text-[var(--sc-gold-bright)]">Selected</span>}</Link></li>)}
-          </ul>
+          </ul></details>
           <div className="mt-2 flex flex-wrap justify-between gap-2">{previous&&<Link href={`/circle/${encodeURIComponent(previous.id)}`} className="sc-button-secondary inline-flex min-h-11">← Previous friend</Link>}{next&&<Link href={`/circle/${encodeURIComponent(next.id)}`} className="sc-button-secondary ml-auto inline-flex min-h-11">Next friend →</Link>}</div>
         </nav>}
-        <header className="sca-stage my-4 border border-[var(--sc-line-gold)] p-6 sm:p-9"><AstralSeal kind="connection"/>
-          <p className="sc-eyebrow">You &amp; your friend</p>
-          <h1 className="mt-3 font-serif text-[clamp(2rem,6vw,3.5rem)] leading-[1.02] text-[var(--sc-ivory)]" data-testid="circle-friend-name">{friend?.displayName ?? "Loading…"}</h1>
-        </header>
 
         {error ? (
           <p role="alert" className="mb-4 rounded-xl border border-[rgba(255,120,120,.3)] bg-[rgba(255,120,120,.06)] p-3 text-sm text-[var(--sc-ivory-soft)]">
@@ -174,27 +212,28 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
           </p>
         ) : null}
 
-        <button type="button" onClick={() => void load()} className="sc-button-secondary mb-4" disabled={saving}>Refresh shared results</button>
+        {expired && <p role="status" className="mb-3 text-sm text-[var(--sc-stone)]">Shared results are hidden until refreshed. Unsaved sharing selections may need to be re-entered.</p>}
         {friend ? (
           <div className="grid gap-5 lg:grid-cols-2">
             <section className="sc-panel p-5 lg:col-span-2" aria-labelledby="circle-compare-title" data-testid="circle-compare">
-              <p className="sc-eyebrow">Compared on your device</p>
+              <p className="sc-eyebrow">Friendship &amp; relationships · Compared on your device</p>
               <h2 id="circle-compare-title" className="mt-2 font-serif text-2xl text-[var(--sc-ivory)]">You &amp; {friend.displayName}</h2>
               <fieldset className="mt-4 min-w-0" data-testid="circle-relationship-mode"><legend className="text-sm font-semibold text-[var(--sc-ivory)]">Choose a relationship perspective</legend>
                 <div className="mt-2 flex flex-wrap gap-2">{CIRCLE_RELATIONSHIP_MODES.map(value=><label key={value} className="scr-mode inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-[var(--sc-line)] px-3 py-2 text-sm"><input type="radio" name="circle-relationship-perspective" value={value} checked={mode===value} onChange={()=>setMode(value)} className="accent-[var(--sc-gold)]" />{value==="friendship"?"Friendship":value==="romantic"?"Romantic":"Family"}</label>)}</div>
                 <p className="mt-2 text-xs text-[var(--sc-stone)]">This changes only your private reflection, not the relationship status, shared information or access permissions.</p>
               </fieldset>
-              {comparison.result ? (
+              {!isHydrated ? <p role="status" className="mt-3 text-sm">Loading your saved profile…</p> : comparison.result ? (
                 <>
-                  {story&&<div className="mt-4 space-y-4" data-testid="circle-relationship-story">
-                    <div><h3 className="font-semibold text-[var(--sc-ivory)]">How you might click</h3><p className="mt-1 text-base leading-7 text-[var(--sc-ivory-soft)]">{story.connection}</p></div>
-                    <div><h3 className="font-semibold text-[var(--sc-ivory)]">Where you may clash</h3><p className="mt-1 text-base leading-7 text-[var(--sc-ivory-soft)]">{story.friction}</p></div>
-                    <div className="rounded-xl border border-[var(--sc-line-gold)] p-4"><h3 className="font-semibold text-[var(--sc-gold-bright)]">Try this together</h3><p className="mt-1 text-sm leading-6 text-[var(--sc-ivory-soft)]">{story.action}</p></div>
+                  {story&&<div className="mt-4 grid gap-3 md:grid-cols-2" data-testid="circle-relationship-story">
+                    <div className="min-w-0 rounded-2xl border border-[var(--sc-line)] bg-white/5 p-4"><h3 className="mt-2 font-semibold text-[var(--sc-ivory)]">How you might click</h3>{connectionBasis && <p className="text-xs leading-5 text-[var(--sc-gold-bright)]" data-testid="circle-strength-basis">{connectionBasis.label} · You: {connectionBasis.yours} · Them: {connectionBasis.theirs}</p>}<p className="mt-1 text-base leading-7 text-[var(--sc-ivory-soft)]">{story.connection}</p></div>
+                    <div className="min-w-0 rounded-2xl border border-[var(--sc-line)] bg-white/5 p-4"><h3 className="mt-2 font-semibold text-[var(--sc-ivory)]">Where you may clash</h3>{frictionBasis && <p className="text-xs leading-5 text-[var(--sc-gold-bright)]" data-testid="circle-friction-basis">{frictionBasis.label} · You: {frictionBasis.yours} · Them: {frictionBasis.theirs}</p>}<p className="mt-1 text-base leading-7 text-[var(--sc-ivory-soft)]">{story.friction}</p></div>
+                    <div className="min-w-0 rounded-2xl border border-[var(--sc-line)] bg-white/5 p-4"><h3 className="mt-2 font-semibold text-[var(--sc-ivory)]">Different approaches</h3>{differenceBasis && <p className="text-xs leading-5 text-[var(--sc-gold-bright)]">{differenceBasis.label} · You: {differenceBasis.yours} · Them: {differenceBasis.theirs}</p>}<p className="mt-1 text-base leading-7 text-[var(--sc-ivory-soft)]">{story.difference}</p></div>
+                    <div className="rounded-2xl border border-[var(--sc-line-gold)] p-4"><h3 className="mt-2 font-semibold text-[var(--sc-gold-bright)]">Try this together</h3><p className="mt-1 text-sm leading-6 text-[var(--sc-ivory-soft)]">{story.action}</p></div>
                   </div>}
-                  <RelationshipLens matches={admittedMatches} mode={mode}/>
+                  <details className="scd-planet-brief mt-4" data-testid="circle-interactive-comparison" onToggle={event => setLensOpen(event.currentTarget.open)}><summary>Explore your interactive comparison</summary>{lensOpen && <RelationshipLens matches={admittedMatches} mode={mode}/>}</details>
                   {daily&&<section className="scr-daily mt-5 rounded-xl border border-[var(--sc-line)] p-4" aria-label="Today’s relationship practice" data-testid="circle-daily-reflection"><p className="sc-eyebrow"><time dateTime={daily.date}>{daily.date}</time> · {daily.focus}</p><h3 className="mt-2 font-serif text-xl text-[var(--sc-ivory)]">Today’s relationship practice</h3><p className="mt-2 text-sm leading-6 text-[var(--sc-ivory-soft)]">{daily.reflection}</p><p className="mt-2 text-sm font-semibold leading-6 text-[var(--sc-gold-bright)]">{daily.action}</p><details className="mt-2"><summary className="min-h-11 cursor-pointer text-sm">Why this theme?</summary><p className="text-xs leading-5 text-[var(--sc-stone)]">{daily.basis.label}: You — {daily.basis.yours}; them — {daily.basis.theirs}. This rotates existing shared chart themes by your local calendar date, not current planetary transits or a prediction.</p></details></section>}
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <span className="sc-trust-chip">Evidence: {comparison.result.friendshipCoverage.matched}/4 friendship placements on both charts</span>
+                    <span className="sc-trust-chip">Evidence: {admittedMatches.length}/4 friendship placements in this reading</span>
                     <span className="sc-trust-chip">Symbolic comparison, not a relationship rating</span>
                   </div>
                   <details className="mt-4"><summary className="min-h-11 cursor-pointer font-semibold text-[var(--sc-gold-bright)]">Explore your shared chart details</summary>
@@ -213,8 +252,8 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
                   </div>
                   </details>
                   {visibleMoments.length > 0 ? (
-                    <div className="mt-5" data-testid="circle-conversation-lab">
-                      <h3 className="font-serif text-xl text-[var(--sc-ivory)]">Conversation Lab: general shared-chart questions</h3>
+                    <details className="scd-planet-brief mt-5" data-testid="circle-conversation-lab">
+                      <summary>Conversation prompts</summary>
                       <div className="mt-3 grid gap-3 md:grid-cols-2">
                         {visibleMoments.map((moment) => (
                           <article key={moment.key} className="rounded-xl border border-white/10 bg-black/15 p-4">
@@ -225,7 +264,7 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
                           </article>
                         ))}
                       </div>
-                    </div>
+                    </details>
                   ) : null}
                   {!deeperUnlocked && (comparison.result.friendshipPerspectives.length > visiblePerspectives.length || comparison.result.conversationMoments.length > visibleMoments.length) ? (
                     <p className="mt-4 text-sm text-[var(--sc-stone)]">Free includes a first look. <Link href="/pricing" className="font-semibold text-[var(--sc-gold-bright)]">Soul Codex+</Link> opens the rest of the supported placements.</p>
@@ -280,22 +319,22 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
               ) : null}
               <div className="mt-4 flex flex-wrap gap-2">
                 <button type="button" onClick={saveSharing} disabled={saving} className="sc-button-primary" data-testid="circle-save-sharing">{saving ? "Saving…" : friend.iShare ? "Update sharing" : "Start sharing"}</button>
-                {friend.iShare ? <button type="button" className="sc-button-secondary" onClick={() => act(() => soulCircleApi.stopSharing(id), "Could not stop sharing.")} data-testid="circle-stop-sharing">Stop sharing</button> : null}
+                {friend.iShare ? <button type="button" className="sc-button-secondary" onClick={() => act(() => soulCircleApi.stopSharing(id), "Could not stop sharing.")} disabled={saving} data-testid="circle-stop-sharing">Stop sharing</button> : null}
               </div>
               {friend.iShare ? (
                 <div className="mt-4 rounded-xl border border-[var(--sc-line-gold)] p-3" data-testid="circle-my-preview">
                   <p className="text-xs font-bold uppercase tracking-[.12em] text-[var(--sc-stone)]">They can see right now</p>
                   <ChipRow chart={saved ?? friend.myPreview} label="What this friend sees of you" all />
                   {disclosedChips(saved ?? friend.myPreview).length === 0 ? <p className="mt-2 text-xs text-[var(--sc-stone)]">Nothing yet. None of your picks are independently verified.</p> : null}
-                  <p className="mt-2 text-xs text-[var(--sc-stone)]">Sharing renews every 180 days and ends if either of you leaves.</p>
+                  <p className="mt-2 text-xs text-[var(--sc-stone)]">Sharing expires {new Date(friend.iShare.expiresAt).toLocaleDateString()}; renew it explicitly or stop at any time.</p>
                 </div>
               ) : null}
             </section>
 
             <section className="sc-panel p-5 lg:col-span-2" aria-label="Leave or block">
               <div className="flex flex-wrap gap-3">
-                <button type="button" className="sc-button-secondary" data-testid="circle-remove" onClick={() => { if (window.confirm(`Remove ${friend.displayName} from your Soul Circle? Both of you stop sharing with each other.`)) void act(() => soulCircleApi.removeFriend(id), "Could not remove this friend.", () => navigate("/circle")); }}>Remove from circle</button>
-                <button type="button" className="sc-button-secondary" data-testid="circle-block" onClick={() => { if (window.confirm(`Block ${friend.displayName}? They won't be told, and sharing stops immediately both ways.`)) void act(() => soulCircleApi.blockFriend(id), "Could not block this person.", () => navigate("/circle")); }}>Block</button>
+                <button type="button" className="sc-button-secondary" disabled={saving} data-testid="circle-remove" onClick={() => { if (window.confirm(`Remove ${friend.displayName} from your Soul Circle? Both of you stop sharing with each other.`)) void act(() => soulCircleApi.removeFriend(id), "Could not remove this friend.", () => navigate("/circle")); }}>Remove from circle</button>
+                <button type="button" className="sc-button-secondary" disabled={saving} data-testid="circle-block" onClick={() => { if (window.confirm(`Block ${friend.displayName}? They won't be told, and sharing stops immediately both ways.`)) void act(() => soulCircleApi.blockFriend(id), "Could not block this person.", () => navigate("/circle")); }}>Block</button>
               </div>
             </section>
           </div>

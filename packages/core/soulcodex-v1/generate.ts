@@ -41,6 +41,7 @@ function verifiedPlacement(value: unknown): AnyProfile | undefined {
     evidenceText(placement.evidenceArtifactId)
   );
   return placement.verificationStatus === "verified" &&
+    (placement.evidenceState == null || placement.evidenceState === "verified") &&
     VALID_ZODIAC_SIGNS.has(placement.sign) &&
     (directEvidence || governedEvidence)
       ? placement

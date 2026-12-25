@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "wouter";
 import type { OfflineCodexProfile } from "@soulcodex/core";
 import { ArrowRight, ShieldCheck } from "lucide-react";
@@ -12,9 +13,11 @@ import { loadOfflineProfile } from "@/lib/offlineProfileStore";
 export default function OfflineClarityReadingPage() {
   const { id } = useParams();
   const { tier } = useProductAccess();
+  const queryClient = useQueryClient();
   const { data: profile, isLoading, error } = useQuery<OfflineCodexProfile>({
     queryKey: ["offline-profile", id],
     enabled: Boolean(id),
+    staleTime: 0,
     queryFn: async () => {
       if (!id) throw new Error("Profile id is missing");
       const stored = await loadOfflineProfile(id);
@@ -22,6 +25,21 @@ export default function OfflineClarityReadingPage() {
       return stored;
     },
   });
+
+  useEffect(() => {
+    if (!id) return;
+    const refresh = (event: Event) => {
+      const detail = (event as CustomEvent<{ localId?: string }>).detail;
+      if (detail?.localId && detail.localId !== id) return;
+      void queryClient.invalidateQueries({ queryKey: ["offline-profile", id] });
+    };
+    window.addEventListener("soulcodex:profile-updated", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("soulcodex:profile-updated", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, [id, queryClient]);
 
   if (isLoading) {
     return (

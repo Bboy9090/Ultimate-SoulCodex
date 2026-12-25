@@ -1,3 +1,5 @@
+import { isHumanDesignProfile } from "../../shared/human-design-profile";
+
 export type HumanDesignVerificationStatus =
   | "unresolved"
   | "calculated_unverified"
@@ -132,8 +134,9 @@ function completeVerifiedCandidate(
   ) as HumanDesignCandidateFields;
 
   const { type, strategy, authority, profile } = normalized;
+  if ([type,strategy,authority,profile].some(value => typeof value !== "string" || !value.trim())) return null;
   if (!type || !strategy || !authority || !profile) return null;
-  if (!(type in HUMAN_DESIGN_STRATEGY_BY_TYPE)) return null;
+  if (!Object.hasOwn(HUMAN_DESIGN_STRATEGY_BY_TYPE,type)) return null;
 
   const supportedType = type as keyof typeof HUMAN_DESIGN_STRATEGY_BY_TYPE;
   const normalizedStrategy = strategy.toLowerCase().replace(/\s+/g, " ");
@@ -142,7 +145,7 @@ function completeVerifiedCandidate(
   if (!HUMAN_DESIGN_AUTHORITIES_BY_TYPE[supportedType]
     .map((value) => value.toLowerCase())
     .includes(normalizedAuthority)) return null;
-  if (!/^[1-6]\/[1-6]$/.test(profile)) return null;
+  if (!isHumanDesignProfile(profile)) return null;
 
   return { type, strategy, authority, profile };
 }

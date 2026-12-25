@@ -1,3 +1,5 @@
+import { normalizeBirthplace, qualifiedBirthplaceReference } from "./shared/birthplace-reference";
+
 // Simple geocoding utility for major cities
 // This provides basic geocoding support for synastry calculations
 // Can be enhanced with a proper geocoding API later if needed
@@ -170,41 +172,16 @@ export function geocodeLocation(location: string): GeocodeResult | null {
   }
 
   // Normalize the input
-  const normalized = location
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
+  const normalized = normalizeBirthplace(location);
   
-  // Try exact match first
-  if (LOCATION_DATABASE[normalized]) {
+  const qualified = qualifiedBirthplaceReference(location);
+  if (qualified) return { lat: qualified.lat, lon: qualified.lng, location: location.trim() };
+
+  // Legacy exact aliases remain supported for existing callers. Never allow
+  // a conflicting region to match via a city-name substring.
+  if (Object.hasOwn(LOCATION_DATABASE, normalized)) {
     const coords = LOCATION_DATABASE[normalized];
-    return {
-      lat: coords.lat,
-      lon: coords.lon,
-      location: location.trim()
-    };
-  }
-
-  // Match multi-word city names only on complete, adjacent tokens. Single-word
-  // aliases (especially "la") are exact-only so an unrelated place such as
-  // "Glasgow, Scotland" cannot be silently resolved as Los Angeles. Ambiguous
-  // qualified single-word cities are deliberately deferred to the real
-  // geocoder, which can evaluate the region/country qualifier.
-  const inputTokens = normalized.split(/[^a-z0-9]+/).filter(Boolean);
-  for (const [key, coords] of Object.entries(LOCATION_DATABASE)) {
-    const keyTokens = key.split(/[^a-z0-9]+/).filter(Boolean);
-    if (keyTokens.length < 2) continue;
-
-    const containsCompletePhrase = inputTokens.some((_, start) =>
-      keyTokens.every((token, offset) => inputTokens[start + offset] === token),
-    );
-    if (containsCompletePhrase) {
-      return {
-        lat: coords.lat,
-        lon: coords.lon,
-        location: location.trim()
-      };
-    }
+    return { lat: coords.lat, lon: coords.lon, location: location.trim() };
   }
 
   // Location not found in database
