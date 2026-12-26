@@ -387,14 +387,14 @@ export default function LocalFirstInputForm() {
                   )}
                 />
 
-                <div className="grid gap-5 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
                   <FormField
                     control={form.control}
                     name="birthDate"
                     render={({ field }) => (
-                      <FormItem>
+                      <FormItem className="min-w-0">
                         <FormLabel className="flex items-center gap-1.5 text-[var(--sc-ivory-soft)]"><Calendar className="h-4 w-4" /> Birth date</FormLabel>
-                        <FormControl><Input {...field} className={inputClass} type="date" data-testid="input-birth-date" /></FormControl>
+                        <FormControl><Input {...field} className={`${inputClass} min-w-0 max-w-full`} type="date" data-testid="input-birth-date" /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -403,9 +403,9 @@ export default function LocalFirstInputForm() {
                     control={form.control}
                     name="birthTime"
                     render={({ field }) => (
-                      <FormItem>
+                      <FormItem className="min-w-0">
                         <FormLabel className="flex items-center gap-1.5 text-[var(--sc-ivory-soft)]"><Clock className="h-4 w-4" /> Birth time <span className="ml-auto text-[11px] font-normal text-[var(--sc-stone)]">optional when unknown</span></FormLabel>
-                        <FormControl><Input {...field} className={inputClass} type="time" data-testid="input-birth-time" /></FormControl>
+                        <FormControl><Input {...field} className={`${inputClass} min-w-0 max-w-full`} type="time" data-testid="input-birth-time" /></FormControl>
                         <FormMessage />
                         <FormDescription className="text-xs leading-5 text-[var(--sc-stone)]">Leave this blank if you do not know it. Exact time unlocks time-sensitive calculation candidates; it is never invented.</FormDescription>
                       </FormItem>

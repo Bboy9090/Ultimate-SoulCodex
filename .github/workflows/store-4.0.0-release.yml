@@ -315,7 +315,7 @@ jobs:
 
   ios-store-validation:
     needs: release-gates
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
       VITE_RELEASE_VERSION: 4.1.3
@@ -327,6 +327,20 @@ jobs:
       - name: Prove exact candidate
         shell: bash
         run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+      - name: Select reviewed Xcode and device SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          XCODE=/Applications/Xcode_27.app
+          test -d "$XCODE" || { echo "Reviewed Xcode 27 runner unavailable"; exit 1; }
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          XCODE_VERSION="$(xcodebuild -version | sed -n '1s/^Xcode //p')"
+          SDK_VERSION="$(xcrun --sdk iphoneos --show-sdk-version)"
+          [[ "$XCODE_VERSION" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          test "${XCODE_VERSION%%.*}" -ge 26
+          [[ "$SDK_VERSION" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          test "${SDK_VERSION%%.*}" -ge 26
+          printf 'IOS_XCODE_VERSION=%s\nIOS_DEVICE_SDK_VERSION=%s\n' "$XCODE_VERSION" "$SDK_VERSION" >> "$GITHUB_ENV"
       - name: Setup Node 22
         uses: actions/setup-node@v7
         with:
@@ -359,6 +373,9 @@ jobs:
           apps=("$RUNNER_TEMP"/SoulCodex.xcarchive/Products/Applications/*.app)
           test "${#apps[@]}" -eq 1
           test -d "${apps[0]}/public"
+          ARCHIVED_SDK_NAME="$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "${apps[0]}/Info.plist")"
+          test "$ARCHIVED_SDK_NAME" = "iphoneos$IOS_DEVICE_SDK_VERSION"
+          printf 'IOS_ARCHIVED_SDK_NAME=%s\n' "$ARCHIVED_SDK_NAME" >> "$GITHUB_ENV"
           python3 scripts/verify-native-web-payload.py --source dist/public --target "${apps[0]}/public" --candidate "$CANDIDATE_SHA" --receipt ios-archive-web-payload.json
       - name: Record iOS qualification state
         run: |
@@ -367,6 +384,9 @@ jobs:
             echo "marketingVersion=4.1.3"
             echo "buildNumber=4000017"
             echo "bundleId=app.soulcodex.ios"
+            echo "xcodeVersion=${IOS_XCODE_VERSION}"
+            echo "deviceSdkVersion=${IOS_DEVICE_SDK_VERSION}"
+            echo "archivedSdkName=${IOS_ARCHIVED_SDK_NAME}"
             echo "signed_store_upload=delegated_to_xcode_cloud_after_main_merge"
           } > ios-store-state.txt
       - name: Upload iOS qualification receipt

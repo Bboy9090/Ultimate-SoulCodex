@@ -43,6 +43,33 @@ async function captureVisualEvidence(page, browserName, viewport, routePath) {
   return filename;
 }
 
+async function assertBirthFieldsFit(page, label) {
+  const geometry = await page.evaluate(() => {
+    const date = document.querySelector('[data-testid="input-birth-date"]');
+    const time = document.querySelector('[data-testid="input-birth-time"]');
+    const form = date?.closest("form");
+    if (!(date instanceof HTMLInputElement) || !(time instanceof HTMLInputElement) || !form || !form.contains(time)) {
+      throw new Error("Birth controls missing from onboarding form");
+    }
+    const bounds = form.getBoundingClientRect();
+    const style = getComputedStyle(form);
+    const formLeft = bounds.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+    const formRight = bounds.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
+    const a = date.getBoundingClientRect();
+    const b = time.getBoundingClientRect();
+    const gap = Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom);
+    return {
+      left: Math.min(a.left, b.left), right: Math.max(a.right, b.right),
+      formLeft, formRight, gap,
+      smallestTargetDimension: Math.min(a.width, a.height, b.width, b.height),
+    };
+  });
+  expect(geometry.smallestTargetDimension, `${label}: both birth controls must be usable`).toBeGreaterThanOrEqual(24);
+  expect(geometry.left, `${label}: left edge escapes form`).toBeGreaterThanOrEqual(geometry.formLeft - 1);
+  expect(geometry.right, `${label}: right edge escapes form`).toBeLessThanOrEqual(geometry.formRight + 1);
+  expect(geometry.gap, `${label}: birth date/time overlap or touch`).toBeGreaterThanOrEqual(8);
+}
+
 async function createLocalProfile(page) {
   const profileUploadRequests = [];
   const requestListener = (request) => {
@@ -58,8 +85,25 @@ async function createLocalProfile(page) {
     await expect(page.getByTestId("input-name")).toBeVisible();
     await expect(page.getByTestId("button-onboarding-next")).toBeVisible();
     await page.getByTestId("input-name").fill("Responsive Journey Test");
-    await page.getByTestId("input-birth-date").fill("1990-09-17");
-    await page.getByTestId("input-birth-time").fill("11:11");
+    const originalViewport = page.viewportSize();
+    expect(originalViewport).not.toBeNull();
+    const date = page.getByTestId("input-birth-date");
+    const time = page.getByTestId("input-birth-time");
+    try {
+      for (const width of [320, 390, 820, 834, 1440]) {
+        await page.setViewportSize({ width, height: width < 640 ? 844 : 1180 });
+        await date.fill("");
+        await time.fill("");
+        await assertBirthFieldsFit(page, `${width}px empty`);
+        await date.fill("1990-09-17");
+        await time.fill("11:11");
+        await expect(date).toHaveValue("1990-09-17");
+        await expect(time).toHaveValue("11:11");
+        await assertBirthFieldsFit(page, `${width}px filled`);
+      }
+    } finally {
+      await page.setViewportSize(originalViewport);
+    }
     await page.getByTestId("button-onboarding-next").click();
     await page.getByTestId("input-birth-location").fill("Bronx, New York");
     await page.getByTestId("button-location-lookup").click();

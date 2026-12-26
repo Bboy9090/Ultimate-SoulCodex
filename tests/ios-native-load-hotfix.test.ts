@@ -3,6 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
 
 test("native store builds cannot register the browser PWA service worker", async () => {
   const source = await readFile("client/src/lib/registerServiceWorker.ts", "utf8");
@@ -257,4 +258,71 @@ test("native production payloads must prove the exact startup preload graph befo
   assert.ok(store.indexOf(command) < store.indexOf("Generate release receipt"));
   assert.ok(native.indexOf(command) < native.indexOf("Build simulator app"));
   assert.ok(native.lastIndexOf(command) < native.indexOf("Resolve Swift packages"));
+});
+
+test("simulator screenshot failures retain independent diagnostics and remain fail-closed", async () => {
+  const workflow = await readFile(".github/workflows/ios-4.0.2-native-load-hotfix.yml", "utf8");
+  const start = workflow.indexOf('          screenshot = pathlib.Path("ios-4.1.0-launch.png")');
+  const end = workflow.indexOf("\n          PY", start);
+  assert.ok(start >= 0 && end > start);
+  const block = workflow.slice(start, end).split("\n").map(line => line.slice(10)).join("\n");
+  // Execute only the actual source evidence gate under isolated, synthetic command/path fixtures.
+  // These outcomes are not simulator acceptance.
+  const fixture = String.raw`
+import re,types,contextlib,io,sys
+source=sys.stdin.read()
+code=compile(source,"candidate-bounded-probe","exec")
+def case(name,shot_mode="ok",runtime="ready",readyshot="ok",expected=None):
+    files={}; calls=[]
+    class Path:
+        def __init__(self,p): self.p=p
+        def __str__(self): return self.p
+        def exists(self): return self.p in files
+        def stat(self): return types.SimpleNamespace(st_size=len(files[self.p]))
+        def write_text(self,t,encoding): files[self.p]=t
+    def run(args,timeout=30,check=True):
+        if "screenshot" in args:
+            p=args[-1]; mode=shot_mode if p=="ios-4.1.0-launch.png" else readyshot
+            calls.append(p)
+            if mode in ("ok","timeout_with_png"): files[p]="P"*15000
+            if mode in ("timeout","timeout_with_png"): raise SystemExit("COMMAND_TIMEOUT")
+            if mode=="nonzero": raise SystemExit("COMMAND_FAILED(1)")
+            return types.SimpleNamespace(returncode=0)
+        assert "log" in args and timeout==45 and not check
+        calls.append("runtime")
+        if runtime=="timeout": raise SystemExit("COMMAND_TIMEOUT")
+        value={"ready":"SOULCODEX_NATIVE_APPLICATION_READY route=onboarding",
+               "fatal":"fatal error", "blank":"Making the view blank because of a JS prompt before the first paint",
+               "no_ready":"Launching", "nonzero":"unavailable"}[runtime]
+        return types.SimpleNamespace(stdout=value,stderr="",returncode=1 if runtime=="nonzero" else 0)
+    log=io.StringIO()
+    err=None
+    with contextlib.redirect_stdout(log):
+        try: exec(code,{"pathlib":types.SimpleNamespace(Path=Path),"re":re,"run":run,"udid":"fixture"})
+        except SystemExit as e: err=str(e)
+    assert err==expected,(name,err,expected)
+    assert calls[:2]==["ios-4.1.0-launch.png","runtime"],(name,calls)
+    assert "ios-4.1.0-runtime.log" in files,(name,files)
+    if not expected: assert "passed." in log.getvalue() and "ios-ready-application.png" in files
+    else: assert "passed." not in log.getvalue()
+    if shot_mode!="ok":
+        assert "INITIAL_SCREENSHOT_GATE_FAILED" in log.getvalue()
+    print("PASS",name,err or "all existing evidence gates passed",calls)
+for x in [
+ {"name":"positive"},
+ {"name":"timeout with complete PNG","shot_mode":"timeout_with_png","expected":"INITIAL_SCREENSHOT_GATE_FAILED: COMMAND_TIMEOUT"},
+ {"name":"timeout without PNG","shot_mode":"timeout","expected":"INITIAL_SCREENSHOT_GATE_FAILED: COMMAND_TIMEOUT"},
+ {"name":"nonzero screenshot","shot_mode":"nonzero","expected":"INITIAL_SCREENSHOT_GATE_FAILED: COMMAND_FAILED(1)"},
+ {"name":"missing screenshot","shot_mode":"missing","expected":"INITIAL_SCREENSHOT_GATE_FAILED: SIMULATOR_SCREENSHOT_MISSING_OR_EMPTY"},
+ {"name":"fatal after screenshot failure","shot_mode":"timeout","runtime":"fatal","expected":"FATAL_NATIVE_LAUNCH_SIGNATURE_DETECTED"},
+ {"name":"runtime timeout","runtime":"timeout","expected":"SIMULATOR_READINESS_LOG_UNAVAILABLE"},
+ {"name":"runtime nonzero","runtime":"nonzero","expected":"SIMULATOR_READINESS_LOG_UNAVAILABLE"},
+ {"name":"missing readiness","runtime":"no_ready","expected":"SIMULATOR_APPLICATION_NOT_READY_AT_FIRST_PAINT"},
+ {"name":"unrecovered blank","runtime":"blank","expected":"WEBVIEW_PREPAINT_BLANK_DID_NOT_RECOVER"},
+ {"name":"missing ready screenshot","readyshot":"missing","expected":"SIMULATOR_READY_SCREENSHOT_MISSING_OR_EMPTY"}
+]: case(**x)
+`;
+  const result = spawnSync("python3", ["-B", "-c", fixture], { input: block, encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr || result.stdout || result.error?.message);
+  assert.equal((result.stdout.match(/^PASS /gm) || []).length, 11, result.stdout);
 });
