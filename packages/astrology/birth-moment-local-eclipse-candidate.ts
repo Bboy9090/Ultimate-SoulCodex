@@ -12,9 +12,9 @@ const HORIZON_GUARD_DEGREES = 1;
 export const LOCAL_ECLIPSE_CANDIDATE_CONTRACT = 'SOUL-BIRTH-MOMENT-LOCAL-ECLIPSE-CANDIDATE-v1' as const;
 
 export type EclipseObserver = { latitude: number; longitude: number; elevationMeters: number };
-type Selection = 'nearest' | 'precedingOrAt' | 'following';
+export type Selection = 'nearest' | 'precedingOrAt' | 'following';
 type HorizonState = 'center_above_model_horizon' | 'center_below_model_horizon' | 'near_model_horizon';
-type Contact = { utc: string; apparentCenterAltitudeDegrees: number; horizon: HorizonState };
+export type Contact = { utc: string; apparentCenterAltitudeDegrees: number; horizon: HorizonState };
 type BirthContactRelation = 'before_contacts' | 'within_contacts' | 'after_contacts' | 'near_contact_boundary';
 type Common = {
   status: 'calculated_candidate';
@@ -51,7 +51,7 @@ export type LocalEclipseCandidate =
       moonAtGlobalPeak: Contact;
     });
 
-function validObserver(observer: EclipseObserver | null | undefined): observer is EclipseObserver {
+export function validObserver(observer: EclipseObserver | null | undefined): observer is EclipseObserver {
   return !!observer && Number.isFinite(observer.latitude) && Math.abs(observer.latitude) <= 90 &&
     Number.isFinite(observer.longitude) && Math.abs(observer.longitude) <= 180 &&
     Number.isFinite(observer.elevationMeters) && observer.elevationMeters >= -500 &&
@@ -69,7 +69,7 @@ function horizon(altitude: number): HorizonState {
 function contact(date: Date, altitude: number): Contact {
   return { utc: date.toISOString(), apparentCenterAltitudeDegrees: altitude, horizon: horizon(altitude) };
 }
-function celestialContact(body: Astronomy.Body, date: Date, observer: Astronomy.Observer): Contact {
+export function celestialContact(body: Astronomy.Body, date: Date, observer: Astronomy.Observer): Contact {
   const equator = Astro.Equator(body, date, observer, true, true);
   const horizontal = Astro.Horizon(date, observer, equator.ra, equator.dec, 'normal');
   return contact(date, horizontal.altitude);
