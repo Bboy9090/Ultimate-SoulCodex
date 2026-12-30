@@ -158,6 +158,7 @@ jobs:
             tests/birth-moment-lunar-evidence.test.ts \
             tests/birth-moment-cycle.test.ts \
             tests/birth-moment-eclipse-candidate.test.ts \
+            tests/birth-moment-local-eclipse-candidate.test.ts \
             tests/profile-birth-moment-integration.test.ts \
             tests/ai-structure-repetition.test.ts \
             tests/legacy-soul-reading-evidence.test.ts \
