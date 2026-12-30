@@ -74,6 +74,7 @@ jobs:
             tests/primary-synthesis-system-policy.test.ts \
             tests/profile-label-explanation.test.ts \
             tests/offline-synthesis-evidence-boundary.test.ts \
+            tests/active-interpretation-certainty-language.test.ts \
             tests/verified-profile-differentiation.test.ts \
             tests/verified-profile-differentiation-corpus.test.ts \
             packages/core/soul-guide/__tests__/depth-ui-source-contract.test.ts \
