@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { isOptionalCinematicAsset } from "./pwa-shell-assets.mjs";
 
 const OUTPUT_DIR = path.resolve(process.cwd(), "dist/public");
 const SERVICE_WORKER_PATH = path.join(OUTPUT_DIR, "sw.js");
@@ -162,9 +163,13 @@ async function main() {
     throw new Error(`Cannot generate PWA service worker. Missing build assets: ${missing.join(", ")}`);
   }
 
+  // Hash the complete payload, including optional content, for release identity.
+  // Fetch only the lightweight shell during installation; the 8K panorama is
+  // requested at runtime by eligible displays, and then cached like other images.
   const version = await buildVersion(files);
-  await writeFile(SERVICE_WORKER_PATH, serviceWorkerSource(files, version), "utf8");
-  console.log(`Generated PWA service worker ${version} with ${files.length + 1} precached URLs.`);
+  const shellFiles = files.filter((file) => !isOptionalCinematicAsset(file));
+  await writeFile(SERVICE_WORKER_PATH, serviceWorkerSource(shellFiles, version), "utf8");
+  console.log(`Generated PWA service worker ${version} with ${shellFiles.length + 1} precached URLs and ${files.length - shellFiles.length} optional cinematic assets.`);
 }
 
 main().catch((error) => {

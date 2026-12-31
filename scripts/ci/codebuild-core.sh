@@ -60,6 +60,8 @@ node --import tsx --test \
   tests/native-api-routing.test.ts \
   tests/unknown-time-input-contract.test.ts \
   tests/foundation-local-astronomy-boundary.test.ts \
+  tests/foundation-codebuild-invariant-regression.test.ts \
+  tests/production-audit-threshold-contract.test.ts \
   tests/profile-verification-boundary.test.ts \
   tests/no-simulated-release-routes.test.ts \
   tests/plus-promise-human-design-contract.test.ts
@@ -68,6 +70,7 @@ node scripts/verify-foundation-codebuild.mjs
 npm audit --omit=dev --audit-level=moderate
 npm audit --audit-level=high
 npm run build
+node --test tests/production-bundle-fail-closed.test.mjs
 
 test -d dist/public
 test -f dist/index.js

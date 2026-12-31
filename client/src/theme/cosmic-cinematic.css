@@ -1,0 +1,45 @@
+/* Wave 43: locally authored, native-pixel cosmic panorama. The existing
+ * omniverse-vista.webp remains the original CSS fallback under the new layer.
+ * No personal data or charts are encoded in the artwork. */
+.sc-cinematic-image {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 74% 50%;
+  pointer-events: none;
+  opacity: 0;
+}
+.sc-cinematic-image[data-ready="true"] { opacity: 1; }
+.sc-cinematic-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 49% 47%, transparent 45%, #0306104a 100%),
+    linear-gradient(92deg,#05071136 0%,transparent 66%);
+}
+/* Keep route atmosphere visually distinct without rotating the art on touch
+ * devices or introducing any astronomical position claims. */
+.sc-cosmic-atmosphere[data-realm="identity"] .sc-cinematic-image { object-position: 72% 55%; }
+.sc-cosmic-atmosphere[data-realm="reading"] .sc-cinematic-image { object-position: 84% 37%; }
+.sc-cosmic-atmosphere[data-realm="timeline"] .sc-cinematic-image { object-position: 70% 44%; }
+.sc-cosmic-atmosphere[data-realm="connection"] .sc-cinematic-image { object-position: 80% 50%; }
+.sc-cosmic-atmosphere[data-realm="systems"] .sc-cinematic-image { object-position: 89% 53%; }
+.sc-cosmic-atmosphere[data-realm="tools"] .sc-cinematic-image { object-position: 72% 36%; }
+@media (max-width: 767px) {
+  .sc-cosmic-atmosphere[data-realm] .sc-cinematic-image {
+    object-position: 83% center;
+  }
+  .sc-cinematic-vignette {
+    background: linear-gradient(180deg,#070b1455,transparent 26%,#06091438 74%,#04071072);
+  }
+}
+@media (prefers-contrast: more) {
+  .sc-cinematic-image { opacity: .25 !important; }
+  .sc-cinematic-vignette { background: #0407109c; }
+}
+@media (prefers-reduced-data: reduce) {
+  .sc-cosmic-vista { transform: none !important; }
+}
