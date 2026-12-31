@@ -88,3 +88,41 @@ test("private assessment computes creature from recent responses and clears safe
   await expect(panel.getByRole("heading",{name:"Not enough evidence",exact:true})).toBeVisible();
   await expect(panel.getByTestId("ascension-result")).toContainText("0 of 28");
 });
+
+// Separate acceptance test: a native browser file read failure cannot mask or
+// skip the user-mediated, consent-bound local paste alternative.
+test("private history paste is consent-bound, offline and rejects invalid records", async ({ page, context })=>{
+  await page.goto("/tools");
+  const panel=page.getByTestId("archetype-ascension");
+  await expect(panel).toBeVisible();
+  const before=await page.evaluate(()=>Object.entries(localStorage));
+  await context.setOffline(true);
+  await panel.getByRole("button",{name:"Paste JSON instead",exact:true}).click();
+  const consent=panel.getByRole("checkbox",{name:/I confirm this private history file/});
+  const input=panel.getByLabel("Paste private timeline JSON");
+  const commit=panel.getByRole("button",{name:"Import pasted history",exact:true});
+  await expect(input).toBeDisabled();
+  await expect(commit).toBeDisabled();
+  await consent.check();
+  await input.fill("{}");
+  await commit.click();
+  await expect(panel).toContainText("Unsupported history file.");
+  await expect(input).toHaveValue("");
+  await expect(consent).not.toBeChecked();
+  await expect(commit).toBeDisabled();
+  await expect(panel.getByRole("button",{name:"Export private timeline"})).toHaveCount(0);
+  // Synthetic fixture, not a real user or independent evidence of the rubric.
+  const fixture={format:"SOUL-ASCENSION-HISTORY-v1",entries:[{assessedAt:"2025-01-01T00:00:00.000Z",version:"SOUL-ASCENSION-v2",sign:"Scorpio",status:"stage",stage:"Embodiment",contexts:["Relationships","Responsibilities","Personal life","Emotional life"].map(label=>({label,stage:"Embodiment"}))}]};
+  await consent.check();
+  await input.fill(JSON.stringify(fixture));
+  await commit.click();
+  await expect(panel).toContainText("Imported self-reported history");
+  await expect(panel.getByRole("button",{name:"Export private timeline"})).toBeVisible();
+  await expect(panel).toContainText("Phoenix");
+  expect(await page.evaluate(()=>Object.entries(localStorage))).toEqual(before);
+  await panel.getByRole("button",{name:"Clear timeline",exact:true}).click();
+  await expect(panel.getByRole("button",{name:"Export private timeline"})).toHaveCount(0);
+  await expect(consent).not.toBeChecked();
+  await expect(input).toHaveValue("");
+  await expect(commit).toBeDisabled();
+});

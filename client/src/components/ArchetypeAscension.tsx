@@ -6,6 +6,18 @@ import { assess, animalFor, animalForStage, choices, items, paths, signs, stages
 import { MAX_HISTORY, MAX_HISTORY_BYTES, snapshot, parseHistory, serializeHistory, nextCheckIn, type CheckIn } from "@shared/archetype-ascension-history";
 
 const actionClass = "sc-button-primary min-h-11 px-4 py-2";
+
+// Browser-owned local file read; no URL, network, persistence or generated data.
+// This is distinct from Blob.text(), which failed in the hosted offline WebKit test.
+function readHistoryFileText(file:File):Promise<string>{
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>typeof reader.result==="string"?resolve(reader.result):reject(Error("History file is not readable as text."));
+    reader.onerror=()=>reject(reader.error??Error("History file read failed."));
+    reader.onabort=()=>reject(Error("History file read cancelled."));
+    reader.readAsText(file,"UTF-8");
+  });
+}
 export default function ArchetypeAscension() {
   const { profile, isHydrated } = useActiveProfile();
   // Use the same governed placement reconciliation as the current Diamond synthesis.
@@ -27,6 +39,8 @@ function AscensionAssessment({profileSign}: {profileSign?: Sign}) {
   const [importConsent, setImportConsent] = useState(false);
   const importing = useRef(false);
   const [importPending,setImportPending] = useState(false);
+  const [pasteMode,setPasteMode] = useState(false);
+  const pasteInput=useRef<HTMLTextAreaElement>(null);
   const result = submitted ? assess(answers) : null;
   const form = result ? animalFor(selected,result) : null;
   const current = items[step];
@@ -60,7 +74,7 @@ function AscensionAssessment({profileSign}: {profileSign?: Sign}) {
       // Keep the selected, native file input enabled and unchanged while its
       // asynchronous local read is in flight. WebKit previously reported an
       // I/O error when consent was consumed (and the input disabled) mid-read.
-      const text=await file.text();
+      const text=await readHistoryFileText(file);
       const entries=parseHistory(text,new Date());
       setHistory(entries);
       setHistoryMessage("Imported self-reported history. This app cannot authenticate edited files.");
@@ -71,6 +85,17 @@ function AscensionAssessment({profileSign}: {profileSign?: Sign}) {
       input.value="";
       setImportConsent(false); importing.current=false; setImportPending(false);
     }
+  };
+  const importPaste=()=>{
+    const input=pasteInput.current;
+    if(!input||!importConsent||history.length||importing.current) return;
+    importing.current=true; setImportPending(true);
+    try {
+      if(input.value.length>MAX_HISTORY_BYTES) throw Error("History file too large.");
+      setHistory(parseHistory(input.value,new Date()));
+      setHistoryMessage("Imported self-reported history. This app cannot authenticate edited files.");
+    } catch(e) { setHistoryMessage(e instanceof Error?e.message:"Import failed."); }
+    finally { input.value=""; setImportConsent(false); importing.current=false; setImportPending(false); }
   };
   return (
     <section className="sc-panel sc-panel-gold mt-7 p-5 sm:p-8" aria-labelledby="ascension-title" data-testid="archetype-ascension">
@@ -156,8 +181,16 @@ function AscensionAssessment({profileSign}: {profileSign?: Sign}) {
           </div>
         </> : <div className="mt-4">
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={importConsent} disabled={importPending} onChange={e=>setImportConsent(e.target.checked)}/> I confirm this private history file is mine and want to load it into this page.</label>
-          <label className="mt-2 block text-sm" htmlFor="ascension-history-file">Import timeline JSON</label>
-          <input id="ascension-history-file" type="file" accept=".json,application/json" disabled={!importConsent} aria-disabled={!importConsent||importPending} tabIndex={importPending?-1:0} className="mt-2 block w-full max-w-full text-sm" onClick={e=>{if(importing.current)e.preventDefault();}} onKeyDown={e=>{if(importing.current&&(e.key==="Enter"||e.key===" "))e.preventDefault();}} onChange={e=>{if(importing.current)return;const input=e.currentTarget;void importFile(input.files?.[0],input);}}/>
+          <button type="button" className="sc-button-secondary mt-3 min-h-11 px-4" disabled={importPending} onClick={()=>{setPasteMode(v=>!v);setImportConsent(false);setHistoryMessage("");}}>{pasteMode?"Use a file instead":"Paste JSON instead"}</button>
+          {pasteMode ? <div className="mt-2">
+            <p className="text-xs text-[var(--sc-stone)]">Open your own exported file and paste its full JSON here. This app does not read your clipboard automatically.</p>
+            <label className="mt-2 block text-sm" htmlFor="ascension-history-paste">Paste private timeline JSON</label>
+            <textarea id="ascension-history-paste" ref={pasteInput} rows={4} disabled={!importConsent||importPending} className="mt-2 block w-full max-w-full rounded-lg border border-white/20 bg-[var(--sc-ink)] p-2 text-sm" spellCheck={false}/>
+            <button type="button" className={actionClass+" mt-2 disabled:opacity-50"} disabled={!importConsent||importPending} onClick={importPaste}>Import pasted history</button>
+          </div> : <>
+            <label className="mt-2 block text-sm" htmlFor="ascension-history-file">Import timeline JSON</label>
+            <input id="ascension-history-file" type="file" accept=".json,application/json" disabled={!importConsent} aria-disabled={!importConsent||importPending} tabIndex={importPending?-1:0} className="mt-2 block w-full max-w-full text-sm" onClick={e=>{if(importing.current)e.preventDefault();}} onKeyDown={e=>{if(importing.current&&(e.key==="Enter"||e.key===" "))e.preventDefault();}} onChange={e=>{if(importing.current)return;const input=e.currentTarget;void importFile(input.files?.[0],input);}}/>
+          </>}
         </div>}
         <p className="mt-2 text-sm" role="status">{historyMessage}</p>
       </section>
