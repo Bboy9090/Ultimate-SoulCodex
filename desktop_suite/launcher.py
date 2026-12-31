@@ -122,7 +122,7 @@ def run_self_test(port: int, meta: dict, server_error: list[str], out_path: str 
     icon_ok = (BUNDLE_ROOT / "assets" / "icon_256.png").exists() or (BUNDLE_ROOT.parent / "assets" / "windows" / "icon_256.png").exists()
     splash_ok = (BUNDLE_ROOT / "assets" / "splash_1280x720.jpg").exists() or (BUNDLE_ROOT.parent / "assets" / "windows" / "splash_1280x720.jpg").exists()
     result = {
-        "ok": bool(health.get("ok")) and icon_ok and splash_ok and html_valid,
+        "ok": health.get("ok") is True and health.get("real_bundle") is True and icon_ok and splash_ok and html_valid,
         "app": meta.get("title"),
         "slug": meta.get("slug"),
         "os": plat.get("os"),

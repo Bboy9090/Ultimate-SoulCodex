@@ -72,6 +72,10 @@ export function hasCompleteMinuteRangeEvidence(range: Partial<RangeEvidence> | n
     typeof range.rangeStartLocal !== "string" ||
     typeof range.rangeEndLocal !== "string"
   ) return false;
+  const date = /^(\d{4}-\d{2}-\d{2})T00:00$/.exec(range.rangeStartLocal)?.[1];
+  if (!date || range.rangeEndLocal !== `${date}T23:59`) return false;
+  // Validate the stated civil day even for old receipts without a zone.
+  if (resolveCivilTimeStrict(date, "12:00", "UTC").status !== "valid") return false;
   if (range.expectedValues === undefined) {
     if (range.testedValues !== 1440) return false;
 
@@ -98,8 +102,6 @@ export function hasCompleteMinuteRangeEvidence(range: Partial<RangeEvidence> | n
     // Old receipts cannot certify a transition day: they sampled only 1,440
     // wall-clock labels, silently missing a gap or a repeated occurrence.
     if (range.timezone) {
-      const date = /^(\d{4}-\d{2}-\d{2})T00:00$/.exec(range.rangeStartLocal)?.[1];
-      if (!date || range.rangeEndLocal !== `${date}T23:59`) return false;
       const first = resolveCivilTimeStrict(date, "00:00", range.timezone);
       const last = resolveCivilTimeStrict(date, "23:59", range.timezone);
       if (first.status !== "valid" || last.status !== "valid") return false;
@@ -119,9 +121,20 @@ export function hasCompleteMinuteRangeEvidence(range: Partial<RangeEvidence> | n
   if (![expected, tested, valid, nonexistent, ambiguous, invalid].every(
     (n) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0,
   )) return false;
-  return expected! > 0 && tested === expected && invalid === 0 &&
+  if (!(expected! > 0 && tested === expected && invalid === 0 &&
     valid! + nonexistent! === 1440 && ambiguous! <= valid! &&
-    expected === valid! + ambiguous!;
+    expected === valid! + ambiguous!)) return false;
+  // New receipts must identify the civil timezone. When both endpoints are
+  // unique, the net offset change must match the skipped/repeated minutes.
+  // Endpoints on a transition may themselves be ambiguous or nonexistent.
+  if (typeof range.timezone !== "string" || !range.timezone.trim()) return false;
+  const first = resolveCivilTimeStrict(date, "00:00", range.timezone);
+  const last = resolveCivilTimeStrict(date, "23:59", range.timezone);
+  if (first.status === "invalid" || last.status === "invalid") return false;
+  if (first.status === "valid" && last.status === "valid") {
+    if (last.candidateUtcOffsetsMinutes[0] - first.candidateUtcOffsetsMinutes[0] !== nonexistent! - ambiguous!) return false;
+  }
+  return true;
 }
 
 export type SynthesisEvidenceMode = "use" | "branch_only" | "exclude";

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { spawnSync } from "node:child_process";
 
 const storeWorkflowPath = ".github/workflows/store-4.0.0-release.yml";
 const xcodeParityWorkflowPath = ".github/workflows/xcode-cloud-bootstrap-parity.yml";
@@ -188,4 +189,50 @@ test("December 2026 dependency advisory fixes remain in the installed lock graph
   }
   assert.equal(manifest.devDependencies.vite, lock.packages["node_modules/vite"].version,
     "The pinned Vite manifest must match its resolved lock version");
+});
+
+test("store iOS qualification refuses obsolete SDKs and mismatched archive provenance", async () => {
+  const workflow = await text(storeWorkflowPath);
+  const ios = workflow.slice(workflow.indexOf("  ios-store-validation:"));
+  assert.match(ios, /runs-on:\s*xcode-27/);
+  assert.match(ios, /XCODE=\/Applications\/Xcode_27\.app/);
+  assert.match(ios, /sudo xcode-select -s "\$XCODE\/Contents\/Developer"/);
+  assert.match(ios, /xcodebuild -version/);
+  assert.match(ios, /xcrun --sdk iphoneos --show-sdk-version/);
+  assert.ok(ios.indexOf("Select reviewed Xcode and device SDK") < ios.indexOf("Build iOS Simulator release"));
+  assert.match(ios, /Print :DTSDKName/);
+  assert.ok(ios.indexOf("Print :DTSDKName") < ios.indexOf("Record iOS qualification state"));
+  assert.match(ios, /CODE_SIGNING_ALLOWED=NO/);
+  assert.match(ios, /echo "xcodeVersion=\$\{IOS_XCODE_VERSION\}"/);
+  assert.match(ios, /echo "deviceSdkVersion=\$\{IOS_DEVICE_SDK_VERSION\}"/);
+  assert.match(ios, /echo "archivedSdkName=\$\{IOS_ARCHIVED_SDK_NAME\}"/);
+
+  // Execute the actual Bash guard statements with synthetic version metadata.
+  // No Xcode, packaging, signing or archive inspection is simulated as real proof.
+  const guards = ios.split("\n").map(line => line.trim()).filter(line =>
+    line.startsWith('[[ "$XCODE_VERSION"') ||
+    line.startsWith('test "${XCODE_VERSION%%.*}"') ||
+    line.startsWith('[[ "$SDK_VERSION"') ||
+    line.startsWith('test "${SDK_VERSION%%.*}"') ||
+    line.startsWith('test "$ARCHIVED_SDK_NAME"'));
+  assert.equal(guards.length, 5, "must enforce both toolchain versions and actual archive SDK");
+  for (const [xcode, sdk, archive, valid] of [
+    ["27.0", "27.0", "iphoneos27.0", true],
+    ["26.5", "26.5", "iphoneos26.5", true],
+    ["16.4", "18.5", "iphoneos18.5", false],
+    ["16.4", "27.0", "iphoneos27.0", false],
+    ["27.0", "18.5", "iphoneos18.5", false],
+    ["27.0", "27.0", "iphoneos18.5", false],
+    ["27.0", "27.0", "iphonesimulator27.0", false],
+    ["27.0", "27.0", "", false],
+    ["27.0", "invalid", "iphoneosinvalid", false],
+  ] as const) {
+    const result = spawnSync("bash", ["-c", "set -euo pipefail\n" + guards.join("\n")], {
+      env: { ...process.env, XCODE_VERSION: xcode, SDK_VERSION: sdk,
+        IOS_DEVICE_SDK_VERSION: sdk, ARCHIVED_SDK_NAME: archive }, encoding: "utf8",
+    });
+    assert.equal(result.error, undefined, result.error?.message);
+    if (valid) assert.equal(result.status, 0, `${xcode} / ${sdk} / ${archive}: ${result.stderr}`);
+    else assert.notEqual(result.status, 0, `${xcode} / ${sdk} / ${archive} must be refused`);
+  }
 });

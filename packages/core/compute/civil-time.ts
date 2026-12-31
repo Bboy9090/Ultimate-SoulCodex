@@ -1,5 +1,3 @@
-import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
-
 export type CivilTimeStatus = 'valid' | 'nonexistent' | 'ambiguous' | 'invalid';
 
 export type CivilTimeResolution = {
@@ -14,36 +12,85 @@ export type CivilTimeResolution = {
   reason: string | null;
 };
 
-const LOCAL_PATTERN = "yyyy-MM-dd'T'HH:mm:ss";
+const HOUR_MS = 60 * 60 * 1000;
+const NEIGHBORHOOD_HOURS = [-72, -36, -24, -12, -6, 0, 6, 12, 24, 36, 72];
+const FORMATTER_CACHE_LIMIT = 64;
+const formatters = new Map<string, Intl.DateTimeFormat>();
+const historicalZoneQualification = new WeakMap<Intl.DateTimeFormat, boolean>();
 
 function runtimeTzdbVersion(): string | null {
   const version = (globalThis as any)?.process?.versions?.tz;
   return typeof version === 'string' && version.trim() ? version : null;
 }
 
-function timezoneOffsetMillisecondsAtInstant(timezone: string, instant: Date): number {
-  const local = formatInTimeZone(instant, timezone, LOCAL_PATTERN);
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})$/.exec(local);
-  if (!match) {
-    throw new Error('timezone_offset_format_failed');
+function getZoneFormatter(timezone: string): Intl.DateTimeFormat {
+  // Modern runtimes also support bare numeric offset identifiers, but this
+  // resolver's provenance is explicitly IANA tzdb. Never label a fixed offset
+  // as a resolved IANA birth zone.
+  if (/^[+-]/.test(timezone)) throw new Error('iana_timezone_required');
+  const existing = formatters.get(timezone);
+  if (existing) return existing;
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    calendar: 'gregory',
+    numberingSystem: 'latn',
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+  if (formatters.size >= FORMATTER_CACHE_LIMIT) {
+    const oldest = formatters.keys().next().value;
+    if (oldest !== undefined) formatters.delete(oldest);
   }
-
-  const [, year, month, day, hour, minute, second] = match;
-  const localAsUtc = Date.UTC(
-    Number(year),
-    Number(month) - 1,
-    Number(day),
-    Number(hour),
-    Number(minute),
-    Number(second),
-  );
-  return localAsUtc - instant.getTime();
+  formatters.set(timezone, formatter);
+  return formatter;
 }
 
-function candidateOffsetsMinutes(timezone: string, candidates: Date[]): number[] {
-  return candidates.map(
-    (candidate) => timezoneOffsetMillisecondsAtInstant(timezone, candidate) / 60_000,
-  );
+function targetWallClockMilliseconds(formatter: Intl.DateTimeFormat, instant: number): number {
+  // Format the actual instant directly in the target zone. Unlike constructing
+  // a Date in the device's local timezone, this cannot normalize a clock time
+  // just because the device happens to be crossing its own DST transition.
+  const fields: Record<string, number> = {};
+  for (const part of formatter.formatToParts(instant)) {
+    if (part.type !== 'literal') fields[part.type] = Number(part.value);
+  }
+  const { year, month, day, hour, minute, second } = fields;
+  if (![year, month, day, hour, minute, second].every(Number.isInteger) ||
+      hour < 0 || hour > 23) {
+    throw new Error('timezone_offset_format_failed');
+  }
+  const wall = new Date(0);
+  wall.setUTCFullYear(year, month - 1, day);
+  wall.setUTCHours(hour, minute, second, 0);
+  return wall.getTime();
+}
+
+function historicalZoneAvailable(
+  timezone: string,
+  localTimestamp: string,
+  formatter: Intl.DateTimeFormat,
+): boolean {
+  // Compact IANA/ICU distributions may collapse distinct pre-1970 histories.
+  // This is a specifically demonstrated case, not a blanket date cutoff:
+  // ICU 78.3 with tzdb 2026e merged Iceland with Abidjan historical rules,
+  // while independent full tzdb (Python zoneinfo 2026c) gives 12:00 local
+  // for the 1950-03-20 13:00Z instant in Reykjavik (UTC-1). Qualify the
+  // runtime against that known reference rather than substituting an offset.
+  // No claim is made that other historical zones have been fully qualified.
+  const zone = timezone.toLowerCase();
+  if (localTimestamp >= '1970-01-02' || (zone !== 'atlantic/reykjavik' && zone !== 'iceland')) {
+    return true;
+  }
+  const qualified = historicalZoneQualification.get(formatter);
+  if (qualified !== undefined) return qualified;
+  const available = targetWallClockMilliseconds(formatter, Date.parse('1950-03-20T13:00:00Z')) ===
+    Date.parse('1950-03-20T12:00:00Z');
+  historicalZoneQualification.set(formatter, available);
+  return available;
 }
 
 function baseResolutionMetadata(timezone: string) {
@@ -89,18 +136,11 @@ function normalizeLocalTimestamp(date: string, time: string): string | null {
   return `${year}-${month}-${day}T${hour}:${minute}:${second}`;
 }
 
-function sameWallClock(utc: Date, timezone: string, localTimestamp: string): boolean {
-  return formatInTimeZone(utc, timezone, LOCAL_PATTERN) === localTimestamp;
-}
-
 /**
- * Resolve a local civil birth time without silently normalizing DST gaps or
- * repeated-hour ambiguity.
- *
- * date-fns-tz intentionally chooses a deterministic instant for ambiguous
- * local times. That behavior is useful for software, but insufficient for a
- * birth-time-sensitive chart unless the local wall clock maps to exactly one
- * UTC instant.
+ * Resolve a local civil birth time without silently normalizing gaps or
+ * repeated-hour ambiguity. Every returned candidate must round-trip to the
+ * exact requested wall clock in the requested IANA zone, regardless of the
+ * server/device timezone.
  */
 export function resolveCivilTimeStrict(
   birthDate: string,
@@ -120,10 +160,34 @@ export function resolveCivilTimeStrict(
     };
   }
 
-  let primary: Date;
+  let matches: Array<{ instant: number; offset: number }>;
   try {
-    primary = fromZonedTime(localTimestamp, timezone);
-    if (Number.isNaN(primary.getTime())) throw new Error('invalid_date');
+    const formatter = getZoneFormatter(timezone);
+    if (!historicalZoneAvailable(timezone, localTimestamp, formatter)) {
+      return {
+        status: 'invalid',
+        utc: null,
+        localTimestamp,
+        ...baseResolutionMetadata(timezone),
+        candidates: [],
+        candidateUtcOffsetsMinutes: [],
+        reason: 'historical_timezone_data_unavailable',
+      };
+    }
+    // Explicitly interpret the civil fields as a UTC-shaped number, not a
+    // physical instant. Derive possible UTC instants from target-zone offsets
+    // observed around it (including historical non-hour/date-line changes).
+    const wallClock = Date.parse(localTimestamp + 'Z');
+    const offsets = new Set(
+      NEIGHBORHOOD_HOURS.map((hours) => {
+        const instant = wallClock + hours * HOUR_MS;
+        return targetWallClockMilliseconds(formatter, instant) - instant;
+      }),
+    );
+    matches = [...offsets]
+      .map((offset) => ({ instant: wallClock - offset, offset }))
+      .filter(({ instant }) => targetWallClockMilliseconds(formatter, instant) === wallClock)
+      .sort((left, right) => left.instant - right.instant);
   } catch {
     return {
       status: 'invalid',
@@ -136,82 +200,33 @@ export function resolveCivilTimeStrict(
     };
   }
 
-  // A DST spring-forward gap round-trips to a different wall clock.
-  if (!sameWallClock(primary, timezone, localTimestamp)) {
+  // A nonexistent time has no real UTC candidates. In particular, do not
+  // expose a normalized gap timestamp in the evidence as though it were one.
+  const candidates = matches.map(({ instant }) => new Date(instant).toISOString());
+  const offsetsMinutes = matches.map(({ offset }) => offset / 60_000);
+
+  if (matches.length !== 1) {
+    const ambiguous = matches.length > 1;
     return {
-      status: 'nonexistent',
-      utc: null,
-      localTimestamp,
-      ...baseResolutionMetadata(timezone),
-      candidates: [primary.toISOString()],
-      candidateUtcOffsetsMinutes: candidateOffsetsMinutes(timezone, [primary]),
-      reason: 'local_time_does_not_exist_in_timezone',
-    };
-  }
-
-  // Detect repeated wall-clock times without assuming a modern one-hour DST
-  // transition. Historical tzdb contains 30-minute, multi-hour, and date-line
-  // changes. Sample a bounded neighborhood, derive every observed offset
-  // difference, and accept an alternate only when it round-trips to the exact
-  // same local wall clock.
-  const HOUR_MS = 60 * 60 * 1000;
-  const neighborhoodHours = [-72, -36, -24, -12, -6, 0, 6, 12, 24, 36, 72];
-  const observedOffsets = [
-    ...new Set(
-      neighborhoodHours.map((hours) =>
-        timezoneOffsetMillisecondsAtInstant(
-          timezone,
-          new Date(primary.getTime() + hours * HOUR_MS),
-        ),
-      ),
-    ),
-  ];
-  const transitionDeltas = new Set<number>();
-  for (let left = 0; left < observedOffsets.length; left += 1) {
-    for (let right = left + 1; right < observedOffsets.length; right += 1) {
-      const delta = Math.abs(observedOffsets[left] - observedOffsets[right]);
-      if (delta > 0) transitionDeltas.add(delta);
-    }
-  }
-
-  const matches = new Map<number, Date>();
-  matches.set(primary.getTime(), primary);
-
-  for (const transitionDelta of transitionDeltas) {
-    for (const direction of [-1, 1] as const) {
-      const alternate = new Date(primary.getTime() + direction * transitionDelta);
-      if (sameWallClock(alternate, timezone, localTimestamp)) {
-        matches.set(alternate.getTime(), alternate);
-      }
-    }
-  }
-
-  const candidates = [...matches.values()]
-    .sort((left, right) => left.getTime() - right.getTime())
-    .map((value) => value.toISOString());
-
-  if (candidates.length > 1) {
-    return {
-      status: 'ambiguous',
+      status: ambiguous ? 'ambiguous' : 'nonexistent',
       utc: null,
       localTimestamp,
       ...baseResolutionMetadata(timezone),
       candidates,
-      candidateUtcOffsetsMinutes: candidateOffsetsMinutes(
-        timezone,
-        [...matches.values()].sort((left, right) => left.getTime() - right.getTime()),
-      ),
-      reason: 'local_time_occurs_more_than_once_in_timezone',
+      candidateUtcOffsetsMinutes: offsetsMinutes,
+      reason: ambiguous
+        ? 'local_time_occurs_more_than_once_in_timezone'
+        : 'local_time_does_not_exist_in_timezone',
     };
   }
 
   return {
     status: 'valid',
-    utc: primary,
+    utc: new Date(matches[0].instant),
     localTimestamp,
     ...baseResolutionMetadata(timezone),
     candidates,
-    candidateUtcOffsetsMinutes: candidateOffsetsMinutes(timezone, [primary]),
+    candidateUtcOffsetsMinutes: offsetsMinutes,
     reason: null,
   };
 }

@@ -16,16 +16,30 @@ import {
   buildShareSelection,
   chartChips,
   circleSharedPlacements,
+  circleShareMatchesSelection,
   circleViewerPlacements,
   disclosedChips,
+  disclosedPlacementRows,
   friendProjectionsAgree,
   needsVerification,
   soulCircleApi,
   toggleField,
+  type ShareSelection,
   type SoulCircleChart,
   type SoulCircleField,
   type SoulCircleFriend,
 } from "@/lib/soulCircleClient";
+
+function PlacementDisclosure({ chart, label }: { chart: SoulCircleChart | null | undefined; label: string }) {
+  const placements = disclosedPlacementRows(chart);
+  if (!placements.length) return null;
+  return <details className="mt-3 rounded-xl border border-[var(--sc-line)] p-3">
+    <summary className="min-h-11 cursor-pointer text-sm font-semibold text-[var(--sc-gold-bright)]">{label} ({placements.length})</summary>
+    <dl className="mt-2 space-y-2 text-sm" aria-label={label}>
+      {placements.map(row => <div key={row.key} className="flex flex-wrap items-baseline justify-between gap-2"><dt className="font-semibold">{row.label}</dt><dd className="text-[var(--sc-stone)]">{row.sign} · House {row.house}</dd></div>)}
+    </dl>
+  </details>;
+}
 
 function ChipRow({ chart, label, all = false }: { chart: SoulCircleChart | null | undefined; label: string; all?: boolean }) {
   const chips = all ? disclosedChips(chart) : chartChips(chart);
@@ -41,7 +55,12 @@ export default function SoulCircleFriendPage() {
   const { id = "" } = useParams<{ id: string }>();
   const account = useQuery<{ id: string } | null>({ queryKey: ["/api/auth/user"], refetchOnMount: "always" });
   const user = account.isError || account.isFetching ? null : account.data ?? null;
-  if (!user?.id || !id) return <div className="sc-app-shell"><Navigation /><main className="sc-page"><p role="status">{account.isFetching ? "Checking your account…" : "Connect your account to view this friend."}</p><Link href="/circle">Back to Soul Circle</Link></main></div>;
+  const retryAccount = account.refetch;
+  if (!user?.id || !id) return <div className="sc-app-shell"><Navigation /><main className="sc-page">
+    <p role="status">{account.isFetching ? "Checking your account…" : account.isError ? "Your account could not be checked." : "Connect your account to view this friend."}</p>
+    {account.isError && <button type="button" className="sc-button-secondary my-3" onClick={() => void retryAccount()}>Retry account check</button>}
+    <Link href="/circle">Back to Soul Circle</Link>
+  </main></div>;
   return <SoulCircleFriendAccountView key={JSON.stringify([user.id, id])} id={id} />;
 }
 
@@ -68,7 +87,7 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
   const [fields, setFields] = useState<SoulCircleField[]>([]);
   const [displayName, setDisplayName] = useState("");
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<SoulCircleChart | null>(null);
+  const [receipt, setReceipt] = useState("");
   const [needsVerify, setNeedsVerify] = useState(false);
 
   const requestVersion = useRef(0);
@@ -79,53 +98,64 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
   const discard = useCallback(() => {
     ++requestVersion.current;
     window.clearTimeout(refreshTimer.current);
-    setFriend(null); setFriends([]); setSaved(null); setLensOpen(false); setExpired(true);
+    setFriend(null); setFriends([]); setFields([]); setDisplayName(""); setReceipt(""); setLensOpen(false); setExpired(true);
   }, []);
   const load = useCallback(async () => {
     const version = ++requestVersion.current;
     window.clearTimeout(refreshTimer.current);
-    if (document.visibilityState !== "visible") { discard(); return; }
+    if (document.visibilityState !== "visible" || !navigator.onLine) { discard(); return null; }
     setExpired(false);
     refreshTimer.current = window.setTimeout(discard, 60_000);
     setFriend(null);
     setLensOpen(false);
     setFriends([]);
-    setSaved(null);
+    setReceipt("");
     setMissing(false);
     setError("");
     try {
       const [loaded, rows] = await Promise.all([soulCircleApi.getFriend(id), soulCircleApi.listFriends()]);
-      if (version !== requestVersion.current) return;
-      if (!Array.isArray(rows) || loaded?.id !== id || !rows.some(row => row.id === id)) { setMissing(true); return; }
+      if (version !== requestVersion.current) return null;
+      if (!Array.isArray(rows) || loaded?.id !== id) { setError("Could not check this friendship. Refresh shared results."); return null; }
+      if (!rows.some(row => row.id === id)) { setMissing(true); return null; }
       const currentRows = rows.filter(row => row.id === id);
       if (currentRows.length !== 1 || !friendProjectionsAgree(currentRows[0], loaded)) {
         setError("Sharing changed while this connection was loading. Refresh shared results to check the current permissions.");
-        return;
+        return null;
       }
       setFriends(rows);
       setFriend(loaded);
       setFields(loaded.iShare?.fields ?? []);
       setDisplayName(loaded.myPreview?.displayName ?? "");
       setMissing(false);
-      setSaved(null);
+      return loaded;
     } catch (failure) {
-      if (version !== requestVersion.current) return;
+      if (version !== requestVersion.current) return null;
       setFriend(null);
       setFriends([]);
-      setSaved(null);
       setFields([]);
       setDisplayName("");
       if (failure instanceof SoulCircleError && (failure.status === 404 || failure.code === "soul_circle_not_found")) setMissing(true);
       else setError(failure instanceof SoulCircleError ? failure.message : "This friend could not be loaded.");
+      return null;
     }
   }, [id, discard]);
 
   useEffect(() => {
     active.current = true;
     const visibility = () => { if (document.visibilityState !== "visible") discard(); else void load(); };
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) void load(); };
     void load();
     document.addEventListener("visibilitychange", visibility);
-    return () => { active.current = false; requestVersion.current++; window.clearTimeout(refreshTimer.current); document.removeEventListener("visibilitychange", visibility); };
+    window.addEventListener("offline", discard);
+    window.addEventListener("online", visibility);
+    window.addEventListener("pagehide", discard);
+    window.addEventListener("pageshow", restore);
+    return () => {
+      active.current = false; requestVersion.current++; window.clearTimeout(refreshTimer.current);
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("offline", discard); window.removeEventListener("online", visibility);
+      window.removeEventListener("pagehide", discard); window.removeEventListener("pageshow", restore);
+    };
   }, [load, discard]);
 
   // Comparison happens here, on this device, against this person's own saved chart.
@@ -136,30 +166,51 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
     return { result: result.friendshipMatches.length ? result : null, theirs: theirs.length, mine: mine.length };
   }, [friend?.theirChart, friend?.theirChartStatus, profile, isHydrated]);
 
+  async function confirmSharing(selection: ShareSelection | null) {
+    const refreshed = await load();
+    if (!active.current || !refreshed) return;
+    if (!circleShareMatchesSelection(refreshed, selection)) {
+      setError("Sharing changed during the request. Review the current permissions before making another change.");
+      return;
+    }
+    setReceipt(selection ? "Sharing saved. The current disclosure is shown below." : "Sharing stopped. This friend no longer receives your chart.");
+  }
+
   async function saveSharing() {
-    if (mutating.current) return;
-    setError(""); setNeedsVerify(false); setSaved(null);
+    if (mutating.current || !friend) return;
+    setError(""); setNeedsVerify(false); setReceipt("");
     const built = buildShareSelection(fields, displayName);
     if (!built.ok) { setError(built.message); return; }
     mutating.current = true; setSaving(true);
     try {
       await soulCircleApi.setShare(id, built.selection);
-      // The mutation response alone does not prove the latest disclosed view:
-      // always re-fetch both consent projections before displaying it.
-      if (active.current) await load();
+      if (active.current) await confirmSharing(built.selection);
     } catch (failure) {
       if (active.current) {
-        setNeedsVerify(needsVerification(failure));
-        setError(failure instanceof SoulCircleError ? failure.message : "Sharing could not be updated.");
+        if (needsVerification(failure)) {
+          // Server explicitly rejected the selection before writing consent.
+          setNeedsVerify(true);
+          setError((failure as SoulCircleError).message);
+        } else {
+          // Network/invalid response can follow a completed mutation. Never
+          // retain the former preview as proof the mutation did not happen.
+          const refreshed = await load();
+          if (active.current && refreshed) setError("Could not confirm the sharing request. Review the currently saved permissions before trying again.");
+        }
       }
     } finally { mutating.current = false; if (active.current) setSaving(false); }
   }
 
   async function act(run: () => Promise<void>, failureMessage: string, after?: () => void) {
-    if (mutating.current) return;
-    mutating.current = true; setSaving(true); setError(""); setNeedsVerify(false);
-    try { await run(); if (active.current) { after ? after() : await load(); } }
-    catch (failure) { if (active.current) setError(failure instanceof SoulCircleError ? failure.message : failureMessage); }
+    if (mutating.current || !friend) return;
+    mutating.current = true; setSaving(true); setError(""); setNeedsVerify(false); setReceipt("");
+    try { await run(); if (active.current) { after ? after() : await confirmSharing(null); } }
+    catch (failure) {
+      if (active.current) {
+        const refreshed = await load();
+        if (active.current && refreshed) setError(`${failureMessage} The current permissions are shown. Review them before trying again.`);
+      }
+    }
     finally { mutating.current = false; if (active.current) setSaving(false); }
   }
 
@@ -284,29 +335,30 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
               <h2 id="circle-theirs-title" className="font-serif text-2xl text-[var(--sc-ivory)]">What they share with you</h2>
               {friend.theirChartStatus === "shared" ? (
                 <>
-                  <ChipRow chart={friend.theirChart} label="Their shared signs" />
-                  <p className="mt-3 text-xs leading-5 text-[var(--sc-stone)]">Independently verified signs only. These are the results returned by the latest successful refresh. Sharing changes are checked by the server on the next request.</p>
+                  <ChipRow chart={friend.theirChart} label="Their shared signs" all />
+                  <PlacementDisclosure chart={friend.theirChart} label="Their shared planets and houses" />
+                  <p className="mt-3 text-xs leading-5 text-[var(--sc-stone)]">Only the fields they chose and the verified chart facts available to share. Refresh checks their current permissions.</p>
                 </>
               ) : friend.theirChartStatus === "unavailable" ? (
-                <p className="mt-3 text-sm leading-6 text-[var(--sc-stone)]">They chose to share, but none of those signs are independently verified yet. Nothing is guessed in the meantime.</p>
+                <p className="mt-3 text-sm leading-6 text-[var(--sc-stone)]">They chose to share, but none of the selected results are currently available. Nothing is guessed in the meantime.</p>
               ) : (
-                <p className="mt-3 text-sm leading-6 text-[var(--sc-stone)]">They haven&apos;t shared anything with you yet. You don&apos;t need to do anything; their signs will appear here if they choose to share.</p>
+                <p className="mt-3 text-sm leading-6 text-[var(--sc-stone)]">They haven&apos;t shared anything with you yet. You don&apos;t need to do anything; their selected results will appear here if they choose to share.</p>
               )}
             </section>
 
             <section className="sc-panel p-5" aria-labelledby="circle-mine-title" data-testid="circle-sharing">
               <h2 id="circle-mine-title" className="font-serif text-2xl text-[var(--sc-ivory)]">What you share with them</h2>
-              <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]">Only this friend, only what you tick, and only what is independently verified. Nothing is shared until you save.</p>
+              <p className="mt-2 text-sm leading-6 text-[var(--sc-stone)]">Only this friend, only what you tick. Nothing is shared until you save. Chart results are independently verified; selected values may update when your chart changes.</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" className="sc-button-secondary" onClick={() => setFields(BIG_THREE)}>Sun, Moon &amp; Rising</button>
-                <button type="button" className="sc-button-secondary" onClick={() => setFields(EVERYTHING_VERIFIED)}>Everything verified</button>
-                <button type="button" className="sc-button-secondary" onClick={() => setFields([])}>Nothing</button>
+                <button type="button" className="sc-button-secondary" disabled={saving} onClick={() => setFields(BIG_THREE)}>Sun, Moon &amp; Rising</button>
+                <button type="button" className="sc-button-secondary" disabled={saving} onClick={() => setFields(EVERYTHING_VERIFIED)}>Everything verified</button>
+                <button type="button" className="sc-button-secondary" disabled={saving} onClick={() => setFields([])}>Clear picks</button>
               </div>
-              <fieldset className="mt-4 space-y-3">
+              <fieldset className="mt-4 space-y-3" disabled={saving}>
                 <legend className="sr-only">Choose what this friend can see</legend>
                 {SHARE_FIELD_OPTIONS.map((option) => (
-                  <label key={option.field} className="flex cursor-pointer items-start gap-3 text-sm text-[var(--sc-ivory-soft)]">
-                    <input type="checkbox" className="mt-1 h-4 w-4" checked={fields.includes(option.field)} onChange={() => setFields((current) => toggleField(current, option.field))} data-testid={`circle-field-${option.field}`} />
+                  <label key={option.field} className="flex min-h-11 cursor-pointer items-start gap-3 py-1 text-sm text-[var(--sc-ivory-soft)]">
+                    <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={fields.includes(option.field)} onChange={() => setFields((current) => toggleField(current, option.field))} data-testid={`circle-field-${option.field}`} />
                     <span><span className="font-semibold">{option.label}</span><span className="block text-xs text-[var(--sc-stone)]">{option.hint}</span></span>
                   </label>
                 ))}
@@ -314,18 +366,21 @@ function SoulCircleFriendAccountView({ id }: { id: string }) {
               {fields.includes("displayName") ? (
                 <div className="mt-3">
                   <label htmlFor="circle-display-name" className="text-sm text-[var(--sc-ivory-soft)]">Name this friend sees</label>
-                  <input id="circle-display-name" value={displayName} maxLength={80} onChange={(event) => setDisplayName(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-[var(--sc-ivory)]" autoComplete="off" />
+                  <input id="circle-display-name" value={displayName} disabled={saving} maxLength={80} onChange={(event) => setDisplayName(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-[var(--sc-ivory)]" autoComplete="off" />
                 </div>
               ) : null}
+              {!buildShareSelection(fields,displayName).ok && <p className="mt-3 text-sm text-[var(--sc-stone)]" data-testid="circle-sharing-draft-note">{fields.length === 0 ? (friend.iShare ? "No fields selected. Use Stop sharing to withdraw your current permission." : "Select what this friend may see before saving.") : "Enter the chosen name, or untick the name option."}</p>}
               <div className="mt-4 flex flex-wrap gap-2">
-                <button type="button" onClick={saveSharing} disabled={saving} className="sc-button-primary" data-testid="circle-save-sharing">{saving ? "Saving…" : friend.iShare ? "Update sharing" : "Start sharing"}</button>
+                <button type="button" onClick={saveSharing} disabled={saving || !buildShareSelection(fields,displayName).ok} className="sc-button-primary" data-testid="circle-save-sharing">{saving ? "Saving…" : friend.iShare ? "Update or renew sharing" : "Start sharing"}</button>
                 {friend.iShare ? <button type="button" className="sc-button-secondary" onClick={() => act(() => soulCircleApi.stopSharing(id), "Could not stop sharing.")} disabled={saving} data-testid="circle-stop-sharing">Stop sharing</button> : null}
               </div>
+              {receipt && <p role="status" className="mt-3 text-sm text-[var(--sc-ivory-soft)]" data-testid="circle-sharing-receipt">{receipt}</p>}
               {friend.iShare ? (
                 <div className="mt-4 rounded-xl border border-[var(--sc-line-gold)] p-3" data-testid="circle-my-preview">
-                  <p className="text-xs font-bold uppercase tracking-[.12em] text-[var(--sc-stone)]">They can see right now</p>
-                  <ChipRow chart={saved ?? friend.myPreview} label="What this friend sees of you" all />
-                  {disclosedChips(saved ?? friend.myPreview).length === 0 ? <p className="mt-2 text-xs text-[var(--sc-stone)]">Nothing yet. None of your picks are independently verified.</p> : null}
+                  <p className="text-xs font-bold uppercase tracking-[.12em] text-[var(--sc-stone)]">Current permission · not unsaved picks</p>
+                  <ChipRow chart={friend.myPreview} label="What this friend sees of you" all />
+                  <PlacementDisclosure chart={friend.myPreview} label="Your shared planets and houses" />
+                  {disclosedChips(friend.myPreview).length === 0 ? <p className="mt-2 text-xs text-[var(--sc-stone)]">None of the saved choices are currently available to share.</p> : null}
                   <p className="mt-2 text-xs text-[var(--sc-stone)]">Sharing expires {new Date(friend.iShare.expiresAt).toLocaleDateString()}; renew it explicitly or stop at any time.</p>
                 </div>
               ) : null}

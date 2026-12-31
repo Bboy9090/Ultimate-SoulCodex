@@ -1,8 +1,8 @@
 import {personalChartCusps,personalPlanetHouse,governedSupportingPointGeometry} from "./personalChartGeometry";
 import { chartPlacementReading, type ChartPlacementReading } from "./chartPlacementReading";
 import { ATLAS_SIGNS, ATLAS_HOUSES, atlasSignMeaning, type AtlasSign } from "./astrologyAtlas";
-import { calcExpression, calcLifePath, calcSoulUrge, hasCompleteMinuteRangeEvidence } from "@soulcodex/core";
-import { hasVerifiedHumanDesignTrust } from "./humanDesignTrust";
+import { calcExpression, calcLifePath, calcSoulUrge } from "@soulcodex/core";
+import { admittedStableHumanDesignCore, hasVerifiedHumanDesignTrust } from "./humanDesignTrust";
 import { getSynthesisPlacement,reconciledPlacementRecord } from "./placementVerification";
 import { inspectLocalNarrativeBinding, type LocalNarrativeBinding } from "./localNarrativeReceipt";
 export type ClarityConfidence =
@@ -313,7 +313,16 @@ function numerologyTension(expression: number | undefined, soulUrge: number | un
   const soulTheme = soulUrge ? SOUL_URGE_THEMES[soulUrge] : undefined;
   if (!expression || !soulUrge || !expressionTheme || !soulTheme) return undefined;
 
-  return `Two different pulls may be active at once: one to ${expressionTheme.pull}, and another to ${soulTheme.pull}. The useful question is which one you are choosing on purpose, and which one is quietly making the decision for you.`;
+  // Different arithmetic values are not evidence of opposing priorities.
+  const contrasts = [
+    { outer: [1, 8], inner: [2, 6] }, // self-direction / reciprocity
+    { outer: [4, 22], inner: [5] }, // durable structure / latitude
+    { outer: [5], inner: [4, 6] }, // experimentation / security
+    { outer: [3], inner: [7] }, // visible expression / quiet understanding
+    { outer: [7], inner: [3] }, // private analysis / visible expression
+  ];
+  if (!contrasts.some(pair => pair.outer.includes(expression) && pair.inner.includes(soulUrge))) return undefined;
+  return `Compare the wish to ${expressionTheme.pull} with the wish to ${soulTheme.pull}. If both already fit a recent choice, there is no tension to resolve.`;
 }
 
 export function buildClarityReadingModel(
@@ -564,23 +573,11 @@ export function buildClarityReadingModel(
     addSignal(signals, "hd-authority", "Authority", humanDesign.authority, "verified", "HUMAN-DESIGN-CORE-v1");
     addSignal(signals, "hd-profile", "Profile", humanDesign.profile, "verified", "HUMAN-DESIGN-CORE-v1");
   } else if (access.humanDesignCore && humanDesign.status === "range_analyzed" && humanDesign.components) {
-    const stableComponent = (key: string): AnyRecord | null => {
-      const component = humanDesign.components?.[key];
-      return component?.evidenceState === "stable_across_range" &&
-        hasCompleteMinuteRangeEvidence(component?.rangeEvidence)
-        ? component
-        : null;
-    };
-    const addStableHd = (key: string, id: string, label: string, emptyLabel?: string) => {
-      const component = stableComponent(key);
-      if (!component) return;
-      const value = typeof component.value === "string" ? component.value : "";
-      addSignal(signals, id, label, value || emptyLabel, "stable", "full-day Human Design range analysis");
-    };
-    addStableHd("type", "hd-type", "Human Design type");
-    addStableHd("strategy", "hd-strategy", "Strategy");
-    addStableHd("authority", "hd-authority", "Authority");
-    addStableHd("profile", "hd-profile", "Profile");
+    const core = admittedStableHumanDesignCore(humanDesign);
+    addSignal(signals, "hd-type", "Human Design type", core.type, "stable", "full-day Human Design range analysis");
+    addSignal(signals, "hd-strategy", "Strategy", core.strategy, "stable", "full-day Human Design range analysis");
+    addSignal(signals, "hd-authority", "Authority", core.authority, "stable", "full-day Human Design range analysis");
+    addSignal(signals, "hd-profile", "Profile", core.profile, "stable", "full-day Human Design range analysis");
   }
   // Assessment-only fields are not inputs to the birth-derived reading.
 
@@ -726,6 +723,27 @@ export function buildClarityReadingModel(
   const connectionStyle = styleFor(planetaryReadings.find(row => row.key === "venus")?.sign) ?? moonStyle;
   const connectionPrompt = connectionStyle ? `In close relationships, try expressing a need through ${connectionStyle.approach}. Ask whether the other person experiences that as helpful; the chart cannot tell you their answer.` : lifePathTheme ? `Discuss how ${lifePathTheme.drive} fits alongside each person's own needs and limits.` : undefined;
   const streetTranslation = primaryStyle ? `Keep the useful part: ${primaryStyle.gift}. In practice, ${primaryStyle.practice}.` : lifePathTheme ? `Put ${lifePathTheme.drive} into one action you can finish, rather than treating a number as an obligation.` : undefined;
+  // One optional, observable practice even when only the Rising sign or an
+  // individually admitted HD authority is available. Never infer absent inputs.
+  const lifePathActions: Record<number,string> = {
+    1: "Choose one independent next step and ask who else is affected.",
+    2: "Ask for a preference before offering a solution in one shared decision.",
+    3: "Share one small creative idea and finish the version you started.",
+    4: "Define one task's stopping point and record whether the system helps.",
+    5: "Try one reversible experiment and compare it with your usual approach.",
+    6: "Agree on one manageable offer of help; ask whether it is wanted.",
+    7: "Write one assumption and check it against a specific observation.",
+    8: "Choose one measurable outcome and review the result without judging your worth by it.",
+    9: "Choose one useful contribution you can finish; leave the rest for another day.",
+    11: "Turn one idea into a small test and check it against observable results.",
+    22: "Break one ambitious idea into a step you can complete this week.",
+    33: "Ask what support someone wants, and agree on what you can realistically offer.",
+  };
+  const sourceAction = decisionBridge?.action ?? bridge?.action ?? identityReading?.action ??
+    (risingStyle ? `In one unfamiliar situation, ${risingStyle.practice}.` : undefined) ??
+    (lifePath && lifePathTheme ? `For a Life Path ${lifePath} reflection, ${lifePathActions[lifePath][0].toLowerCase()}${lifePathActions[lifePath].slice(1)}` : undefined) ??
+    (authorityPrompt || hdPrompt ? `For one low-stakes decision, ${authorityPrompt ?? hdPrompt}.` : undefined) ??
+    DEFAULT_ACTION;
   const diamondBrief = briefParts.length ? briefParts.join(" ") + " Treat this as symbolic reflection, not a measured personality verdict or a reason to delay urgent action." : "There is not enough admitted chart or date evidence for a personal symbolic synthesis yet.";
   return {
     title,
@@ -740,8 +758,8 @@ export function buildClarityReadingModel(
     connectionPrompt,
     coreContradiction: firstSupportedText(
       sectionText(depth.coreContradiction),
-      numerologyTension(expression, soulUrge),
       bridges.find(item => item.kind === "competing priorities")?.reflection,
+      numerologyTension(expression, soulUrge),
     ),
     ...progressive,
     protectiveFunctionAvailable: protectiveBehavioralSupport && progressive.protectiveFunction !== FALLBACKS.protectiveFunction,
@@ -750,8 +768,8 @@ export function buildClarityReadingModel(
           sectionText(depth.groundedAction),
           sectionText(depth.action),
           profile.dailyGuidance,
-        ) ?? identityReading?.action ?? (lifePathTheme ? `Choose one manageable action connected to ${lifePathTheme.drive}; set a stopping point and record the result.` : DEFAULT_ACTION)
-      : decisionBridge?.action ?? bridge?.action ?? identityReading?.action ?? (lifePathTheme ? `For a Life Path ${lifePath} reflection, choose one commitment connected to ${lifePathTheme.drive}. Set one clear limit, take one observable step, and review the result without taking on every unfinished need.` : DEFAULT_ACTION),
+        ) ?? sourceAction
+      : sourceAction,
     signals,
     planetaryReadings,
     limitations,
