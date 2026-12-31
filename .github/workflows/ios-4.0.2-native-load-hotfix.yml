@@ -230,19 +230,34 @@ jobs:
           pathlib.Path("simulator-process.txt").write_text(process.stdout, encoding="utf-8")
 
           screenshot = pathlib.Path("ios-4.1.0-launch.png")
-          run(["xcrun", "simctl", "io", udid, "screenshot", str(screenshot)], timeout=120)
-          if not screenshot.exists() or screenshot.stat().st_size < 10000:
-              raise SystemExit("SIMULATOR_SCREENSHOT_MISSING_OR_EMPTY")
+          # simctl may time out after writing a complete PNG. Retain it for
+          # diagnostics, but a failed command never earns first-paint proof.
+          initial_screenshot_failure = None
+          try:
+              run(["xcrun", "simctl", "io", udid, "screenshot", str(screenshot)], timeout=120)
+              if not screenshot.exists() or screenshot.stat().st_size < 10000:
+                  raise SystemExit("SIMULATOR_SCREENSHOT_MISSING_OR_EMPTY")
+          except SystemExit as exc:
+              initial_screenshot_failure = str(exc)
+              print(f"INITIAL_SCREENSHOT_GATE_FAILED: {exc}", flush=True)
 
-          logs = run(
-              [
-                  "xcrun", "simctl", "spawn", udid,
-                  "log", "show", "--style", "compact", "--last", "5m",
-                  "--predicate", 'process == "Ultimate Soul Codex" OR subsystem CONTAINS "capacitor"',
-              ],
-              timeout=45,
-              check=False,
-          )
+          # Always attempt the independent runtime gate even if screenshot
+          # capture failed; keep both diagnostics instead of masking a crash.
+          try:
+              logs = run(
+                  [
+                      "xcrun", "simctl", "spawn", udid,
+                      "log", "show", "--style", "compact", "--last", "5m",
+                      "--predicate", 'process == "Ultimate Soul Codex" OR subsystem CONTAINS "capacitor"',
+                  ],
+                  timeout=45,
+                  check=False,
+              )
+          except SystemExit as exc:
+              pathlib.Path("ios-4.1.0-runtime.log").write_text(
+                  f"SIMULATOR_READINESS_LOG_UNAVAILABLE: {exc}\n", encoding="utf-8",
+              )
+              raise SystemExit("SIMULATOR_READINESS_LOG_UNAVAILABLE") from exc
           runtime_log = logs.stdout + logs.stderr
           pathlib.Path("ios-4.1.0-runtime.log").write_text(runtime_log, encoding="utf-8")
           if re.search(r"Terminated due to|uncaught exception|fatal error|SIGABRT|SIGTRAP|NoSceneLifecycleAdoption|UIScene life cycle is required|dyld.*Library not loaded", runtime_log, re.I):
@@ -275,6 +290,8 @@ jobs:
           run(["xcrun", "simctl", "io", udid, "screenshot", str(ready_screenshot)], timeout=120)
           if not ready_screenshot.exists() or ready_screenshot.stat().st_size < 10000:
               raise SystemExit("SIMULATOR_READY_SCREENSHOT_MISSING_OR_EMPTY")
+          if initial_screenshot_failure is not None:
+              raise SystemExit(f"INITIAL_SCREENSHOT_GATE_FAILED: {initial_screenshot_failure}")
           print("Simulator install, launch, survival window, application readiness, screenshots, and fatal-log scan passed.")
           PY
 

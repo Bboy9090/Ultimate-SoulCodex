@@ -17,7 +17,35 @@
   border-radius: 50%;
   background: radial-gradient(ellipse at 30% 32%, #7c66d52a, transparent 52%), radial-gradient(ellipse at 70% 68%, #58cfcf25, transparent 58%);
 }
-.sco-planetarium-stage :is(.sco-planetarium-far-stars,.sco-planetarium-orbital-light,.sco-planetarium-beacon) {transform-origin: 180px 180px;}
+/* HTML compositor layers avoid the engine-dependent SVG transform origin.
+ * Their boxes occupy the exact same centered decorative disc. */
+.sco-planetarium-stage :is(.sco-planetarium-far-stars,.sco-planetarium-orbital-light) {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  z-index: 0;
+}
+.sco-planetarium-far-stars {
+  background:
+    radial-gradient(circle at 17% 44%, #d7c3ff 0 1px, transparent 2.2px),
+    radial-gradient(circle at 65% 22%, #c0fff0 0 1px, transparent 2px),
+    radial-gradient(circle at 35% 79%, #eacb94 0 1.1px, transparent 2.4px),
+    radial-gradient(circle at 78% 56%, #f3e3fc 0 1px, transparent 2px),
+    radial-gradient(circle at 42% 17%, #fdf4e4 0 .7px, transparent 1.7px),
+    radial-gradient(circle at 74% 74%, #c5afff 0 1px, transparent 2.2px),
+    radial-gradient(circle at 26% 27%, #badcfa 0 .8px, transparent 1.7px),
+    radial-gradient(circle at 58% 84%, #f1e2ff 0 .8px, transparent 2px);
+  opacity: .8;
+}
+.sco-planetarium-orbital-light {
+  background:
+    radial-gradient(circle at 50% 13.33%, #a5ffe8 0 1px, #72d8c597 1.6px, transparent 4px),
+    radial-gradient(circle at 86.67% 50%, #ffe1a0 0 1px, #d9b66f90 1.6px, transparent 3px),
+    radial-gradient(circle at 50% 86.67%, #ebd9ff 0 1px, #9a74dc90 1.6px, transparent 4px);
+}
+.sco-planetarium-stage .sco-planetarium-beacon { transform-origin: 180px 180px; }
 /* Only decoration moves. The degree ticks, longitude ray, anchors, controls,
  * glyphs and reading remain stationary in every mode. No JS frame loop. */
 .sco-planetarium-stage[data-motion-state="full"] .sco-planetarium-far-stars { animation: sco-planetarium-spin 180s linear infinite reverse; }

@@ -112,9 +112,11 @@ jobs:
             tests/clarity-reading-model-evidence.test.ts \
             tests/saved-reading-disclosure.test.ts \
             tests/mobile-reading-progressive-disclosure-contract.test.ts \
+            tests/essential-reading-integrity.test.ts \
             tests/compact-chart-reading.test.ts \
             tests/concise-placement-results.test.ts \
             tests/planetarium-motion-policy.test.ts \
+            tests/cosmic-cinematic-assets.test.ts \
             tests/profile-correction.test.ts \
             tests/codex-tools-production-contract.test.ts \
             tests/planetary-marker-layout.test.ts \
@@ -148,6 +150,7 @@ jobs:
             tests/astrology-sign-boundary-verification.test.ts \
             tests/legacy-synthesis-evidence-boundary.test.ts \
             tests/strict-civil-time.test.ts \
+            tests/civil-time-host-invariance.test.ts \
             tests/timeline-cycle-reduction.test.ts \
             tests/compatibility-evidence-authority.test.ts \
             tests/deterministic-fallback-evidence-contract.test.ts \
@@ -158,6 +161,11 @@ jobs:
             tests/daily-context-authority.test.ts \
             tests/birth-moment-lunar-evidence.test.ts \
             tests/birth-moment-cycle.test.ts \
+            tests/birth-moment-eclipse-candidate.test.ts \
+            tests/birth-moment-local-eclipse-candidate.test.ts \
+            tests/birth-moment-lunar-eclipse-contacts-candidate.test.ts \
+            tests/birth-moment-lunar-horizon-windows-candidate.test.ts \
+            tests/birth-moment-eclipse-classification-candidate.test.ts \
             tests/profile-birth-moment-integration.test.ts \
             tests/ai-structure-repetition.test.ts \
             tests/legacy-soul-reading-evidence.test.ts \
