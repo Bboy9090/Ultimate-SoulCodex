@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { spawnSync } from "node:child_process";
+import { nativeDistributionScope, runFoundationLocalTruth } from "./foundation-audit-runtime.mjs";
 
 const root = process.cwd();
 const read = (relativePath) => readFileSync(path.join(root, relativePath), "utf8");
@@ -43,18 +43,7 @@ const check = (id, description, condition) => checks.push({ id, description, pas
 // Missing test, failed assertion, or runner timeout must fail the CodeBuild gate.
 // A verifier invoked by the Node test runner must launch a fresh test context;
 // otherwise the nested runner may exit successfully without running the suite.
-const localTruthEnv = { ...process.env };
-delete localTruthEnv.NODE_TEST_CONTEXT;
-const localTruth = spawnSync(process.execPath, [
-  "--import", "tsx", "--test", "--test-reporter=tap", "tests/foundation-local-truth-invariants.test.ts",
-], { cwd: root, env: localTruthEnv, encoding: "utf8", timeout: 30_000 });
-const localTruthOutput = localTruth.stdout ?? "";
-const localTruthCount = Number(localTruthOutput.match(/^# tests (\d+)$/m)?.[1]);
-const localTruthPassCount = Number(localTruthOutput.match(/^# pass (\d+)$/m)?.[1]);
-const localTruthPassed = localTruth.status === 0 && !localTruth.error &&
-  localTruthCount >= 2 && localTruthPassCount === localTruthCount &&
-  /^# skipped 0$/m.test(localTruthOutput) && /^# todo 0$/m.test(localTruthOutput);
-if (!localTruthPassed) console.error(localTruth.stdout, localTruth.stderr, localTruth.error ?? "");
+const localTruthPassed = runFoundationLocalTruth(root);
 
 check("ARCH-01", "Production server uses canonical server/routes entrypoint", files.server.includes('from "./routes.js"') && !files.server.includes('from "../routes.js"'));
 check("ARCH-02", "Simulated premium analysis pages are not exposed", !files.app.includes("PalmistryPage") && !files.app.includes('path="/palmistry/:id"') && !files.app.includes("AstrocartographyPage") && !files.app.includes('path="/astrocartography/:id"'));
@@ -129,14 +118,14 @@ check("CI-02", "CodeBuild runs locked install, checks, tests, audit, invariant a
 const failures = checks.filter((entry) => !entry.passed);
 const receipt = {
   audit: "Soul Codex Foundation CodeBuild invariant audit",
-  version: 1,
+  version: 2,
   generatedAt: new Date().toISOString(),
   passed: failures.length === 0,
   totalChecks: checks.length,
   passedChecks: checks.length - failures.length,
   failedChecks: failures.length,
   checks,
-  deferredByOwner: ["iOS App Store submission and validation", "Google Play submission and validation"],
+  nativeDistributionScope,
   deliberatelyUnresolved: ["Human Design Variables and Incarnation Cross", "Human Design compatibility interpretation", "Palmistry computer-vision analysis", "Astrocartography planetary-line calculation and mapping"],
 };
 

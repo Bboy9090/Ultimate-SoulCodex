@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { spawnSync } from "node:child_process";
+import { nativeDistributionScope, runFoundationLocalTruth } from "./foundation-audit-runtime.mjs";
 
 const root = process.cwd();
 
@@ -44,11 +44,7 @@ const checks = [];
 
 // Exercise the built client's actual generator and shared input schema. Prose
 // edits must not silently break this gate or hide fabricated chart evidence.
-const localTruth = spawnSync(process.execPath, [
-  "--import", "tsx", "--test", "tests/foundation-local-truth-invariants.test.ts",
-], { cwd: root, encoding: "utf8", timeout: 30_000 });
-const localTruthPassed = localTruth.status === 0 && !localTruth.error;
-if (!localTruthPassed) console.error(localTruth.stdout, localTruth.stderr, localTruth.error ?? "");
+const localTruthPassed = runFoundationLocalTruth(root);
 
 function check(id, description, condition) {
   checks.push({ id, description, passed: Boolean(condition) });
@@ -338,17 +334,14 @@ check(
 const failures = checks.filter((entry) => !entry.passed);
 const receipt = {
   audit: "Soul Codex Foundation Web RC invariant audit",
-  version: 10,
+  version: 11,
   generatedAt: new Date().toISOString(),
   passed: failures.length === 0,
   totalChecks: checks.length,
   passedChecks: checks.length - failures.length,
   failedChecks: failures.length,
   checks,
-  deferredByOwner: [
-    "iOS App Store submission and validation",
-    "Google Play submission and validation",
-  ],
+  nativeDistributionScope,
   deliberatelyUnresolved: [
     "Human Design compatibility and authoritative interpretation",
     "Palmistry computer-vision analysis",
