@@ -239,9 +239,18 @@ def resolve_offline_place(raw_place: str) -> dict | None:
     return best
 
 
+def _has_compiled_spa(path: Path) -> bool:
+    """Check required local build files; this is presence evidence, not runtime qualification."""
+    index = path / "index.html"
+    manifest = path / "manifest.webmanifest"
+    return (index.is_file() and index.stat().st_size > 0 and
+            manifest.is_file() and manifest.stat().st_size > 0 and
+            any(asset.is_file() and asset.stat().st_size > 0 for asset in (path / "assets").glob("*.js")))
+
+
 def _resolve_spa_dir(bundle_root: Path) -> Path:
     cand = bundle_root / "real_app"
-    if (cand / "index.html").exists():
+    if _has_compiled_spa(cand):
         return cand
     disk_rel = "Ultimate-SoulCodex/dist/public"
     for base in [
@@ -251,7 +260,7 @@ def _resolve_spa_dir(bundle_root: Path) -> Path:
         Path.cwd(),
     ]:
         p = base / disk_rel
-        if (p / "index.html").exists():
+        if _has_compiled_spa(p):
             return p
     return bundle_root / "ui"
 
@@ -259,6 +268,8 @@ def _resolve_spa_dir(bundle_root: Path) -> Path:
 def start_server(port: int, bundle_root: Path, meta: dict):
     app = Flask(__name__)
     spa_dir = _resolve_spa_dir(bundle_root)
+    real_bundle = spa_dir.resolve() != (bundle_root / "ui").resolve() and _has_compiled_spa(spa_dir)
+    bundle_source = ("bundled-spa" if spa_dir.resolve() == (bundle_root / "real_app").resolve() else "development-spa") if real_bundle else "recovery-shell"
     assets_dir = bundle_root / "assets"
 
     @app.route("/api/health")
@@ -267,7 +278,8 @@ def start_server(port: int, bundle_root: Path, meta: dict):
             "ok": True,
             "app": meta["title"],
             "spa_dir": str(spa_dir),
-            "real_bundle": (spa_dir / "index.html").exists(),
+            "real_bundle": real_bundle,
+            "bundle_source": bundle_source,
             "soul_circle_aspects": "v1",
         })
 

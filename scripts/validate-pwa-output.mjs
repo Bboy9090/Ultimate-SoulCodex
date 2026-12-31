@@ -15,8 +15,14 @@ async function main() {
   const serviceWorkerPath = path.join(OUTPUT_DIR, "sw.js");
 
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
-  requireValue(manifest.name === "Ultimate SoulCodex", "PWA manifest name is incorrect");
-  requireValue(manifest.short_name === "SoulCodex", "PWA manifest short_name is incorrect");
+  requireValue(manifest.name === "Soul Codex", "PWA manifest name is incorrect");
+  requireValue(manifest.short_name === "Soul Codex", "PWA manifest short_name is incorrect");
+  const alternateManifest = JSON.parse(await readFile(path.join(OUTPUT_DIR, "manifest.json"), "utf8"));
+  requireValue(alternateManifest.name === "Soul Codex" && alternateManifest.short_name === "Soul Codex", "Alternate PWA manifest identity is incorrect");
+  const html = await readFile(path.join(OUTPUT_DIR, "index.html"), "utf8");
+  requireValue(html.includes("<title>Soul Codex</title>"), "Built HTML title is incorrect");
+  requireValue(/<meta\s+name="application-name"\s+content="Soul Codex"/.test(html), "Built HTML application name is incorrect");
+  requireValue(/<meta\s+name="apple-mobile-web-app-title"\s+content="Soul Codex"/.test(html), "Built HTML Apple app title is incorrect");
   requireValue(manifest.display === "standalone", "PWA manifest must use standalone display");
   requireValue(typeof manifest.start_url === "string", "PWA manifest start_url is missing");
   requireValue(typeof manifest.scope === "string", "PWA manifest scope is missing");
