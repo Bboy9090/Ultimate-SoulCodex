@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { spawnSync } from "node:child_process";
 
 const root = process.cwd();
 const read = (relativePath) => readFileSync(path.join(root, relativePath), "utf8");
@@ -38,6 +39,23 @@ const files = {
 const checks = [];
 const check = (id, description, condition) => checks.push({ id, description, passed: Boolean(condition) });
 
+// Use the same behavioral guard as the canonical Foundation Web RC audit.
+// Missing test, failed assertion, or runner timeout must fail the CodeBuild gate.
+// A verifier invoked by the Node test runner must launch a fresh test context;
+// otherwise the nested runner may exit successfully without running the suite.
+const localTruthEnv = { ...process.env };
+delete localTruthEnv.NODE_TEST_CONTEXT;
+const localTruth = spawnSync(process.execPath, [
+  "--import", "tsx", "--test", "--test-reporter=tap", "tests/foundation-local-truth-invariants.test.ts",
+], { cwd: root, env: localTruthEnv, encoding: "utf8", timeout: 30_000 });
+const localTruthOutput = localTruth.stdout ?? "";
+const localTruthCount = Number(localTruthOutput.match(/^# tests (\d+)$/m)?.[1]);
+const localTruthPassCount = Number(localTruthOutput.match(/^# pass (\d+)$/m)?.[1]);
+const localTruthPassed = localTruth.status === 0 && !localTruth.error &&
+  localTruthCount >= 2 && localTruthPassCount === localTruthCount &&
+  /^# skipped 0$/m.test(localTruthOutput) && /^# todo 0$/m.test(localTruthOutput);
+if (!localTruthPassed) console.error(localTruth.stdout, localTruth.stderr, localTruth.error ?? "");
+
 check("ARCH-01", "Production server uses canonical server/routes entrypoint", files.server.includes('from "./routes.js"') && !files.server.includes('from "../routes.js"'));
 check("ARCH-02", "Simulated premium analysis pages are not exposed", !files.app.includes("PalmistryPage") && !files.app.includes('path="/palmistry/:id"') && !files.app.includes("AstrocartographyPage") && !files.app.includes('path="/astrocartography/:id"'));
 check("ARCH-03", "Compatibility has one canonical server route tree", files.server.includes('from "./routes/compatibility.js"') && files.compatibilityShim.includes('from "../server/routes/compatibility"') && !files.compatibilityShim.includes('router.post("/compatibility/person"'));
@@ -50,14 +68,22 @@ check("WEB-HTTP-05", "Health exposes inspectable release identity", files.server
 
 check("PRIVACY-01", "Local creation uploads only after explicit opt-in", files.localFirst.includes("const [verifyOnline, setVerifyOnline] = useState(false)") && files.localFirst.includes('data-testid="checkbox-online-verification"'));
 check("PRIVACY-02", "Opening an offline profile does not upload it", files.offlineProfile.includes("const requestOnlineVerification = async () =>") && files.offlineProfile.includes('data-testid="button-verify-online-profile"') && files.offlineProfile.includes("Merely opening this local profile does not upload it."));
-check("PRIVACY-03", "Local-first UI explains verification boundary", files.localFirst.includes("Online astronomy verification happens only when you explicitly choose it.") && files.localFirst.includes("Leave this off to keep profile creation entirely on-device."));
+check("PRIVACY-03", "Local-first UI explains verification boundary",
+  files.localFirst.includes("Verify supported placements online after creation") &&
+  files.localFirst.includes("Soul Codex sends only birth date, optional birth time, birthplace timezone, and available coordinates to the evidence endpoint.") &&
+  files.localFirst.includes("It does not create a server profile or invoke AI generation for this check.") &&
+  files.localFirst.includes("Leave this off to keep profile creation entirely on-device.") &&
+  files.localFirst.includes("No profile data was uploaded for verification."));
 check("PRIVACY-04", "Profile ownership tests remain in external CI", files.serverRoutes.includes("profileBelongsToActor") && files.serverRoutes.includes("requestOwnsProfile") && files.codebuild.includes("tests/server-profile-ownership.test.ts"));
 check("PRIVACY-05", "Compatibility uploads are minimized to a symbolic Sun projection", files.compatibilityPayload.includes("minimum server payload required by Foundation compatibility") && files.codebuild.includes("tests/compatibility-data-minimization.test.ts"));
 check("PRIVACY-06", "Astronomy verification is evidence-only", files.verificationRoute.includes('app.post("/api/verification/profile"') && files.verificationRoute.includes("persistedProfile: false") && files.verificationRoute.includes("aiGeneration: false") && !/^import .*storage/im.test(files.verificationRoute) && !/^import .*openai/im.test(files.verificationRoute));
 
 check("TRUTH-01", "Local generation does not fabricate time-dependent astronomy", files.foundationOffline.includes('moonSign: ""') && files.foundationOffline.includes('risingSign: ""') && files.foundationOffline.includes("planets: {}") && files.foundationOffline.includes("houses: []") && files.foundationOffline.includes("aspects: []"));
 check("TRUTH-RANGE-01", "Unknown-time range analysis and full-birth-name numerology boundaries are present", files.unknownTimeRange.includes("minute < 1440") && files.unknownTimeRange.includes('"stable_across_range"') && files.unknownTimeRange.includes('"conditional"') && files.foundationOffline.includes("fullBirthName") && files.foundationOffline.includes("Name-based numerology is unavailable"));
-check("TRUTH-02", "Unknown birth time remains explicit", files.schema.includes('z.literal("")') && files.schema.includes("birthTime: birthTimeSchema") && files.localFirst.includes("Unknown time is better than invented precision."));
+check("TRUTH-02", "Unknown birth time remains explicit", files.schema.includes('z.literal("")') &&
+  files.schema.includes("birthTime: birthTimeSchema") &&
+  files.localFirst.includes("Leave this blank if you do not know it. Exact time unlocks time-sensitive calculation candidates; it is never invented.") &&
+  localTruthPassed);
 
 check("BILLING-01", "Client does not collect raw payment fields", !/\b(cardNumber|expiryDate|cvv|cvc)\b/.test(files.premiumModal));
 check("BILLING-02", "Checkout uses Stripe hosted sessions", /checkout\.sessions\.create\s*\(/.test(files.billing) && files.billing.includes('provider: "stripe_checkout"'));
@@ -75,7 +101,12 @@ check("HD-02", "Foundation compatibility excludes unverified Human Design", file
 
 check("COMPAT-01", "Specific-person compatibility reuses canonical active profile", files.compatibility.includes('router.post("/compatibility/person"') && files.compatibilityPerson.includes("useActiveProfile") && files.compatibilityPerson.includes("buildCompatibilityProfilePayload"));
 check("COMPAT-02", "Compatibility hub exposes specific-person comparison", files.compatibilityHub.includes('/compatibility/compare') && !files.compatibilityHub.includes("Next consumer pass"));
-check("COMPAT-03", "Compatibility scores remain symbolic", files.compatibilityExplorer.includes("not relationship probability") && files.compatibilityExplorer.includes("symbolic score"));
+check("COMPAT-03", "Compatibility scores remain symbolic",
+  files.compatibilityExplorer.includes("Highest symbolic fit") &&
+  files.compatibilityExplorer.includes("Highest symbolic friction") &&
+  files.compatibilityExplorer.includes("Ordered symbolic themes") &&
+  files.compatibilityExplorer.includes("not percentages, probabilities, or measured relationship outcomes") &&
+  files.compatibilityExplorer.includes("Inspect exact symbolic model values"));
 check("COMPAT-04", "Master Life Paths are preserved without universal overall score", files.compatibility.includes("SUPPORTED_LIFE_PATHS") && files.compatibility.includes("11, 22, 33") && !files.compatibility.includes("overallScore"));
 
 check("PROFILE-01", "Cross-feature consumers share reactive profile event contract", files.activeProfileRepository.includes("ACTIVE_PROFILE_UPDATED_EVENT") && files.activeProfileRepository.includes("notifyProfileUpdated()") && files.activeProfileHook.includes("ACTIVE_PROFILE_UPDATED_EVENT"));

@@ -12,6 +12,9 @@
       ],
       "@soulcodex/db/*": [
         "../db/*"
+      ],
+      "@shared/*": [
+        "../../shared/*"
       ]
     }
   },
