@@ -160,6 +160,7 @@ jobs:
             tests/birth-moment-eclipse-candidate.test.ts \
             tests/birth-moment-local-eclipse-candidate.test.ts \
             tests/birth-moment-lunar-eclipse-contacts-candidate.test.ts \
+            tests/birth-moment-lunar-horizon-windows-candidate.test.ts \
             tests/profile-birth-moment-integration.test.ts \
             tests/ai-structure-repetition.test.ts \
             tests/legacy-soul-reading-evidence.test.ts \
