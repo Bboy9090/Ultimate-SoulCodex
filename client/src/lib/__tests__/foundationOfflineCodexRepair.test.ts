@@ -34,7 +34,8 @@ describe("repairFoundationOfflineCodexProfile", () => {
       biography: "Everyone has discernment and Life Path 9.",
       assessmentMetadata: { answers: ["user supplied answer"], completedAt: "2026-10-01" },
     };
-    const repaired = repairFoundationOfflineCodexProfile(stale);
+    const repaired = repairFoundationOfflineCodexProfile(stale, { repairedAt: "2026-10-07T12:30:00.000Z" });
+    assert.equal(repaired.numerologyData.personalYear, 7);
     assert.equal(repaired.numerologyData.lifePath, current.numerologyData.lifePath);
     assert.equal(repaired.biography, current.biography);
     assert.equal(repaired.foundationNarrativeRevision, FOUNDATION_NARRATIVE_REVISION);
@@ -42,6 +43,28 @@ describe("repairFoundationOfflineCodexProfile", () => {
     assert.equal(repaired.id, stale.id);
     assert.equal(repaired.createdAt, stale.createdAt);
     assert.equal(repairFoundationOfflineCodexProfile(repaired), repaired);
+  });
+
+  it("migrates stale prose across a calendar-year rollover without retaining the prior personal year", () => {
+    const original = generateFoundationOfflineCodexProfile({
+      name: "Avery Cole", birthDate: "1986-01-14", birthLocation: "Bronx, New York",
+      timezone: "America/New_York",
+    }, { id: "local-rollover", generatedAt: "2026-12-31T23:59:59.000Z" });
+    // The calendar-year calculation for this fixture is 1 + 5 + 1 = 7 in 2026,
+    // and 1 + 5 + 2 = 8 in 2027. It must not depend on the executor's clock.
+    assert.equal(original.numerologyData.personalYear, 7);
+    const stale = { ...original, foundationNarrativeRevision: undefined,
+      biography: original.biography };
+    const repaired = repairFoundationOfflineCodexProfile(stale, {
+      repairedAt: "2027-01-01T00:00:00.000Z",
+    });
+    assert.equal(repaired.numerologyData.personalYear, 8);
+    assert.match(repaired.biography, /Personal Year 8/);
+    assert.doesNotMatch(repaired.biography, /Personal Year 7/);
+    assert.equal(repaired.numerologyData.lifePath, original.numerologyData.lifePath);
+    assert.equal(repaired.id, original.id);
+    assert.equal(repaired.createdAt, original.createdAt);
+    assert.equal(repairFoundationOfflineCodexProfile(repaired, { repairedAt: "2027-01-01T00:01:00.000Z" }), repaired);
   });
 
   it("does not revive timed synthesis from a stored default when birth time is unknown", () => {

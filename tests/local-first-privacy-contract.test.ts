@@ -24,7 +24,9 @@ test("local-first creation uses the minimal astronomy-only verification endpoint
 });
 
 test("local-first creation copy discloses the upload boundary in plain language", () => {
-  assert.match(createSource, /Three short steps: identity basics, birth details, then an optional verification choice\./);
+  // The revised compact hero must make the on-device/opt-in boundary
+  // explicit before the first input. Other upload and API checks remain intact.
+  assert.match(createSource, /Your Codex stays on this device unless you choose online verification\./);
   assert.match(createSource, /does not create a server profile or invoke AI generation for this check\./);
   assert.match(createSource, /Leave this off to keep profile creation entirely on-device\./);
   assert.match(createSource, /No profile data was uploaded for verification\./);
@@ -71,8 +73,10 @@ test("first-time profile creation uses three progressive steps instead of one de
   assert.match(createSource, /Birth details/);
   assert.match(createSource, /Verify and create/);
   assert.match(createSource, /data-testid="button-onboarding-next"/);
-  assert.match(createSource, /form\.trigger\(\["name", "birthDate", "birthTime", "fullBirthName"\]\)/);
-  assert.match(createSource, /form\.trigger\(\["birthLocation", "timezone", "latitude", "longitude"\]\)/);
+  assert.match(createSource, /form\.trigger\(\["name", "birthDate", "birthTime", "fullBirthName"\], \{ shouldFocus: true \}\)/);
+  assert.match(createSource, /form\.trigger\(\["birthLocation", "timezone", "latitude", "longitude"\], \{ shouldFocus: true \}\)/);
+  assert.match(createSource, /role="progressbar" aria-label="Onboarding progress" aria-valuemin=\{1\} aria-valuemax=\{3\} aria-valuenow=\{step\}/);
+  assert.match(createSource, /stepHeading\.current\?\.focus\(\{ preventScroll: true \}\)/);
   assert.match(createSource, /step === 3/);
   assert.match(createSource, /data-testid="button-create-profile"/);
 });

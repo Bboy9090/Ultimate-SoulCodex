@@ -173,5 +173,9 @@ test("upload workflow is manual, main-only, exact-candidate, and closed-testing-
 
   // The qualifying workflow itself still never publishes.
   assert.doesNotMatch(candidate, /publish-play-closed-testing/);
-  assert.match(candidate, /production_publish_attempted=false/);
+  assert.match(candidate, /node scripts\/write-play-production-handoff\.mjs google-play-production-handoff\.txt/);
+  const handoff = await readFile("scripts/write-play-production-handoff.mjs", "utf8");
+  assert.match(handoff, /production_publish_attempted=false/);
+  assert.match(handoff, /production_publish_ready=false/);
+  assert.doesNotMatch(handoff, /production_publish_attempted=true|production_publish_ready=true/);
 });

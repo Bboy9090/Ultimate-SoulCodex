@@ -21,7 +21,12 @@ export function SoulJourneyNavigator({chapters,renderChapter,initiallyGuided=fal
  return <section className="scj-journey" aria-label="Diamond Way chapter navigation">
    <header className="scj-header scd-editorial-heading" data-testid="diamond-editorial-heading"><div><p className="sca-eyebrow"><Compass size={16} aria-hidden="true"/> The inner mirror</p><h2>Explore your story</h2><p>Move through the available chapters at your own pace, or read them together.</p></div><div className="scj-mode" role="group" aria-label="Reading presentation"><button type="button" aria-pressed={!guided} onClick={()=>setGuided(false)}><BookOpen size={16} aria-hidden="true"/> Full reading</button><button type="button" aria-pressed={guided} onClick={()=>setGuided(true)}><Compass size={16} aria-hidden="true"/> Guided journey</button></div></header>
    {guided&&<><nav className="scj-rail" aria-label="Choose reading chapter">{chapters.map((c,i)=>{const Icon=icons[c.id as keyof typeof icons]??BookOpen;return <button type="button" key={c.id} aria-current={active.id===c.id?"step":undefined} onClick={()=>choose(i)} aria-controls={uid}><span className="scj-rail-icon"><Icon size={19} aria-hidden="true"/></span><span><small>Chapter {roman[i]??i+1}</small>{c.title}</span></button>})}</nav>
-   <div className="scj-journey-position" role="status">Chapter {index+1} of {chapters.length} · {active.title}</div>
+   <div className="scj-position-panel">
+    <div className="scj-journey-position" role="status">Chapter {index+1} of {chapters.length} · {active.title}</div>
+    <div className="scj-position-track" role="progressbar" aria-label="Chapter position" aria-valuemin={1} aria-valuemax={chapters.length} aria-valuenow={index+1}>
+      <span style={{width: ((index+1)/chapters.length*100)+"%"}}/>
+    </div>
+   </div>
    <div ref={sceneRef} id={uid} className="scj-scene" key={active.id} tabIndex={-1} role="region" aria-label={active.title}>{renderChapter(active.id)}</div>
    <div className="scj-step-controls"><button type="button" disabled={index===0} onClick={()=>choose(index-1)}><ArrowLeft size={18} aria-hidden="true"/> Previous chapter</button><button type="button" disabled={index===chapters.length-1} onClick={()=>choose(index+1)}>Next chapter <ArrowRight size={18} aria-hidden="true"/></button></div></>}
    {!guided&&<div className="scj-full">{chapters.map(c=><React.Fragment key={c.id}>{renderChapter(c.id)}</React.Fragment>)}</div>}

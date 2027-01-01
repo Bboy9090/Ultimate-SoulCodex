@@ -804,3 +804,39 @@ html:not([data-cosmic-motion="full"]) :is(.sc-cosmic-vista,.sc-cosmic-nebula,.sc
 
 /* A profile edit is the active task; its Save and Cancel must not sit under the reading dock. */
 .profile-clarity-launcher:has([data-profile-correction-open="true"]) > .profile-clarity-dock { display: none; }
+
+
+/* Mobile experience: keep the core destinations one thumb-tap away. */
+.sc-mobile-dock { display: none; }
+.sc-onboarding-step-title { scroll-margin-top: 6.5rem; }
+.sc-onboarding-step-title:focus-visible { outline: 2px solid var(--sc-gold); outline-offset: 4px; border-radius: 4px; }
+.sc-onboarding-progress { transition: background-color .24s ease; }
+@media (max-width: 767px) {
+  .sc-onboarding-intro .sc-display { font-size: clamp(2rem, 9vw, 3rem); line-height: 1.05; }
+  .sc-onboarding-intro .sc-lede { margin-top: .8rem; font-size: .92rem; line-height: 1.5; }
+  .sc-app-shell:has(.sc-mobile-dock) { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .sc-mobile-dock {
+    position: fixed; z-index: 40; left: 10px; right: 10px;
+    bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px; padding: 5px; border: 1px solid #81729d;
+    border-radius: 20px; background: linear-gradient(135deg,#1a162d,#141120 70%);
+    box-shadow: 0 12px 30px #0009, 0 -2px 24px #baa4f018;
+  }
+  .sc-mobile-dock-link {
+    display: flex; min-width: 0; min-height: 58px; flex-direction: column;
+    align-items: center; justify-content: center; gap: 3px; border-radius: 14px;
+    color: #e4d9ee; font-size: 11px; font-weight: 650; text-decoration: none;
+    transition: background-color .18s, color .18s, transform .18s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .sc-mobile-dock-icon { display: grid; place-items: center; width: 32px; height: 27px; transition: transform .2s; }
+  .sc-mobile-dock-link[aria-current="page"] { color: #fff1cf; background: linear-gradient(145deg,#604c6c,#332943); box-shadow: inset 0 0 0 1px #c6aa77; }
+  .sc-mobile-dock-link[aria-current="page"] .sc-mobile-dock-icon { color: #ffdd9b; transform: translateY(-1px); }
+  .sc-mobile-dock-link:active { transform: scale(.95); }
+  .sc-mobile-dock-link:focus-visible { outline: 2px solid #f6dca8; outline-offset: -2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-mobile-dock-link, .sc-mobile-dock-icon, .sc-onboarding-progress { transition: none !important; transform: none !important; }
+}
+html[data-cosmic-motion="still"] :is(.sc-mobile-dock-link,.sc-mobile-dock-icon,.sc-onboarding-progress) { transition: none !important; transform: none !important; }

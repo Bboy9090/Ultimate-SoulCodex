@@ -93,3 +93,83 @@ test("desktop and mobile People navigation open the concise saved-people screen"
   await expect(page.getByRole("heading", { name: "Your people. Their consent.", exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Name or nickname" })).toBeVisible();
 });
+
+// Test-only pairwise endpoint fixtures. These exercise the production React flow and
+// permission response contract, not real account authentication or persistent grants.
+test("shared chart fields are visible; changing picks never changes the current disclosure until saved", async ({ page }) => {
+  await mockAccount(page);
+  const id = "wave46-consent-fixture";
+  let grant = { fields: ["comparisonChart"], expiresAt: "2027-06-01T00:00:00Z" };
+  let preview = { comparisonChart: [{ key: "venus", sign: "Libra", house: 6 }] };
+  let badDelete = true;
+  let shares = 0;
+  const row = () => ({ id, displayName: "Soul Circle friend", since: "2026-01-01T00:00:00Z",
+    theirChartStatus: "shared", theirChart: { comparisonChart: [{ key: "moon", sign: "Virgo", house: 4 }] }, iShare: grant });
+  await page.route("**/api/soul-circle/friends", route => route.fulfill({ json: [row()] }));
+  await page.route(`**/api/soul-circle/friends/${id}`, route => route.fulfill({ json: { ...row(), myPreview: preview } }));
+  await page.route(`**/api/soul-circle/friends/${id}/share`, route => {
+    const request = route.request();
+    if (request.method() === "PUT") {
+      shares++;
+      const selected = request.postDataJSON();
+      expect(selected).toEqual({ fields: ["moonSign"] });
+      grant = { fields: selected.fields, expiresAt: "2027-06-01T00:00:00Z" };
+      preview = { moonSign: "Cancer" };
+      return route.fulfill({ json: { ...grant, preview } });
+    }
+    expect(request.method()).toBe("DELETE");
+    if (badDelete) return route.fulfill({ status: 200, json: { success: true } }); // violates the real 204 contract
+    grant = null;
+    preview = null;
+    return route.fulfill({ status: 204, body: "" });
+  });
+  await page.goto(`/circle/${id}`, { waitUntil: "domcontentloaded" });
+  const theirs = page.getByTestId("circle-theirs"), mine = page.getByTestId("circle-my-preview");
+  await expect(theirs).toBeVisible();
+  await theirs.getByText("Their shared planets and houses (1)", {exact:true}).click();
+  await expect(theirs.locator("dd").filter({hasText:"Virgo · House 4"})).toBeVisible();
+  await mine.getByText("Your shared planets and houses (1)", {exact:true}).click();
+  await expect(mine).toContainText("Libra · House 6");
+  await page.getByRole("button", {name:"Clear picks",exact:true}).click();
+  await expect(page.getByTestId("circle-save-sharing")).toBeDisabled();
+  await expect(page.getByTestId("circle-sharing-draft-note")).toContainText("Stop sharing");
+  await expect(mine).toContainText("Libra · House 6");
+  expect(shares).toBe(0);
+  await page.getByTestId("circle-field-moonSign").check();
+  await page.getByTestId("circle-save-sharing").click();
+  await expect(page.getByTestId("circle-sharing-receipt")).toContainText("Sharing saved.");
+  await expect(mine).toContainText("Cancer");
+  await expect(mine).not.toContainText("Libra");
+  expect(shares).toBe(1);
+  await page.getByTestId("circle-stop-sharing").click();
+  await expect(page.getByRole("alert").filter({hasText:"Could not stop sharing"})).toBeVisible();
+  await expect(mine).toContainText("Cancer");
+  await expect(page.getByTestId("circle-sharing-receipt")).toHaveCount(0);
+  badDelete = false;
+  await page.getByTestId("circle-stop-sharing").click();
+  await expect(page.getByTestId("circle-sharing-receipt")).toContainText("Sharing stopped.");
+  await expect(mine).toHaveCount(0);
+});
+
+test("offline roster hides chart and stale names; a fresh roster, not an old notification, decides who remains visible", async ({page,context}) => {
+  await mockAccount(page);
+  const id = "wave46-private-fixture", name = "Consented old name";
+  let revoked = false;
+  const row = { id, displayName:name, since:"2026-01-01T00:00:00Z", iShare:null, theirChartStatus:"shared", theirChart:{displayName:name,sunSign:"Virgo"} };
+  await page.route("**/api/soul-circle/friends", route => route.fulfill({ json: revoked ? [] : [row] }));
+  await page.route("**/api/soul-circle/invites", route => route.fulfill({ json: [] }));
+  await page.route("**/api/soul-circle/notifications", route => route.fulfill({ json: { unread:1, items:[{id:"stale-notice",kind:"friend_joined",linkId:id,createdAt:row.since,read:false,friendName:name}] } }));
+  await page.goto("/circle", { waitUntil:"domcontentloaded" });
+  await expect(page.getByTestId(`circle-friend-${id}`)).toContainText("Virgo");
+  await expect(page.getByTestId("circle-update-stale-notice")).toContainText(name);
+  await context.setOffline(true);
+  await expect(page.getByTestId("circle-roster-expired")).toBeVisible();
+  await expect(page.getByTestId(`circle-friend-${id}`)).toHaveCount(0);
+  await expect(page.getByTestId("circle-updates")).toHaveCount(0);
+  await expect(page.getByText(name,{exact:true})).toHaveCount(0);
+  revoked = true;
+  await context.setOffline(false);
+  await expect(page.getByTestId("circle-empty")).toBeVisible();
+  await expect(page.getByTestId("circle-update-stale-notice")).toHaveCount(0);
+  await expect(page.getByText(name,{exact:true})).toHaveCount(0);
+});

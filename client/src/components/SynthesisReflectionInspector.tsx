@@ -1,21 +1,36 @@
-import {useState} from "react";
+import React, {useState} from "react";
+import { ATLAS_SIGNS, type AtlasSign } from "../lib/astrologyAtlas";
+import { isCanonicalHumanDesignAuthority } from "../lib/humanDesignTrust";
 import type {ClarityReadingModel,ClaritySignal} from "../lib/clarityReadingModel";
 
 type Reflection=NonNullable<ClarityReadingModel["diamondConnections"]>[number];
 type Filter="all"|Reflection["kind"];
 const FILTERS:readonly {key:Filter;label:string}[]=[{key:"all",label:"All reflections"},{key:"shared theme",label:"Shared themes"},{key:"competing priorities",label:"Contrasts"},{key:"decision reflection",label:"Decision practices"}];
-function admitted(signal:ClaritySignal){
- return signal.confidence==="verified"&&signal.calculationCertainty==="verified"&&signal.evidenceStatus==="verified-source"||
- signal.confidence==="stable"&&signal.calculationCertainty==="range-stable"&&signal.evidenceStatus==="stable-across-range"||
- signal.confidence==="deterministic"&&signal.calculationCertainty==="deterministic"&&signal.evidenceStatus==="calculated";
+type ReflectionSystem = "astrology" | "numerology" | "human-design";
+/** Only source kinds that the governed editorial bridge rules actually use.
+ * Distinguish the number set and celestial/HD vocabulary from status labels. */
+function admittedSystem(signal: ClaritySignal): ReflectionSystem | undefined {
+ const exact = signal.confidence === "verified" && signal.calculationCertainty === "verified" && signal.evidenceStatus === "verified-source";
+ const stable = signal.confidence === "stable" && signal.calculationCertainty === "range-stable" && signal.evidenceStatus === "stable-across-range";
+ const deterministic = signal.confidence === "deterministic" && signal.calculationCertainty === "deterministic" && signal.evidenceStatus === "calculated";
+ if (typeof signal.source !== "string" || !signal.source.trim()) return undefined;
+ if (["sun","moon","rising"].includes(signal.id) && (exact || stable) && ATLAS_SIGNS.includes(signal.value as AtlasSign)) return "astrology";
+ if (["life-path","expression","soul-urge"].includes(signal.id) && deterministic && typeof signal.value === "string" && /^(?:[1-9]|11|22|33)$/.test(signal.value)) return "numerology";
+ if (signal.id === "hd-authority" && (exact || stable) && isCanonicalHumanDesignAuthority(signal.value)) return "human-design";
+ return undefined;
 }
-/** Resolve only complete, distinct, currently admitted source rows. */
+/** Resolve complete, distinct, currently admitted rows from at least two
+ * different systems. Duplicate or unsupported rows never become evidence. */
 export function reflectionReceipts(connections:readonly Reflection[],signals:readonly ClaritySignal[]){
  return connections.flatMap((connection,index)=>{
-  if(connection.signalIds.length<2||new Set(connection.signalIds).size!==connection.signalIds.length)return [];
+  if(!Array.isArray(connection.signalIds)||connection.signalIds.length<2||new Set(connection.signalIds).size!==connection.signalIds.length)return [];
+  if (!FILTERS.slice(1).some(f=>f.key===connection.kind) || typeof connection.reflection!=="string" || !connection.reflection.trim()) return [];
   const rows=connection.signalIds.map(id=>signals.filter(s=>s.id===id));
-  if(rows.some(r=>r.length!==1||!admitted(r[0])))return [];
-  return [{connection,sources:rows.map(r=>r[0]),index}];
+  if(rows.some(r=>r.length!==1))return [];
+  const sources=rows.map(r=>r[0]);
+  const systems=sources.map(admittedSystem);
+  if(systems.includes(undefined)||new Set(systems).size<2)return [];
+  return [{connection,sources,index}];
  });
 }
 export default function SynthesisReflectionInspector({connections,signals}:{connections:readonly Reflection[];signals:readonly ClaritySignal[]}){

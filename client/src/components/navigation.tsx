@@ -7,6 +7,7 @@ import {
   Database,
   Eye,
   HeartHandshake,
+  House,
   Menu,
   Orbit,
   Settings,
@@ -45,7 +46,18 @@ export default function Navigation() {
     { href: "/tools", label: "Tools", icon: Compass },
   ];
 
+  // Profile has its own fixed reading launcher; don't stack two docks.
+  // Account/legal/creation routes deliberately retain the normal header only.
+  const showDock = Boolean(profile?.id) && ["home", "reading", "timeline", "connection", "systems", "tools"].includes(realmForPath(pathname)) && !menuOpen;
+  const dockLinks = [
+    { href: "/", label: "Home", icon: House, active: pathname === "/" },
+    { href: readingHref, label: "Reading", icon: BookOpen, active: isActive(pathname, readingHref) },
+    { href: "/timeline", label: "Today", icon: Orbit, active: realmForPath(pathname) === "timeline" },
+    { href: "/connections", label: "People", icon: UsersRound, active: realmForPath(pathname) === "connection" },
+  ];
+
   return (
+    <>
     <nav
       className="fixed inset-x-0 top-0 z-50 px-3 pt-[max(.65rem,env(safe-area-inset-top))] sm:px-5"
       aria-label="Primary navigation"
@@ -103,11 +115,9 @@ export default function Navigation() {
               <Settings className="h-4 w-4" strokeWidth={1.8} />
             </Link>
 
-            <Link href={profile ? readingHref : "/create"} className="ml-1 no-underline">
-              <Button className="h-11 rounded-lg border border-[rgba(239,208,141,.28)] bg-[linear-gradient(135deg,#efd08d,#cda458)] px-3.5 text-[12px] font-bold text-[#170f07] shadow-[0_9px_24px_rgba(217,182,111,.13)] hover:brightness-105" data-testid="button-create-profile-nav">
+            <Link href={profile ? readingHref : "/create"} className="ml-1 inline-flex items-center justify-center no-underline h-11 rounded-lg border border-[rgba(239,208,141,.28)] bg-[linear-gradient(135deg,#efd08d,#cda458)] px-3.5 text-[12px] font-bold text-[#170f07] shadow-[0_9px_24px_rgba(217,182,111,.13)] hover:brightness-105" data-testid="button-create-profile-nav">
                 {profile ? <BookOpen className="mr-1.5 h-3.5 w-3.5" /> : <Sparkles className="mr-1.5 h-3.5 w-3.5" />}
                 {profile ? "My Codex" : "Create profile"}
-              </Button>
             </Link>
           </div>
 
@@ -162,11 +172,9 @@ export default function Navigation() {
                   </Link>
                 </div>
 
-                <Link href={profile ? readingHref : "/create"} onClick={()=>setMenuOpen(false)} className="mt-5 block no-underline">
-                  <Button className="h-12 w-full rounded-xl border border-[rgba(239,208,141,.28)] bg-[linear-gradient(135deg,#efd08d,#cda458)] font-bold text-[#170f07]" data-testid="button-create-profile-mobile">
+                <Link href={profile ? readingHref : "/create"} onClick={()=>setMenuOpen(false)} className="mt-5 inline-flex items-center justify-center no-underline h-12 w-full rounded-xl border border-[rgba(239,208,141,.28)] bg-[linear-gradient(135deg,#efd08d,#cda458)] font-bold text-[#170f07]" data-testid="button-create-profile-mobile">
                     {profile ? <BookOpen className="mr-2 h-4 w-4" /> : <Sparkles className="mr-2 h-4 w-4" />}
                     {profile ? "Open My Codex" : "Create profile"}
-                  </Button>
                 </Link>
 
                 <p className="mt-7 text-center text-[10px] leading-relaxed text-[var(--sc-stone)]">
@@ -178,5 +186,17 @@ export default function Navigation() {
         </div>
       </div>
     </nav>
+    {showDock && (
+      <nav className="sc-mobile-dock" aria-label="Quick navigation" data-testid="mobile-quick-navigation">
+        {dockLinks.map(({ href, label, icon: Icon, active }) => (
+          <Link key={label} href={href} aria-current={active ? "page" : undefined}
+            data-testid={`dock-${label.toLowerCase()}`} className="sc-mobile-dock-link">
+            <span className="sc-mobile-dock-icon"><Icon size={21} aria-hidden="true" /></span>
+            <span>{label}</span>
+          </Link>
+        ))}
+      </nav>
+    )}
+    </>
   );
 }

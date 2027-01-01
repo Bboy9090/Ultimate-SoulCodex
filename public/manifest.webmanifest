@@ -1,6 +1,6 @@
 {
-  "name": "Ultimate SoulCodex",
-  "short_name": "SoulCodex",
+  "name": "Soul Codex",
+  "short_name": "Soul Codex",
   "description": "A local-first, evidence-linked Soul Codex reading experience.",
   "start_url": "./",
   "scope": "./",

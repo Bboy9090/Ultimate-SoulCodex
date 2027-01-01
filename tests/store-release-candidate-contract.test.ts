@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 async function text(path: string): Promise<string> {
@@ -76,9 +80,10 @@ test("store workflow qualifies exact candidate without auto-publishing productio
   assert.match(workflow, /workload_identity_federation/);
   assert.match(workflow, /steps\.play\.outputs\.available/);
   assert.match(workflow, /Require signed Android candidate on main/);
-  assert.match(workflow, /production_publish_attempted=false/);
-  assert.match(workflow, /production_publish_deferred=true/);
-  assert.match(workflow, /submission is deferred until the owner authorizes and completes a separate store-launch process/);
+  assert.match(workflow, /node scripts\/write-play-production-handoff\.mjs/);
+  assert.match(workflow, /PLAY_CREDENTIALS_AVAILABLE:\s*\$\{\{ steps\.play\.outputs\.available \}\}/);
+  assert.match(workflow, /PLAY_CREDENTIALS_MODE:\s*\$\{\{ steps\.play\.outputs\.mode \}\}/);
+  assert.doesNotMatch(workflow, /production_publish_ready=\$\{\{ steps\.play\.outputs\.available/);
   assert.doesNotMatch(workflow, /r0adkll\/upload-google-play/);
   assert.doesNotMatch(workflow, /track:\s*production/);
   assert.match(workflow, /VITE_RELEASE_VERSION:\s*4\.1\.3/);
@@ -191,4 +196,66 @@ test("store submission handoff distinguishes existing closed test from future pr
   assert.doesNotMatch(packet, /In Play Console, select\/create Soul Codex/);
   assert.doesNotMatch(packet, /the missing `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` blocks/);
   assert.doesNotMatch(packet, /Upload the exact-current signed `app-release\.aab` from the latest/);
+});
+
+const handoffScript = fileURLToPath(new URL("../scripts/write-play-production-handoff.mjs", import.meta.url));
+const handoffSha = "a".repeat(40); // isolated test fixture, not an actual candidate
+async function runHandoffFixture(available: string, mode: string, sha = handoffSha) {
+  const dir = await mkdtemp(join(tmpdir(), "soulcodex-play-handoff-"));
+  const path = join(dir, "receipt.txt");
+  const run = () => spawnSync(process.execPath, [handoffScript, path], {
+    cwd: dir,
+    encoding: "utf8",
+    env: { ...process.env, CANDIDATE_SHA: sha, PLAY_CREDENTIALS_AVAILABLE: available, PLAY_CREDENTIALS_MODE: mode },
+  });
+  return { dir, path, run };
+}
+
+test("actual Play handoff receipt never promotes credentials into production readiness", async () => {
+  for (const [available, mode] of [
+    ["true", "workload_identity_federation"],
+    ["true", "legacy_service_account_json"],
+    ["false", "none"],
+  ]) {
+    const fixture = await runHandoffFixture(available, mode);
+    try {
+      const result = fixture.run();
+      assert.equal(result.status, 0, result.stderr);
+      const receipt = await text(fixture.path);
+      assert.match(receipt, new RegExp("^source_sha=" + handoffSha + "$", "m"));
+      assert.match(receipt, new RegExp("^production_publish_credentials_available=" + available + "$", "m"));
+      assert.match(receipt, new RegExp("^production_publish_auth_mode=" + mode + "$", "m"));
+      for (const claim of [
+        "production_publish_attempted=false",
+        "production_publish_ready=false",
+        "production_publish_deferred=true",
+        "production_eligibility_status=NOT_ASSESSED",
+        "provider_lifecycle_status=NOT_ASSESSED",
+      ]) assert.ok(receipt.split("\n").includes(claim), claim);
+      assert.match(receipt, /submission is deferred until the owner authorizes and completes a separate store-launch process/);
+      assert.doesNotMatch(receipt, /production_publish_ready=true/);
+      const repeat = fixture.run();
+      assert.notEqual(repeat.status, 0, "must not overwrite prior evidence");
+      assert.match(repeat.stderr, /EEXIST/);
+      assert.equal(await text(fixture.path), receipt);
+    } finally { await rm(fixture.dir, { force: true, recursive: true }); }
+  }
+});
+
+test("actual Play handoff receipt rejects contradictory or invalid credential observations", async () => {
+  for (const [available, mode, sha] of [
+    ["true", "none", handoffSha],
+    ["false", "workload_identity_federation", handoffSha],
+    ["maybe", "none", handoffSha],
+    ["true", "unknown", handoffSha],
+    ["true", "workload_identity_federation", "not-a-source-sha"],
+  ]) {
+    const fixture = await runHandoffFixture(available, mode, sha);
+    try {
+      const result = fixture.run();
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /Invalid Play handoff input/);
+      await assert.rejects(text(fixture.path), { code: "ENOENT" });
+    } finally { await rm(fixture.dir, { force: true, recursive: true }); }
+  }
 });

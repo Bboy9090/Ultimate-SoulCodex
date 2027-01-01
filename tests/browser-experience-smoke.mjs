@@ -138,7 +138,7 @@ async function run() {
   report.interactions.push("People to Compare deep link completed");
 
   const mobile = await context.newPage();
-  await mobile.setViewport({ width: 390, height: 844 });
+  await mobile.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
   observeChunks(mobile, "mobile");
   await visiblePage(mobile, "/");
   await mobile.click('[data-testid="button-menu"]');
@@ -161,6 +161,63 @@ async function run() {
     { timeout: 18000 },
   );
   report.interactions.push("mobile People menu navigation completed");
+
+  // Create a fresh date-only profile using the real UI and existing local
+  // persistence. Do not request online verification or use a real person's data.
+  await visiblePage(mobile, "/create");
+  await mobile.click('[data-testid="button-onboarding-next"]');
+  await mobile.waitForFunction(() => document.querySelector('[data-testid="input-name"]')?.getAttribute("aria-invalid") === "true");
+  await mobile.type('[data-testid="input-name"]', "QA Mobile Fixture");
+  await mobile.$eval('[data-testid="input-birth-date"]', input => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    setter.call(input, "1990-09-17");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await mobile.click('[data-testid="button-onboarding-next"]');
+  await mobile.waitForFunction(() => {
+    const heading = document.querySelector(".sc-onboarding-step-title");
+    return heading?.textContent?.includes("Step 2 of 3") && document.activeElement === heading &&
+      heading.getBoundingClientRect().top >= 74;
+  });
+  await mobile.click('[data-testid="button-onboarding-next"]');
+  await mobile.waitForFunction(() => {
+    const heading = document.querySelector(".sc-onboarding-step-title");
+    return heading?.textContent?.includes("Step 3 of 3") && document.activeElement === heading;
+  });
+  assert.equal(await mobile.$eval('[data-testid="checkbox-online-verification"]', e => e.checked), false);
+  await mobile.click('[data-testid="button-create-profile"]');
+  await mobile.waitForFunction(() => location.pathname.startsWith("/profile/local-") && document.querySelector("h1")?.textContent?.includes("QA Mobile Fixture"), { timeout: 18000 });
+  assert.equal(await mobile.$('[data-testid="mobile-quick-navigation"]'), null, "Profile has a separate fixed reading launcher");
+  report.interactions.push("onboarding focuses each new step; date-only profile created without online verification");
+
+  await visiblePage(mobile, "/");
+  await mobile.waitForSelector('[data-testid="mobile-quick-navigation"]', { visible: true });
+  for (const [label, path] of [["today", "/timeline"], ["people", "/connections"], ["reading", "/reading/local-"], ["home", "/"]]) {
+    const selector = `[data-testid="dock-${label}"]`;
+    const target = await mobile.$eval(selector, e => {
+      const r = e.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+      return { width:r.width, height:r.height, hittable:Boolean(hit && e.contains(hit)) };
+    });
+    assert.ok(target.width >= 44 && target.height >= 44 && target.hittable, label + " dock target unavailable");
+    await mobile.tap(selector);
+    await mobile.waitForFunction((path, label) => (path === "/" ? location.pathname === "/" : location.pathname.startsWith(path)) &&
+      document.querySelector(`[data-testid="dock-${label}"]`)?.getAttribute("aria-current") === "page", {}, path,label);
+  }
+  await mobile.tap('[data-testid="dock-reading"]');
+  await mobile.waitForSelector('[role="progressbar"][aria-label="Chapter position"]');
+  const progress = '[role="progressbar"][aria-label="Chapter position"]';
+  assert.equal(await mobile.$eval(progress, e=>e.getAttribute("aria-valuenow")), "1");
+  const next = await mobile.waitForSelector('.scj-step-controls button:last-child');
+  await next.click();
+  await mobile.waitForFunction(selector=>document.querySelector(selector)?.getAttribute("aria-valuenow")==="2",{},progress);
+  const locked = await mobile.$eval('button[disabled][aria-describedby]', e=>Boolean(document.getElementById(e.getAttribute("aria-describedby"))?.textContent?.includes("Plus")));
+  assert.equal(locked,true,"locked depth control has no accessible explanation");
+  await mobile.setViewport({width:320,height:740,isMobile:true,hasTouch:true});
+  assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true,"320px reading overflows");
+  report.interactions.push("touch dock navigates four real destinations; chapter position updates; locked Plus explains why; 320px has no overflow");
+
 
   assert.deepEqual(report.pageErrors, [], "Browser JavaScript exception(s) occurred");
   assert.deepEqual(report.failedChunks, [], "Same-origin JavaScript/CSS chunk(s) failed");
