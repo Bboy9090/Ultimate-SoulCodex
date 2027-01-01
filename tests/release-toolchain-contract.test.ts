@@ -95,7 +95,8 @@ test("Google Play qualification requires signed main candidates and records a de
   assert.match(workflow, /access_token_scopes:\s*https:\/\/www\.googleapis\.com\/auth\/androidpublisher/);
   assert.match(workflow, /id:\s*play/);
   assert.match(workflow, /steps\.play\.outputs\.available/);
-  assert.match(workflow, /Google Play production handoff blocked/);
+  assert.match(workflow, /Google Play credentials unavailable/);
+  assert.match(workflow, /Google Play credentials observed/);
   assert.match(workflow, /play_credentials_mode=/);
   assert.match(workflow, /\.\/gradlew --no-daemon bundleRelease/);
   assert.match(workflow, /test -s "\$AAB"/);
@@ -103,8 +104,12 @@ test("Google Play qualification requires signed main candidates and records a de
   assert.match(workflow, /AAB-SHA256\.txt/);
   assert.match(workflow, /RELEASE-CANDIDATE-SHA\.txt/);
   assert.match(workflow, /Require signed Android candidate on main\n\s+if: github\.ref == 'refs\/heads\/main'/);
-  assert.match(workflow, /production_publish_attempted=false/);
-  assert.match(workflow, /production_publish_deferred=true/);
+  assert.match(workflow, /node scripts\/write-play-production-handoff\.mjs google-play-production-handoff\.txt/);
+  const handoff = await text("scripts/write-play-production-handoff.mjs");
+  assert.match(handoff, /production_publish_attempted=false/);
+  assert.match(handoff, /production_publish_deferred=true/);
+  assert.match(handoff, /production_publish_ready=false/);
+  assert.match(handoff, /production_eligibility_status=NOT_ASSESSED/);
   assert.doesNotMatch(workflow, /Publish signed AAB to Google Play production/);
 });
 
