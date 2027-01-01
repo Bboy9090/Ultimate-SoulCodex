@@ -350,9 +350,12 @@ function CompatibilityPersonView({ active, search, savedPeople }: { active: Retu
             {initialConnection ? `You & ${initialConnection.name}` : "One person. Four signals. No universal verdict."}
           </h1>
           <p className="sc-lede mt-3">Explore the shared chart details you actually have. A friend's manually entered placements are not independently verified.</p>
+          <p className="mt-2 flex items-center gap-2 break-words text-sm font-semibold text-[var(--sc-gold-bright)]" data-testid="comparison-active-identity">
+            <HeartHandshake aria-hidden="true" className="h-4 w-4 shrink-0" />{profileName(profile)} stays loaded.
+          </p>
           <details className="mt-2 text-sm leading-6 text-[var(--sc-stone)]">
             <summary className="min-h-11 cursor-pointer py-2 font-semibold">What this comparison uses</summary>
-            <p>{profileName(profile)} stays loaded. The four-dimension model uses a privacy-minimized Sun comparison. Matching saved planetary signs are explored locally; houses are compared only when both are known.</p>
+            <p>The four-dimension model uses a privacy-minimized Sun comparison. Matching saved planetary signs are explored locally; houses are compared only when both are known.</p>
             <p className="mt-2">Your name, birth date, birth location, biography, Moon, Rising, and Human Design are not included in this Compatibility request.</p>
           </details>
         </header>

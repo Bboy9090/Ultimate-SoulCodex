@@ -70,12 +70,21 @@ export default function ConnectionsPage() {
   }, [selected?.id, visibleConnections.length]);
   const editorRef = useRef<HTMLFormElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
+  const focusOnEditorOpen = useRef(false);
   function focusEditor() {
     requestAnimationFrame(() => {
       editorRef.current?.scrollIntoView({ block: "center", behavior: "instant" });
       nameInput.current?.focus({ preventScroll: true });
     });
   }
+  useEffect(() => {
+    // The editor may not exist yet when its opener is activated. Focus only
+    // after the render that creates it, never a stale or absent input.
+    if (showEditor && focusOnEditorOpen.current) {
+      focusOnEditorOpen.current = false;
+      focusEditor();
+    }
+  }, [showEditor]);
   function selectPerson(id: string) {
     setSelectedId(id); setInviteStatus(null);
   }
@@ -114,7 +123,7 @@ export default function ConnectionsPage() {
     setPlacements([]); setPlacementSign(""); setPlacementHouse(""); setPlacementKey("moon"); setContactStatus(""); setError("");
   }
   function openEditor() {
-    resetEditor(); setEditorOpen(true); focusEditor();
+    resetEditor(); focusOnEditorOpen.current = true; setEditorOpen(true);
   }
   function closeEditor() {
     resetEditor(); setEditorOpen(false);
@@ -128,7 +137,7 @@ export default function ConnectionsPage() {
     // An old date-derived value is not a manually confirmed fallback for a new birthday.
     setSunSign(connection.sunSign === oldDerived ? "" : connection.sunSign ?? "");
     setPlacements(connection.placements ?? []); setPlacementKey("moon"); setPlacementSign(""); setPlacementHouse(""); setError("");
-    focusEditor();
+    if (showEditor) focusEditor(); else focusOnEditorOpen.current = true;
   }
   function submit(event: FormEvent) {
     event.preventDefault(); setError("");
@@ -197,10 +206,10 @@ export default function ConnectionsPage() {
     <SoulReveal>
       <header className="sca-stage sc-people-hero mb-3 border border-[var(--sc-line-gold)] p-3 sm:p-5"><AstralSeal kind="connection"/><p className="sc-eyebrow">Connections</p><h1 className="sc-display mt-2 text-3xl sm:text-5xl">Your people. Their consent.</h1><p className="sc-lede mt-2">Explore a connection using only saved or deliberately shared chart details.</p></header>
     </SoulReveal>
-    <section aria-labelledby="saved-connections" data-testid="people-roster">
+    <section aria-labelledby="saved-connections" aria-busy={!loaded} data-testid="people-roster">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div><h2 id="saved-connections" className="font-serif text-2xl">Saved people</h2><p className="text-xs text-[var(--sc-stone)]">{connections.length}/100 · on this device</p></div>
-        <button ref={addButton} type="button" className="sc-button-primary min-h-11" onClick={showEditor ? focusEditor : openEditor}><UserRoundPlus className="mr-2 h-4 w-4"/>{showEditor ? "Go to editor" : "Add person"}</button>
+        <button ref={addButton} type="button" className="sc-button-primary min-h-11" disabled={!loaded} aria-expanded={showEditor} aria-controls={showEditor ? "people-editor" : undefined} onClick={showEditor ? focusEditor : openEditor}><UserRoundPlus className="mr-2 h-4 w-4"/>{editingId ? "Go to editor" : "Add person"}</button>
       </div>
       {error && !showEditor && <p role="alert" className="mb-3 text-sm">{error}</p>}
       {contactStatus && !showEditor && <p role="status" className="mb-3 text-sm text-[var(--sc-stone)]">{contactStatus}</p>}
@@ -236,7 +245,7 @@ export default function ConnectionsPage() {
       </>}
     </section>
     {showEditor && <SoulReveal>
-    <form ref={editorRef} onSubmit={submit} className="sc-panel mt-5 p-5" data-testid="people-editor"><p id="people-edit-open-note" className="sr-only">Save or cancel the open editor before editing another person.</p><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-serif text-2xl">{editingId ? "Edit saved person" : "Add a person"}</h2>{editorOpen && connections.length > 0 && <button type="button" className="sc-button-secondary" onClick={closeEditor}>{editingId ? "Cancel edit" : "Cancel"}</button>}{!editingId && <button type="button" className="sc-button-ghost min-h-11" onClick={()=>void importContact()}><UserRoundPlus className="mr-2 h-4 w-4"/>Choose contacts</button>}</div><div className="mt-4 grid gap-4 sm:grid-cols-2"><label><span className="block text-sm font-semibold">Name or nickname</span><input ref={nameInput} value={name} maxLength={80} onChange={event=>setName(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--sc-line)] bg-white/[0.025] px-3" required /></label><label><span className="block text-sm font-semibold">Relationship</span><select value={relationship} onChange={event=>setRelationship(event.target.value as ConnectionRelationship)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--sc-line)] bg-[var(--sc-bg,#100b19)] px-3">{CONNECTION_RELATIONSHIPS.map(value=><option key={value} value={value}>{relationshipLabel(value)}</option>)}</select></label><details open={Boolean(phone || email) || undefined} className="sm:col-span-2 rounded-xl border border-[var(--sc-line)] p-3"><summary className="min-h-11 cursor-pointer font-semibold">Contact details (optional)</summary><div className="grid gap-3 sm:grid-cols-2"><label><span className="block text-sm font-semibold">Phone number</span><input value={phone} inputMode="tel" maxLength={32} onChange={event=>setPhone(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--sc-line)] bg-white/[0.025] px-3" placeholder="Optional, local only" /></label><label><span className="block text-sm font-semibold">Email</span><input value={email} type="email" maxLength={254} onChange={event=>setEmail(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--sc-line)] bg-white/[0.025] px-3" placeholder="Optional, local only" /></label></div></details><label><span className="block text-sm font-semibold">Birthday</span><input value={birthDate} type="date" onChange={event=>{setBirthDate(event.target.value); setSunSign("");}} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--sc-line)] bg-white/[0.025] px-3" /></label><label><span className="block text-sm font-semibold">Sun fallback</span><select value={sunSign} onChange={event=>setSunSign(event.target.value as AtlasSign | "")} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--sc-line)] bg-[var(--sc-bg,#100b19)] px-3" disabled={Boolean(derivedSunSign)}><option value="">{derivedSunSign ? `Derived: ${derivedSunSign}` : "Unknown / not entered"}</option>{ATLAS_SIGNS.map(sign=><option key={sign}>{sign}</option>)}</select></label><button className="sc-button-primary self-end" type="submit"><UserRoundPlus className="mr-2 h-4 w-4"/>{editingId ? "Save changes" : "Save"}</button></div>
+    <form ref={editorRef} onSubmit={submit} className="sc-panel mt-5 p-5" id="people-editor" data-testid="people-editor"><p id="people-edit-open-note" className="sr-only">Save or cancel the open editor before editing another person.</p><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-serif text-2xl">{editingId ? "Edit saved person" : "Add a person"}</h2>{editorOpen && connections.length > 0 && <button type="button" className="sc-button-secondary" onClick={closeEditor}>{editingId ? "Cancel edit" : "Cancel"}</button>}{!editingId && <button type="button" className="sc-button-ghost min-h-11" onClick={()=>void importContact()}><UserRoundPlus className="mr-2 h-4 w-4"/>Choose contacts</button>}</div><div className="mt-4 grid gap-4 sm:grid-cols-2"><label><span className="block text-sm font-semibold">Name or nickname</span><input ref={nameInput} value={name} maxLength={80} onChange={event=>setName(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--sc-line)] bg-white/[0.025] px-3" required /></label><label><span className="block text-sm font-semibold">Relationship</span><select value={relationship} onChange={event=>setRelationship(event.target.value as ConnectionRelationship)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--sc-line)] bg-[var(--sc-bg,#100b19)] px-3">{CONNECTION_RELATIONSHIPS.map(value=><option key={value} value={value}>{relationshipLabel(value)}</option>)}</select></label><details open={Boolean(phone || email) || undefined} className="sm:col-span-2 rounded-xl border border-[var(--sc-line)] p-3"><summary className="min-h-11 cursor-pointer font-semibold">Contact details (optional)</summary><div className="grid gap-3 sm:grid-cols-2"><label><span className="block text-sm font-semibold">Phone number</span><input value={phone} inputMode="tel" maxLength={32} onChange={event=>setPhone(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--sc-line)] bg-white/[0.025] px-3" placeholder="Optional, local only" /></label><label><span className="block text-sm font-semibold">Email</span><input value={email} type="email" maxLength={254} onChange={event=>setEmail(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--sc-line)] bg-white/[0.025] px-3" placeholder="Optional, local only" /></label></div></details><label><span className="block text-sm font-semibold">Birthday</span><input value={birthDate} type="date" onChange={event=>{setBirthDate(event.target.value); setSunSign("");}} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--sc-line)] bg-white/[0.025] px-3" /></label><label><span className="block text-sm font-semibold">Sun fallback</span><select value={sunSign} onChange={event=>setSunSign(event.target.value as AtlasSign | "")} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--sc-line)] bg-[var(--sc-bg,#100b19)] px-3" disabled={Boolean(derivedSunSign)}><option value="">{derivedSunSign ? `Derived: ${derivedSunSign}` : "Unknown / not entered"}</option>{ATLAS_SIGNS.map(sign=><option key={sign}>{sign}</option>)}</select></label><button className="sc-button-primary self-end" type="submit"><UserRoundPlus className="mr-2 h-4 w-4"/>{editingId ? "Save changes" : "Save"}</button></div>
       <details className="mt-6 rounded-xl border border-[var(--sc-line)] p-4"><summary className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold"><BookOpen className="h-5 w-5 shrink-0 text-[var(--sc-gold)]"/>Optional friend chart placements</summary><div><p className="mt-1 text-sm leading-6 text-[var(--sc-stone)]">Add a known sign, such as Moon in Virgo. Include the house only if you know it. These are manually saved chart details, not independently verified results.</p></div>
         <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_120px_auto]">
           <label><span className="block text-sm font-semibold">Planet or point</span><select value={placementKey} onChange={event=>setPlacementKey(event.target.value as ConnectionPlacementKey)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--sc-line)] bg-[var(--sc-bg,#100b19)] px-3">{CONNECTION_PLACEMENT_KEYS.map(key=><option key={key} value={key}>{placementLabel(key)}</option>)}</select></label>

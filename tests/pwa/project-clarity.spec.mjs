@@ -60,7 +60,13 @@ test("Project Clarity reuses one saved profile across home, identity, timeline, 
   await expect(comparePerson).toHaveAttribute("href", "/compatibility/compare");
   await comparePerson.click();
   await expect(page).toHaveURL(/\/compatibility\/compare$/);
+  await expect(page.getByTestId("comparison-active-identity")).toHaveText("Clarity Browser Test stays loaded.");
   await expect(page.getByText(/Clarity Browser Test stays loaded/i)).toBeVisible();
+  const comparisonDisclosure = page.getByText("What this comparison uses", { exact: true });
+  await comparisonDisclosure.click();
+  await expect(page.getByText(/Your name, birth date, birth location, biography, Moon, Rising, and Human Design are not included/)).toBeVisible();
+  await comparisonDisclosure.click();
+  await expect(page.getByTestId("comparison-active-identity")).toBeVisible();
 
   await page.getByTestId("compatibility-person-name").fill("Comparison Person");
   await page.getByTestId("compatibility-person-sun").selectOption("Pisces");
@@ -264,13 +270,23 @@ test("saved-person deck switches actual comparison IDs, hides unknowns and rejec
   await createProfile(page);
   await page.goto("/connections");
   const editor = page.getByTestId("people-editor");
+  const opener = page.getByRole("button", { name: "Add person", exact: true });
+  await expect(page.getByTestId("people-roster")).toHaveAttribute("aria-busy", "false");
+  await expect(editor).toBeVisible();
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
   async function addPerson(name, sign) {
-    if (!(await editor.isVisible())) await page.getByRole("button", { name: "Add person", exact: true }).click();
+    // The same action must work with the automatic empty-state editor and
+    // with a populated roster. Never sample an intermediate render.
+    await expect(opener).toBeEnabled();
+    await opener.click();
+    await expect(opener).toHaveAttribute("aria-expanded", "true");
+    await expect(editor.getByLabel("Name or nickname")).toBeFocused();
     await editor.getByLabel("Name or nickname").fill(name);
     if (sign) await editor.getByLabel("Sun fallback").selectOption(sign);
     await editor.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByTestId("people-selected-name")).toHaveText(name);
     await expect(editor).toHaveCount(0);
+    await expect(opener).toHaveAttribute("aria-expanded", "false");
   }
   await addPerson("Deck Cedar QA", "Virgo");
   await addPerson("Deck Maple QA", "Libra");
