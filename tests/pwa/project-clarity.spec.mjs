@@ -60,7 +60,13 @@ test("Project Clarity reuses one saved profile across home, identity, timeline, 
   await expect(comparePerson).toHaveAttribute("href", "/compatibility/compare");
   await comparePerson.click();
   await expect(page).toHaveURL(/\/compatibility\/compare$/);
+  await expect(page.getByTestId("comparison-active-identity")).toHaveText("Clarity Browser Test stays loaded.");
   await expect(page.getByText(/Clarity Browser Test stays loaded/i)).toBeVisible();
+  const comparisonDisclosure = page.getByText("What this comparison uses", { exact: true });
+  await comparisonDisclosure.click();
+  await expect(page.getByText(/Your name, birth date, birth location, biography, Moon, Rising, and Human Design are not included/)).toBeVisible();
+  await comparisonDisclosure.click();
+  await expect(page.getByTestId("comparison-active-identity")).toBeVisible();
 
   await page.getByTestId("compatibility-person-name").fill("Comparison Person");
   await page.getByTestId("compatibility-person-sun").selectOption("Pisces");
@@ -248,12 +254,69 @@ test("People birthday edits preserve the form and saved contact across reload", 
     await expect(page.getByText("This section did not open cleanly.", { exact: true })).toHaveCount(0);
     await expect(page.getByLabel("Name or nickname", { exact: true })).toHaveValue("Disposable Birthday QA");
   }
+  await page.getByText("Optional friend chart placements", { exact: true }).click();
   await expect(page.getByLabel("Friend chart sign", { exact: true })).toHaveValue("");
   await expect(page.getByLabel("Friend chart house", { exact: true })).toHaveValue("");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Disposable Birthday QA", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("people-selected-name")).toHaveText("Disposable Birthday QA");
   await page.reload({ waitUntil: "domcontentloaded" });
-  await expect(page.getByText("Disposable Birthday QA", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("people-selected-name")).toHaveText("Disposable Birthday QA");
+  expect(errors).toEqual([]);
+});
+
+test("saved-person deck switches actual comparison IDs, hides unknowns and rejects removed people", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await createProfile(page);
+  await page.goto("/connections");
+  const editor = page.getByTestId("people-editor");
+  const opener = page.getByRole("button", { name: "Add person", exact: true });
+  await expect(page.getByTestId("people-roster")).toHaveAttribute("aria-busy", "false");
+  await expect(editor).toBeVisible();
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
+  async function addPerson(name, sign) {
+    // The same action must work with the automatic empty-state editor and
+    // with a populated roster. Never sample an intermediate render.
+    await expect(opener).toBeEnabled();
+    await opener.click();
+    await expect(opener).toHaveAttribute("aria-expanded", "true");
+    await expect(editor.getByLabel("Name or nickname")).toBeFocused();
+    await editor.getByLabel("Name or nickname").fill(name);
+    if (sign) await editor.getByLabel("Sun fallback").selectOption(sign);
+    await editor.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByTestId("people-selected-name")).toHaveText(name);
+    await expect(editor).toHaveCount(0);
+    await expect(opener).toHaveAttribute("aria-expanded", "false");
+  }
+  await addPerson("Deck Cedar QA", "Virgo");
+  await addPerson("Deck Maple QA", "Libra");
+  await addPerson("Deck Unknown QA");
+  const detail = page.getByTestId("people-selected-detail");
+  await expect(detail.getByRole("link", { name: "Compare", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Next saved person" }).click();
+  await expect(page.getByTestId("people-selected-name")).toHaveText("Deck Maple QA");
+  await expect(detail).not.toContainText("Deck Unknown QA");
+  await page.getByRole("button", { name: "Next saved person" }).click();
+  await expect(page.getByTestId("people-selected-name")).toHaveText("Deck Cedar QA");
+  await expect(page.getByRole("button", { name: "Next saved person" })).toBeDisabled();
+  const cedarHref = await detail.getByRole("link", { name: "Compare", exact: true }).getAttribute("href");
+  await detail.getByRole("link", { name: "Compare", exact: true }).click();
+  const switcher = page.getByTestId("saved-comparison-switcher");
+  await expect(switcher.getByTestId("saved-comparison-person")).toHaveText("Deck Cedar QA");
+  const mapleLink = switcher.getByRole("link", { name: "Previous comparison: Deck Maple QA" });
+  const mapleHref = await mapleLink.getAttribute("href");
+  expect(mapleHref).not.toBe(cedarHref);
+  await mapleLink.click();
+  await expect(switcher.getByTestId("saved-comparison-person")).toHaveText("Deck Maple QA");
+  await expect(switcher.getByText("Deck Cedar QA", { exact: true })).not.toBeVisible();
+  await expect(switcher.getByRole("button", { name: "Previous comparison unavailable" })).toBeDisabled();
+  await page.goto("/connections");
+  await page.getByTestId("people-select-"+new URLSearchParams(mapleHref.split("?")[1]).get("connection")).click();
+  await expect(page.getByTestId("people-selected-name")).toHaveText("Deck Maple QA");
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Remove Deck Maple QA" }).click();
+  await page.goto(mapleHref);
+  await expect(page.getByRole("heading", { name: "Saved person unavailable" })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -804,7 +867,16 @@ test("Diamond overview reflects admitted inputs and opens real reading destinati
   await expect(planets.getByTestId("diamond-planet-sun")).toContainText("Sun · Virgo");
   await expect(planets.getByTestId("diamond-planet-sun")).toContainText("House ");
   await planets.locator("summary").click();
-  await expect(overview.getByTestId("diamond-theme-support")).toContainText("Life Path: 9");
+  const themes = overview.getByTestId("diamond-theme-highlights");
+  const supportingTheme = themes.getByTestId("diamond-theme-support");
+  await expect(supportingTheme).toBeHidden();
+  await themes.locator(":scope > summary").click();
+  await expect(supportingTheme).toBeVisible();
+  await supportingTheme.locator("summary").click();
+  await expect(supportingTheme).toContainText("Life Path: 9");
+  await expect(supportingTheme.getByText(/Life Path: 9/)).toBeVisible();
+  await themes.locator(":scope > summary").click();
+  await expect(supportingTheme).toBeHidden();
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const width of [320, 390, 768, 1365]) {
     await page.setViewportSize({ width, height: 844 });

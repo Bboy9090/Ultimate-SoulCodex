@@ -45,7 +45,7 @@ export default function ProfileClarityLauncher({
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-white">
-                    Ready for the clarity-first version?
+                    <span className="sm:hidden">Your reading</span><span className="hidden sm:inline">Ready for the clarity-first version?</span>
                   </p>
                   <p className="hidden text-xs leading-5 text-white/55 sm:block">
                     See the pattern, protection, gift, cost, evidence, and one grounded action.

@@ -1,0 +1,32 @@
+name: Product identity source contract
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  identity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Verify exact candidate
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+        run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/verify_product_identity.py
+      - run: python tests/test_product_identity.py -v
+      - run: python -m pip install Flask==3.1.2
+      - run: python tests/test_desktop_recovery.py -v
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build:workspaces
+      - run: npm run build
+      - run: node --test tests/pwa-product-identity-negative.test.mjs
