@@ -291,19 +291,15 @@ jobs:
 
       - name: Record Google Play production handoff state
         shell: bash
+        env:
+          PLAY_CREDENTIALS_AVAILABLE: ${{ steps.play.outputs.available }}
+          PLAY_CREDENTIALS_MODE: ${{ steps.play.outputs.mode }}
         run: |
-          {
-            echo "production_publish_attempted=false"
-            echo "production_publish_ready=${{ steps.play.outputs.available }}"
-            echo "production_publish_auth_mode=${{ steps.play.outputs.mode }}"
-            echo "production_publish_deferred=true"
-            echo "reason=Store Candidate qualification never publishes production; submission is deferred until the owner authorizes and completes a separate store-launch process."
-          } > google-play-production-handoff.txt
-
-          if [[ "${{ steps.play.outputs.available }}" == "true" ]]; then
-            echo "::notice title=Google Play production handoff ready::Publishing credentials are available, but production upload is intentionally deferred to the final store-launch pass."
+          node scripts/write-play-production-handoff.mjs google-play-production-handoff.txt
+          if [[ "$PLAY_CREDENTIALS_AVAILABLE" == "true" ]]; then
+            echo "::notice title=Google Play credentials observed::Publishing credentials are available. Production eligibility, actual provider lifecycle and launch readiness were not assessed; publication remains deferred."
           else
-            echo "::warning title=Google Play production handoff blocked::Signed AAB qualification passed. Production upload remains blocked until either keyless Workload Identity Federation or the legacy GOOGLE_PLAY_SERVICE_ACCOUNT_JSON path is available."
+            echo "::warning title=Google Play credentials unavailable::Production upload remains blocked until a supported publishing credential path is available. Production eligibility and provider lifecycle were not assessed."
           fi
 
       - name: Upload Google Play production handoff receipt
