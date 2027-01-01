@@ -3,13 +3,13 @@ import CosmicComparisonOrbit from "@/components/CosmicComparisonOrbit";
 import { SoulInteractive, SoulReveal, SoulStagger, SoulStaggerItem } from "@/components/SoulMotion";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearch } from "wouter";
-import { ArrowLeft, HeartHandshake, Sparkles } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, HeartHandshake, Sparkles } from "lucide-react";
 import Navigation from "../components/navigation";
 import EvidenceLimitations from "../components/EvidenceLimitations";
 import FeatureState from "../components/FeatureState";
 import { useActiveProfile } from "../hooks/useActiveProfile";
 import { buildCompatibilityProfilePayload } from "../lib/compatibilityProfilePayload";
-import { connectionComparableSunSign, connectionPlacementReflection, findConnectionById, loadConnections, placementLabel } from "../lib/connectionRepository";
+import { compatibilityLink, connectionComparableSunSign, connectionPlacementReflection, findConnectionById, hasComparableConnectionData, loadConnections, placementLabel, type SavedConnection } from "../lib/connectionRepository";
 import { circleViewerPlacements } from "../lib/soulCircleClient";
 import type { AtlasSign } from "../lib/astrologyAtlas";
 import { compareFriendCharts, circleRelationshipStory } from "../lib/friendChartCompatibility";
@@ -150,13 +150,24 @@ export default function CompatibilityPersonPage() {
   const active = useActiveProfile();
   const search = useSearch();
   const p = active.profile;
+  const [savedPeople, setSavedPeople] = useState(loadConnections);
+  useEffect(() => {
+    const refresh = () => setSavedPeople(loadConnections());
+    window.addEventListener("storage", refresh);
+    window.addEventListener("soulcodex:connections-updated", refresh);
+    return () => {
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener("soulcodex:connections-updated", refresh);
+    };
+  }, []);
+  const selected = findConnectionById(savedPeople, new URLSearchParams(search).get("connection"));
   // Private React state boundary only: never sent or persisted. A correction
   // under the same profile id must replace the old result and request scope.
-  const scope = JSON.stringify([active.status, p?.id, p?.updatedAt, p?.birthEvidenceInput, buildCompatibilityProfilePayload(p), search]);
-  return <CompatibilityPersonView key={scope} active={active} search={search} />;
+  const scope = JSON.stringify([active.status, p?.id, p?.updatedAt, p?.birthEvidenceInput, buildCompatibilityProfilePayload(p), search, selected]);
+  return <CompatibilityPersonView key={scope} active={active} search={search} savedPeople={savedPeople} />;
 }
 
-function CompatibilityPersonView({ active, search }: { active: ReturnType<typeof useActiveProfile>; search: string }) {
+function CompatibilityPersonView({ active, search, savedPeople }: { active: ReturnType<typeof useActiveProfile>; search: string; savedPeople: SavedConnection[] }) {
   const { profile, isLoading: profileLoading, isCorrupted, reason: profileError } = active;
   const pendingRequest = useRef<AbortController | null>(null);
   useEffect(() => () => pendingRequest.current?.abort(), []);
@@ -164,7 +175,11 @@ function CompatibilityPersonView({ active, search }: { active: ReturnType<typeof
   const deeperInterpretationUnlocked = tierAllowsCapability(tier, "interpretation_depth");
   const compatibilityProfile = useMemo(() => buildCompatibilityProfilePayload(profile), [profile]);
   const initial = new URLSearchParams(search);
-  const initialConnection = findConnectionById(loadConnections(), initial.get("connection"));
+  const initialConnection = findConnectionById(savedPeople, initial.get("connection"));
+  const comparablePeople = savedPeople.filter(hasComparableConnectionData);
+  const currentIndex = comparablePeople.findIndex(row => row.id === initialConnection?.id);
+  const previousPerson = currentIndex > 0 ? comparablePeople[currentIndex - 1] : undefined;
+  const nextPerson = currentIndex >= 0 ? comparablePeople[currentIndex + 1] : undefined;
   const [name, setName] = useState(() => initialConnection?.name ?? "");
   const [sunSign, setSunSign] = useState(() => initialConnection ? connectionComparableSunSign(initialConnection) ?? "" : "");
   const [result, setResult] = useState<PersonComparisonResult | null>(null);
@@ -288,6 +303,9 @@ function CompatibilityPersonView({ active, search }: { active: ReturnType<typeof
     );
   }
 
+  if (initial.has("connection") && !initialConnection) {
+    return <div className="sc-app-shell"><Navigation/><main className="sc-page max-w-3xl"><section className="sc-panel p-6"><h1 className="font-serif text-3xl">Saved person unavailable</h1><p className="mt-3">This person is no longer available on this device. Choose a saved person to continue; no previous comparison is retained.</p><Link href="/connections" className="sc-button-primary mt-4">Back to People</Link></section></main></div>;
+  }
   if (!profile) {
     return (
       <div className="sc-app-shell">
@@ -314,18 +332,29 @@ function CompatibilityPersonView({ active, search }: { active: ReturnType<typeof
           <ArrowLeft size={16} /> Back to Compatibility
         </Link>
 
+        {currentIndex >= 0 && initialConnection && <SoulReveal>
+          <nav className="sc-people-deck sc-panel mt-4 p-3" aria-label="Switch saved comparison" data-testid="saved-comparison-switcher">
+            <div className="flex items-center justify-between gap-2">
+              {previousPerson ? <Link href={compatibilityLink(previousPerson)} className="sc-button-secondary sc-people-step" aria-label={`Previous comparison: ${previousPerson.name}`}><ChevronLeft aria-hidden="true" className="h-5 w-5"/></Link> : <button type="button" className="sc-button-secondary sc-people-step" disabled aria-label="Previous comparison unavailable"><ChevronLeft aria-hidden="true" className="h-5 w-5"/></button>}
+              <div className="min-w-0 text-center"><strong className="block break-words text-lg" data-testid="saved-comparison-person">{initialConnection.name}</strong><p className="text-xs text-[var(--sc-stone)]">{currentIndex+1} of {comparablePeople.length} comparable saved people</p></div>
+              {nextPerson ? <Link href={compatibilityLink(nextPerson)} className="sc-button-secondary sc-people-step" aria-label={`Next comparison: ${nextPerson.name}`}><ChevronRight aria-hidden="true" className="h-5 w-5"/></Link> : <button type="button" className="sc-button-secondary sc-people-step" disabled aria-label="Next comparison unavailable"><ChevronRight aria-hidden="true" className="h-5 w-5"/></button>}
+            </div>
+            <details className="mt-2"><summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">Choose another saved person</summary><ul className="sc-people-roster space-y-1">{comparablePeople.map(row=><li key={row.id}><Link className="sc-people-choice no-underline" href={compatibilityLink(row)} aria-current={row.id===initialConnection.id ? "page" : undefined}>{row.name}</Link></li>)}</ul></details>
+            <Link href="/connections" className="sc-button-ghost min-h-11">Manage saved people</Link>
+          </nav>
+        </SoulReveal>}
         <SoulReveal>
-        <header className="mt-7 max-w-4xl">
+        <header className={initialConnection ? "mt-4 max-w-4xl sc-saved-comparison-hero" : "mt-7 max-w-4xl"}>
           <div className="sc-eyebrow">Compare a person</div>
           <h1 className="mt-4 font-serif text-[clamp(3rem,7vw,5.5rem)] font-medium leading-[.97] tracking-[-.04em] text-[var(--sc-ivory)]">
-            One person. Four signals. No universal verdict.
+            {initialConnection ? `You & ${initialConnection.name}` : "One person. Four signals. No universal verdict."}
           </h1>
-          <p className="sc-lede mt-5">
-            {profileName(profile)} stays loaded. The four-dimension model still uses its privacy-minimized Sun comparison, while saved friend chart placements can now be explored locally side by side when both charts contain the same saved planetary signs, with houses only when both are known. A friend's manually entered placements are not independently verified.
-          </p>
-          <p className="mt-3 text-sm leading-6 text-[var(--sc-stone)]">
-            Your name, birth date, birth location, biography, Moon, Rising, and Human Design are not included in this Compatibility request.
-          </p>
+          <p className="sc-lede mt-3">Explore the shared chart details you actually have. A friend's manually entered placements are not independently verified.</p>
+          <details className="mt-2 text-sm leading-6 text-[var(--sc-stone)]">
+            <summary className="min-h-11 cursor-pointer py-2 font-semibold">What this comparison uses</summary>
+            <p>{profileName(profile)} stays loaded. The four-dimension model uses a privacy-minimized Sun comparison. Matching saved planetary signs are explored locally; houses are compared only when both are known.</p>
+            <p className="mt-2">Your name, birth date, birth location, biography, Moon, Rising, and Human Design are not included in this Compatibility request.</p>
+          </details>
         </header>
         </SoulReveal>
 

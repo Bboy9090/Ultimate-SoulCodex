@@ -105,6 +105,7 @@ async function run() {
   );
   report.interactions.push("desktop People navigation completed");
 
+  await desktop.waitForSelector('[data-testid="people-editor"] input[required]', {visible:true});
   await desktop.type("input[required]", "Smoke Tester Only");
   const selects = await desktop.$$("select");
   assert.ok(selects.length >= 2, "People form has no Sun fallback selection");
@@ -128,6 +129,25 @@ async function run() {
   );
   report.interactions.push("People save and reopen persisted in isolated browser storage");
 
+  // The populated roster is friend-first. Save a second contact through the
+  // real editor, then prove switching/filtering removes the prior detail and
+  // keeps unknown chart data from producing a comparison link.
+  assert.equal(await desktop.$('[data-testid="people-editor"]'), null, "populated roster should not expose the editor");
+  await desktop.evaluate(() => [...document.querySelectorAll("button")].find(b => b.textContent?.trim() === "Add person").click());
+  await desktop.waitForSelector('[data-testid="people-editor"] input[required]', {visible:true});
+  await desktop.type('[data-testid="people-editor"] input[required]', "Unknown QA Person");
+  await desktop.click('[data-testid="people-editor"] button[type="submit"]');
+  await desktop.waitForFunction(() => document.querySelector('[data-testid="people-selected-name"]')?.textContent === "Unknown QA Person");
+  assert.equal(await desktop.$('[data-testid="people-selected-detail"] a[href^="/compatibility/compare?"]'), null, "unknown chart exposed comparison");
+  await desktop.click('button[aria-label="Next saved person"]');
+  await desktop.waitForFunction(() => document.querySelector('[data-testid="people-selected-name"]')?.textContent === "Smoke Tester Only");
+  assert.equal(await desktop.$eval('[data-testid="people-selected-detail"]', el => el.textContent.includes("Unknown QA Person")), false);
+  const searchInput = await desktop.$('input[placeholder="Name, relationship, or Sun sign"]');
+  await searchInput.type("No match 987654");
+  await desktop.waitForFunction(() => !document.querySelector('[data-testid="people-selected-detail"]'));
+  await desktop.evaluate(() => [...document.querySelectorAll("button")].find(b => b.textContent?.trim() === "Clear search").click());
+  await desktop.waitForFunction(() => document.querySelector('[data-testid="people-selected-name"]')?.textContent === "Smoke Tester Only");
+  report.interactions.push("People focused roster: second save, unknown gate, switch, search isolation and clear");
   const compare = await desktop.$('a[href^="/compatibility/compare?"]');
   assert.ok(compare, "saved People entry with Sun sign has no Compare navigation");
   await compare.click();

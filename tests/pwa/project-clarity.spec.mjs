@@ -248,12 +248,59 @@ test("People birthday edits preserve the form and saved contact across reload", 
     await expect(page.getByText("This section did not open cleanly.", { exact: true })).toHaveCount(0);
     await expect(page.getByLabel("Name or nickname", { exact: true })).toHaveValue("Disposable Birthday QA");
   }
+  await page.getByText("Optional friend chart placements", { exact: true }).click();
   await expect(page.getByLabel("Friend chart sign", { exact: true })).toHaveValue("");
   await expect(page.getByLabel("Friend chart house", { exact: true })).toHaveValue("");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Disposable Birthday QA", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("people-selected-name")).toHaveText("Disposable Birthday QA");
   await page.reload({ waitUntil: "domcontentloaded" });
-  await expect(page.getByText("Disposable Birthday QA", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("people-selected-name")).toHaveText("Disposable Birthday QA");
+  expect(errors).toEqual([]);
+});
+
+test("saved-person deck switches actual comparison IDs, hides unknowns and rejects removed people", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await createProfile(page);
+  await page.goto("/connections");
+  const editor = page.getByTestId("people-editor");
+  async function addPerson(name, sign) {
+    if (!(await editor.isVisible())) await page.getByRole("button", { name: "Add person", exact: true }).click();
+    await editor.getByLabel("Name or nickname").fill(name);
+    if (sign) await editor.getByLabel("Sun fallback").selectOption(sign);
+    await editor.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByTestId("people-selected-name")).toHaveText(name);
+    await expect(editor).toHaveCount(0);
+  }
+  await addPerson("Deck Cedar QA", "Virgo");
+  await addPerson("Deck Maple QA", "Libra");
+  await addPerson("Deck Unknown QA");
+  const detail = page.getByTestId("people-selected-detail");
+  await expect(detail.getByRole("link", { name: "Compare", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Next saved person" }).click();
+  await expect(page.getByTestId("people-selected-name")).toHaveText("Deck Maple QA");
+  await expect(detail).not.toContainText("Deck Unknown QA");
+  await page.getByRole("button", { name: "Next saved person" }).click();
+  await expect(page.getByTestId("people-selected-name")).toHaveText("Deck Cedar QA");
+  await expect(page.getByRole("button", { name: "Next saved person" })).toBeDisabled();
+  const cedarHref = await detail.getByRole("link", { name: "Compare", exact: true }).getAttribute("href");
+  await detail.getByRole("link", { name: "Compare", exact: true }).click();
+  const switcher = page.getByTestId("saved-comparison-switcher");
+  await expect(switcher.getByTestId("saved-comparison-person")).toHaveText("Deck Cedar QA");
+  const mapleLink = switcher.getByRole("link", { name: "Previous comparison: Deck Maple QA" });
+  const mapleHref = await mapleLink.getAttribute("href");
+  expect(mapleHref).not.toBe(cedarHref);
+  await mapleLink.click();
+  await expect(switcher.getByTestId("saved-comparison-person")).toHaveText("Deck Maple QA");
+  await expect(switcher.getByText("Deck Cedar QA", { exact: true })).not.toBeVisible();
+  await expect(switcher.getByRole("button", { name: "Previous comparison unavailable" })).toBeDisabled();
+  await page.goto("/connections");
+  await page.getByTestId("people-select-"+new URLSearchParams(mapleHref.split("?")[1]).get("connection")).click();
+  await expect(page.getByTestId("people-selected-name")).toHaveText("Deck Maple QA");
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Remove Deck Maple QA" }).click();
+  await page.goto(mapleHref);
+  await expect(page.getByRole("heading", { name: "Saved person unavailable" })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

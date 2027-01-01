@@ -840,3 +840,28 @@ html:not([data-cosmic-motion="full"]) :is(.sc-cosmic-vista,.sc-cosmic-nebula,.sc
   .sc-mobile-dock-link, .sc-mobile-dock-icon, .sc-onboarding-progress { transition: none !important; transform: none !important; }
 }
 html[data-cosmic-motion="still"] :is(.sc-mobile-dock-link,.sc-mobile-dock-icon,.sc-onboarding-progress) { transition: none !important; transform: none !important; }
+
+/* Friend-first People deck: selection animates, personal data never lingers in an exit transition. */
+.sc-people-deck { background: linear-gradient(145deg, #241831, #14101e); }
+.sc-people-roster { max-height: 12.5rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.sc-people-choice { width: 100%; display: flex; align-items: center; gap: .75rem; min-height: 3.5rem; border: 1px solid transparent; border-radius: .85rem; padding: .45rem .65rem; transition: background-color .2s, border-color .2s, transform .18s; }
+.sc-people-choice[aria-pressed="true"] { background: linear-gradient(110deg, #47335c, #251b36); border-color: var(--sc-gold); }
+.sc-people-choice:focus-visible { outline: 2px solid var(--sc-gold); outline-offset: -2px; }
+.sc-people-choice:active:not(:disabled) { transform: scale(.985); }
+.sc-people-monogram { display: grid; place-items: center; flex: 0 0 2.5rem; height: 2.5rem; border-radius: 100%; background: radial-gradient(circle at 30% 25%, #654d83, #21192f); border: 1px solid var(--sc-line-gold); color: var(--sc-ivory); font-family: Georgia, serif; font-size: 1.15rem; }
+.sc-people-current { color: var(--sc-gold-bright); font-size: .7rem; }
+.sc-people-step { min-width: 44px; min-height: 44px; padding: .5rem; }
+.sc-people-detail { border-color: var(--sc-line-gold); background: radial-gradient(ellipse at 90% 0%, #332346 0%, transparent 60%), var(--sc-panel); }
+html[data-cosmic-motion="still"] .sc-people-choice { transition: none!important; transform: none!important; }
+@media (prefers-reduced-motion: reduce) { .sc-people-choice { transition: none!important; transform: none!important; } }
+.sc-people-choice[aria-current="page"] { background: linear-gradient(110deg, #47335c, #251b36); border-color: var(--sc-gold); }
+/* Keep the selected connection and first meaningful action in view. */
+.sc-people-hero .sc-display { font-size: clamp(1.85rem, 5.5vw, 3rem); line-height: 1.08; }
+.sc-people-hero .sc-lede { font-size: .9rem; line-height: 1.5; }
+.sc-saved-comparison-hero h1 { font-size: clamp(2rem, 6vw, 3.75rem); line-height: 1.05; overflow-wrap: anywhere; }
+.sc-saved-comparison-hero .sc-lede { font-size: .95rem; line-height: 1.5; }
+@media (max-width: 639px) {
+  .sc-people-roster { max-height: 7.4rem; }
+  .sc-people-choice { min-height: 3.25rem; }
+  .sc-people-hero .sca-seal { opacity: .65; }
+}

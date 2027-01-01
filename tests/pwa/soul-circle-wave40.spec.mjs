@@ -17,6 +17,7 @@ test("People saves and edits a known sign with no house, without replacing the p
   page.on("pageerror", failure => errors.push(failure.message));
   await page.goto("/people", { waitUntil: "domcontentloaded" });
   await page.getByRole("textbox", { name: "Name or nickname" }).fill("Example friend");
+  await page.getByText("Optional friend chart placements", { exact: true }).click();
   await page.getByLabel("Friend chart sign").selectOption("Virgo");
   expect(await page.getByLabel("Friend chart house").inputValue()).toBe("");
   await page.getByRole("button", { name: "Add", exact: true }).click();
