@@ -34,3 +34,7 @@ Category baseline: (1) frictionless first profile, unknown birth details handled
 
 ## Release disposition
 Browser-validated web UX improvements only. Not a native signed successor, not store-reviewed, not deployment-qualified. User authorized commit and push to isolated branch; no merge, store submission, staging deployment or production change. Candidate #790 remains untouched and retains its prior exact-head CI/native evidence. New head requires its own CI, artifact and runtime admission before promotion.
+
+### Store contract follow-up
+
+Hosted run 53131216083 on 752ce064091a020096ad00e6b3ef24718b3835eb identified two stale source-text assertions (365/367 passed). The privacy boundary now explicitly states that the Codex stays on-device unless online verification is chosen; the same validation field lists now require error focus. The corrective commit updates those specific contracts, adds requirements for accessible progress and step focus, and preserves the existing upload/API restrictions. No runtime application code changed. Local focused privacy tests passed 9/9; rerunning the full exact store workflow contract command passed 367/367 with zero skips. The new hosted run and native artifacts still require independent verification.
