@@ -57,7 +57,8 @@ export default function SoulCircleFriendPage() {
   const user = account.isError || account.isFetching ? null : account.data ?? null;
   const retryAccount = account.refetch;
   if (!user?.id || !id) return <div className="sc-app-shell"><Navigation /><main className="sc-page">
-    <p role="status">{account.isFetching ? "Checking your account…" : account.isError ? "Your account could not be checked." : "Connect your account to view this friend."}</p>
+    <h1 className="font-serif text-3xl text-[var(--sc-ivory)]">Soul Circle friend</h1>
+    <p className="mt-3" role="status">{account.isFetching ? "Checking your account…" : account.isError ? "Your account could not be checked." : "Connect your account to view this friend."}</p>
     {account.isError && <button type="button" className="sc-button-secondary my-3" onClick={() => void retryAccount()}>Retry account check</button>}
     <Link href="/circle">Back to Soul Circle</Link>
   </main></div>;

@@ -466,3 +466,11 @@ html[data-cosmic-motion="still"] .sco-crystal-mesh polygon{transition:none!impor
 /* Next/previous chapter takes readers to the new content, clear of fixed nav. */
 .scj-scene[tabindex="-1"]{scroll-margin-top:8rem}
 .scj-scene[tabindex="-1"]:focus-visible{outline:2px solid #adf5d6;outline-offset:3px;border-radius:18px}
+
+
+/* A position indicator follows the admitted chapter, not a claimed reading score. */
+.scj-position-panel { display: grid; gap: 9px; }
+.scj-position-track { height: 5px; background: #382e4b; border-radius: 12px; overflow: hidden; }
+.scj-position-track span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#8de5cc,#d6b4f5,#f1cf8c); transition: width .34s cubic-bezier(.22,1,.36,1); }
+@media (prefers-reduced-motion: reduce) { .scj-position-track span { transition: none !important; } }
+html[data-cosmic-motion="still"] .scj-position-track span { transition: none !important; }

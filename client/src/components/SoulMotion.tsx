@@ -1,6 +1,7 @@
-import type { PropsWithChildren } from "react";
+import { useEffect, useState, type PropsWithChildren } from "react";
 import { motion, useReducedMotion, type HTMLMotionProps, type Variants } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { readCosmicMotion, subscribeCosmicMotion } from "@/lib/cosmicMotionPreference";
 
 export const soulMotion = {
   ease: [0.22, 1, 0.36, 1] as const,
@@ -11,7 +12,8 @@ export const soulMotion = {
 };
 
 export const soulRevealVariants: Variants = {
-  hidden: { opacity: 0, y: 14, scale: 0.985 },
+  // Content is usable from first paint, including if intersection observation is delayed.
+  hidden: { opacity: 0.94, y: 8, scale: 0.99 },
   visible: { opacity: 1, y: 0, scale: 1 },
 };
 
@@ -20,12 +22,19 @@ export const soulStaggerVariants: Variants = {
   visible: { transition: { staggerChildren: soulMotion.stagger, delayChildren: 0.04 } },
 };
 
+function useSoulReducedMotion() {
+  const systemReduced = useReducedMotion();
+  const [preference, setPreference] = useState(readCosmicMotion);
+  useEffect(() => subscribeCosmicMotion(setPreference), []);
+  return Boolean(systemReduced) || preference === "still";
+}
+
 type SoulRevealProps = PropsWithChildren<HTMLMotionProps<"div">> & {
   delay?: number;
 };
 
 export function SoulReveal({ children, className, delay = 0, ...props }: SoulRevealProps) {
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSoulReducedMotion();
   return (
     <motion.div
       initial={reducedMotion ? false : "hidden"}
@@ -33,7 +42,7 @@ export function SoulReveal({ children, className, delay = 0, ...props }: SoulRev
       viewport={{ once: true, amount: 0.16 }}
       variants={soulRevealVariants}
       transition={{ duration: reducedMotion ? 0 : soulMotion.standard, delay, ease: soulMotion.ease }}
-      className={cn("will-change-transform", className)}
+      className={className}
       {...props}
     >
       {children}
@@ -42,7 +51,7 @@ export function SoulReveal({ children, className, delay = 0, ...props }: SoulRev
 }
 
 export function SoulStagger({ children, className, ...props }: PropsWithChildren<HTMLMotionProps<"div">>) {
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSoulReducedMotion();
   return (
     <motion.div
       initial={reducedMotion ? false : "hidden"}
@@ -58,7 +67,7 @@ export function SoulStagger({ children, className, ...props }: PropsWithChildren
 }
 
 export function SoulStaggerItem({ children, className, ...props }: PropsWithChildren<HTMLMotionProps<"div">>) {
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSoulReducedMotion();
   return (
     <motion.div
       variants={reducedMotion ? undefined : soulRevealVariants}
@@ -76,7 +85,7 @@ export function SoulInteractive({
   className,
   ...props
 }: PropsWithChildren<HTMLMotionProps<"div">>) {
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSoulReducedMotion();
   return (
     <motion.div
       whileHover={reducedMotion ? undefined : { y: -3, scale: 1.01 }}

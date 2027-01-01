@@ -199,6 +199,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
   const [selectedPlanetKey, setSelectedPlanetKey] = useState<string | null>(null);
   const focusedPlanet = model.planetaryReadings?.find(reading => reading.key === selectedPlanetKey) ?? model.planetaryReadings?.[0];
   const systemsId = useId();
+  const depthExplanationId = useId();
   const systemsButtonRef = useRef<HTMLButtonElement>(null);
   const readingRef = useRef<HTMLElement>(null);
   const evidenceRef = useRef<HTMLDetailsElement>(null);
@@ -331,6 +332,7 @@ export default function ClarityReadingExperience({ profileId, profileName, model
                 onClick={() => changeDepth(option)}
                 aria-pressed={effectiveDepth === option}
                 disabled={locked}
+                aria-describedby={locked ? depthExplanationId : undefined}
                 className={`min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold capitalize transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-gold)] ${effectiveDepth === option ? "border-[var(--sc-line-gold)] bg-[linear-gradient(145deg,rgba(217,182,111,.18),rgba(154,116,220,.06))] text-[var(--sc-gold-bright)] shadow-[0_8px_24px_rgba(217,182,111,.12)]" : "border-[var(--sc-line)] bg-white/[0.02] text-[var(--sc-stone)] hover:bg-white/[0.05]"} ${locked ? "cursor-not-allowed opacity-55" : ""}`}
               >
                 {option === "quick" ? "Quick insight" : option === "standard" ? "Standard reading" : locked ? "Deep dive · Plus" : "Deep dive"}
@@ -340,8 +342,8 @@ export default function ClarityReadingExperience({ profileId, profileName, model
         </div>
         {!deeperInterpretationUnlocked ? (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--sc-line-gold)] bg-[rgba(217,182,111,.04)] p-3">
-            <p className="m-0 text-xs leading-5 text-[var(--sc-stone)]">Quick and Standard are free. Plus adds relationship, stress-response and reflection depth.</p>
-            <Link href="/pricing" className="text-xs font-semibold text-[var(--sc-gold-bright)] no-underline">Open Deep Dive</Link>
+            <p id={depthExplanationId} className="m-0 text-xs leading-5 text-[var(--sc-stone)]">Quick and Standard remain available on Free. Plus adds relationship, stress-response, and reflection layers.</p>
+            <Link href="/pricing" className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--sc-gold-bright)] no-underline">View Plus plans</Link>
           </div>
         ) : null}
       </section>

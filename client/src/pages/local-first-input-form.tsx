@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocation } from "wouter";
@@ -114,6 +114,18 @@ export default function LocalFirstInputForm() {
   const [locationStatus, setLocationStatus] = useState("");
   const [verifyOnline, setVerifyOnline] = useState(false);
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const stepHeading = useRef<HTMLParagraphElement>(null);
+  const previousStep = useRef(step);
+  useEffect(() => {
+    if (previousStep.current === step) return;
+    previousStep.current = step;
+    // The preceding Continue button may have been below the fold. Return the
+    // user's focus and scroll position to the new step, not the removed button.
+    stepHeading.current?.focus({ preventScroll: true });
+    // The panel itself is overflow-hidden; scrollIntoView can scroll that
+    // ancestor and still leave the title behind the fixed header.
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [step]);
 
   const form = useForm<BirthData>({
     resolver: zodResolver(birthDataSchema),
@@ -143,14 +155,14 @@ export default function LocalFirstInputForm() {
 
   const advanceStep = async () => {
     if (step === 1) {
-      const valid = await form.trigger(["name", "birthDate", "birthTime", "fullBirthName"]);
+      const valid = await form.trigger(["name", "birthDate", "birthTime", "fullBirthName"], { shouldFocus: true });
       if (!valid) return;
       setStep(2);
       return;
     }
     if (step === 2) {
       if (isLocating || proposedPlace) return;
-      const valid = await form.trigger(["birthLocation", "timezone", "latitude", "longitude"]);
+      const valid = await form.trigger(["birthLocation", "timezone", "latitude", "longitude"], { shouldFocus: true });
       if (!valid) return;
       setStep(3);
     }
@@ -315,7 +327,7 @@ export default function LocalFirstInputForm() {
     <div className="sc-app-shell">
       <Navigation />
       <main className="sc-page pb-20">
-        <section className="mx-auto mb-5 max-w-3xl text-center sm:mb-8">
+        <section className="sc-onboarding-intro mx-auto mb-5 max-w-3xl text-center sm:mb-8">
           <div className="sc-eyebrow mb-2 justify-center">
             <Sparkles className="h-3.5 w-3.5" /> Build your identity map
           </div>
@@ -323,7 +335,7 @@ export default function LocalFirstInputForm() {
             Create your Soul Codex
           </h1>
           <p className="sc-lede mx-auto mt-5 max-w-2xl">
-            Three short steps: identity basics, birth details, then an optional verification choice. Saved on this device first.
+            Start with your birth details. Your Codex stays on this device unless you choose online verification.
           </p>
         </section>
 
@@ -333,7 +345,7 @@ export default function LocalFirstInputForm() {
               <div className="flex items-start gap-3">
                 <div className="sc-icon-well"><Compass className="h-5 w-5" /></div>
                 <div>
-                  <p className="font-semibold text-[var(--sc-ivory)]">Step {step} of 3 · {step === 1 ? "Identity basics" : step === 2 ? "Birth details" : "Verify and create"}</p>
+                  <p ref={stepHeading} tabIndex={-1} className="sc-onboarding-step-title font-semibold text-[var(--sc-ivory)]">Step {step} of 3 · {step === 1 ? "Identity basics" : step === 2 ? "Birth details" : "Verify and create"}</p>
                   <p className="mt-1 text-sm leading-6 text-[var(--sc-stone)]">
                     {step === 1
                       ? "Start with only the basics needed to build your local Codex."
@@ -345,21 +357,21 @@ export default function LocalFirstInputForm() {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 border-b border-[var(--sc-line)] px-5 py-4 sm:px-8" aria-label="Onboarding progress">
+            <div className="grid grid-cols-3 gap-2 border-b border-[var(--sc-line)] px-5 py-3 sm:px-8" role="progressbar" aria-label="Onboarding progress" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step}>
               {[
                 [1, "Basics"],
                 [2, "Birth"],
                 [3, "Create"],
               ].map(([number, label]) => (
                 <div key={String(number)} className="min-w-0">
-                  <div className={`h-1.5 rounded-full ${step >= Number(number) ? "bg-[var(--sc-gold)]" : "bg-white/[0.08]"}`} />
+                  <div className={`sc-onboarding-progress h-1.5 rounded-full ${step >= Number(number) ? "bg-[var(--sc-gold)]" : "bg-white/[0.08]"}`} />
                   <p className={`mt-2 text-[10px] font-semibold uppercase tracking-[.12em] ${step === Number(number) ? "text-[var(--sc-gold-bright)]" : "text-[var(--sc-stone)]"}`}>{label}</p>
                 </div>
               ))}
             </div>
 
             <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-7 p-5 sm:p-8">
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5 p-5 sm:space-y-7 sm:p-8">
                 {step === 1 && (
                   <>
                 <FormField
@@ -382,7 +394,7 @@ export default function LocalFirstInputForm() {
                       <FormLabel className="flex items-center gap-1.5 text-[var(--sc-ivory-soft)]"><User className="h-4 w-4" /> Full birth name <span className="ml-auto text-[11px] font-normal text-[var(--sc-stone)]">optional if unknown</span></FormLabel>
                       <FormControl><Input {...field} className={inputClass} placeholder="Full name at birth, if known" data-testid="input-full-birth-name" /></FormControl>
                       <FormMessage />
-                      <p className="text-xs leading-5 text-[var(--sc-stone)]">Used only for name-based numerology: Expression/Destiny, Soul Urge, Personality Number, and Maturity. Leave blank if you do not know the full birth name; those values will stay unavailable rather than being approximated from a nickname.</p>
+                      <p className="text-xs leading-5 text-[var(--sc-stone)]">Used for name-based numerology. Leave blank if unknown; Soul Codex will not substitute your nickname.</p>
                     </FormItem>
                   )}
                 />
