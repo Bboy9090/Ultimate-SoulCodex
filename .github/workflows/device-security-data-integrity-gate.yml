@@ -43,6 +43,12 @@ jobs:
       - name: Build workspaces
         run: npm run build:workspaces
 
+      - name: Typecheck all workspaces
+        run: npm run check:workspaces
+
+      - name: Run all workspace regression suites
+        run: npm test
+
       - name: Security, privacy, persistence, reconciliation, and differentiation regressions
         run: >-
           node --import tsx --test
@@ -151,6 +157,9 @@ jobs:
       - name: Foundation truth and privacy invariants
         run: node scripts/verify-foundation-web-rc.mjs
 
+      - name: Cross-executor CodeBuild invariant regression and negative controls
+        run: node --import tsx --test tests/foundation-codebuild-invariant-regression.test.ts tests/production-audit-threshold-contract.test.ts
+
       - name: Validate provider configuration readiness
         run: npm run validate:integrations
 
@@ -159,6 +168,9 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+      - name: Verify actual database-free production bundle fails closed
+        run: node --test tests/production-bundle-fail-closed.test.mjs
 
       - name: Validate iOS release configuration
         env:

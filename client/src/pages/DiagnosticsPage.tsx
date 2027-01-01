@@ -7,6 +7,12 @@ import FeatureState from "../components/FeatureState";
 import { apiFetch } from "../lib/queryClient";
 import { getClientReleaseIdentity } from "../lib/releaseIdentity";
 import { buildSafeDiagnosticBundle } from "../lib/safeDiagnosticBundle";
+import {
+  checkBackendDiagnostics,
+  describeProductionEntitlementEvidence,
+  pendingBackendDiagnosticCheck,
+  type BackendCheckState,
+} from "../lib/diagnosticsEvidence";
 import { useProductAccess } from "../hooks/useProductAccess";
 import {
   loadNativeBillingCatalog,
@@ -14,26 +20,6 @@ import {
   loadNativeBillingProducts,
   type NativeBillingProduct,
 } from "../lib/nativeBilling";
-
-type BackendIdentity = {
-  status?: string;
-  appVersion?: string;
-  releaseSha?: string;
-  apiContract?: string;
-  persistence?: {
-    mode?: "postgres" | "memory";
-    durable?: boolean;
-    durableFeaturesAvailable?: boolean;
-  };
-};
-
-type CheckState = {
-  loading: boolean;
-  error: string;
-  backend: BackendIdentity | null;
-  compatibilityOk: boolean | null;
-  checkedAt: string | null;
-};
 
 type BillingDiagnosticState = {
   loading: boolean;
@@ -57,20 +43,16 @@ function shortSha(value?: string) {
 
 export default function DiagnosticsPage() {
   const client = useMemo(() => getClientReleaseIdentity(), []);
-  const { access } = useProductAccess();
+  const accessQuery = useProductAccess();
+  const { access } = accessQuery;
+  const entitlementEvidence = describeProductionEntitlementEvidence(access, accessQuery);
   const nativePlatform = Capacitor.getPlatform();
   const billingPlatform: BillingDiagnosticState["platform"] =
     nativePlatform === "ios" || nativePlatform === "android" ? nativePlatform : "web";
   const [revision, setRevision] = useState(0);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState("");
-  const [state, setState] = useState<CheckState>({
-    loading: true,
-    error: "",
-    backend: null,
-    compatibilityOk: null,
-    checkedAt: null,
-  });
+  const [state, setState] = useState<BackendCheckState>(pendingBackendDiagnosticCheck);
   const [billing, setBilling] = useState<BillingDiagnosticState>({
     loading: true,
     error: "",
@@ -90,37 +72,9 @@ export default function DiagnosticsPage() {
     let cancelled = false;
 
     async function run() {
-      setState((previous) => ({ ...previous, loading: true, error: "" }));
-      try {
-        const healthResponse = await apiFetch("/health", { cache: "no-store" });
-        const health = await healthResponse.json().catch(() => ({}));
-        if (!healthResponse.ok) throw new Error(`Health check failed with HTTP ${healthResponse.status}.`);
-
-        const pingResponse = await apiFetch("/api/compatibility/ping", { cache: "no-store" });
-        const ping = await pingResponse.json().catch(() => ({}));
-        const compatibilityOk = pingResponse.ok
-          && ping?.ok === true
-          && ping?.apiContract === client.expectedApiContract;
-
-        if (!cancelled) {
-          setState({
-            loading: false,
-            error: "",
-            backend: health,
-            compatibilityOk,
-            checkedAt: new Date().toISOString(),
-          });
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setState((previous) => ({
-            ...previous,
-            loading: false,
-            error: error instanceof Error ? error.message : "Diagnostics could not reach the configured API.",
-            checkedAt: new Date().toISOString(),
-          }));
-        }
-      }
+      setState(pendingBackendDiagnosticCheck());
+      const result = await checkBackendDiagnostics(apiFetch, client.expectedApiContract);
+      if (!cancelled) setState(result);
     }
 
     void run();
@@ -224,6 +178,11 @@ export default function DiagnosticsPage() {
     [client, contractMatches, exactShaMatches, state.backend, state.checkedAt, state.compatibilityOk],
   );
 
+  const recheck = () => {
+    setRevision((value) => value + 1);
+    void accessQuery.refetch();
+  };
+
   const copySafeSummary = async () => {
     setCopyError("");
     try {
@@ -300,7 +259,7 @@ export default function DiagnosticsPage() {
                 This view exposes catalog/readiness and durable entitlement state only. Transaction IDs, purchase tokens, signed payloads, card data, and provider secrets are never rendered here.
               </p>
             </div>
-            <button type="button" className="sc-button-secondary" onClick={() => setRevision((value) => value + 1)}>
+            <button type="button" className="sc-button-secondary" onClick={recheck}>
               <RefreshCw className="h-4 w-4" /> Recheck
             </button>
           </div>
@@ -355,19 +314,15 @@ export default function DiagnosticsPage() {
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <StatusCard
-              ok={access.tier === "plus" && access.verified}
-              label="Paid entitlement evidence"
-              detail={
-                access.tier === "plus"
-                  ? access.verified ? "verified by server" : "Plus claim not verified"
-                  : "Free baseline · no paid entitlement"
-              }
+              ok={entitlementEvidence.ok}
+              label="Production subscription entitlement"
+              detail={entitlementEvidence.detail}
             />
             <StatusCard ok={access.tier === "plus"} label="Current tier" detail={access.tier} />
             <StatusCard ok={access.source !== "free"} label="Entitlement source" detail={access.source} />
             <StatusCard ok={Boolean(access.lastVerifiedAt)} label="Last verification" detail={access.lastVerifiedAt ?? "none"} />
           </div>
-          {billing.qualificationMode && (billing.platform === "ios" || billing.platform === "android") ? (
+          {!billing.loading && !billing.error && billing.qualificationMode && (billing.platform === "ios" || billing.platform === "android") ? (
             <div className="mt-4 rounded-xl border border-white/10 p-4" data-testid="sandbox-billing-recovery-status">
               <h3 className="font-semibold">Sandbox subscription recovery · test account only</h3>
               <p className="mt-2 text-sm text-[var(--sc-stone)]">
@@ -391,7 +346,7 @@ export default function DiagnosticsPage() {
             </div>
           ) : null}
           <p className="mb-0 mt-4 text-xs leading-5 text-[var(--sc-stone)]">
-            A green catalog/verifier card is configuration evidence only. Provider purchase, restore, lifecycle, reinstall, second-device, cancellation/expiry, and revocation still require real sandbox/TestFlight/internal-test evidence before production activation.
+            A green catalog/verifier card is configuration evidence only. A provider subscription entitlement is not payment settlement or lifecycle proof. Provider purchase, restore, lifecycle, reinstall, second-device, cancellation/expiry, and revocation still require real sandbox/TestFlight/internal-test evidence before production activation.
           </p>
         </section>
 
@@ -402,7 +357,7 @@ export default function DiagnosticsPage() {
             title="Configured API could not be verified"
             description={state.error}
             actionLabel="Run checks again"
-            onAction={() => setRevision((value) => value + 1)}
+            onAction={recheck}
           />
         ) : null}
 
@@ -413,7 +368,7 @@ export default function DiagnosticsPage() {
                 <div className="sc-eyebrow">Compatibility contract</div>
                 <h2 className="mt-2 font-serif text-2xl font-semibold">Client ↔ backend alignment</h2>
               </div>
-              <button type="button" className="sc-button-secondary" onClick={() => setRevision((value) => value + 1)}>
+              <button type="button" className="sc-button-secondary" onClick={recheck}>
                 <RefreshCw className="h-4 w-4" /> Recheck
               </button>
             </div>
